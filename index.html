@@ -173,36 +173,55 @@
       white-space: nowrap;
     }
 
-    .btn-open-local {
+    .gallery-header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
       width: 100%;
+    }
+
+    .btn-open-local,
+    .btn-refresh {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 9px;
-      min-height: 50px;
-      padding: 12px 16px;
+      gap: 8px;
+      min-height: 48px;
+      padding: 12px 14px;
       border: 1px solid var(--border-strong);
       border-radius: var(--radius-sm);
       background: var(--bg-card-soft);
       color: var(--text);
-      font-size: 15px;
+      font-size: 14.5px;
       font-weight: 700;
       cursor: pointer;
       transition: transform 0.12s ease, border-color 0.15s ease, filter 0.15s ease;
+      white-space: nowrap;
     }
 
-    .btn-open-local:active {
+    .btn-open-local {
+      flex: 1 1 170px;
+    }
+
+    .btn-refresh {
+      flex: 0 1 auto;
+    }
+
+    .btn-open-local:active,
+    .btn-refresh:active {
       transform: scale(0.985);
     }
 
-    .btn-open-local:hover {
+    .btn-open-local:hover,
+    .btn-refresh:hover {
       border-color: var(--accent-border);
       filter: brightness(1.06);
     }
 
-    .btn-open-local svg {
-      width: 19px;
-      height: 19px;
+    .btn-open-local svg,
+    .btn-refresh svg {
+      width: 18px;
+      height: 18px;
       flex-shrink: 0;
     }
 
@@ -427,6 +446,14 @@
       font-size: 12px;
       color: var(--text-muted);
       padding: 4px 8px;
+    }
+
+    .gallery-updated {
+      margin-top: 6px;
+      font-size: 11px;
+      color: var(--text-muted);
+      opacity: 0.85;
+      font-variant-numeric: tabular-nums;
     }
 
     /* ================================================================
@@ -964,14 +991,25 @@
         <span class="gallery-count-pill" id="galleryCount">Загрузка…</span>
       </div>
 
-      <button type="button" class="btn-open-local" id="btnOpenLocal">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-          <polyline points="17 8 12 3 7 8"/>
-          <line x1="12" y1="3" x2="12" y2="15"/>
-        </svg>
-        <span>Открыть свой файл</span>
-      </button>
+      <div class="gallery-header-actions">
+        <button type="button" class="btn-open-local" id="btnOpenLocal">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="17 8 12 3 7 8"/>
+            <line x1="12" y1="3" x2="12" y2="15"/>
+          </svg>
+          <span>Открыть свой файл</span>
+        </button>
+
+        <button type="button" class="btn-refresh" id="btnRefresh">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="23 4 23 10 17 10"/>
+            <polyline points="1 20 1 14 7 14"/>
+            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+          </svg>
+          <span>Обновить</span>
+        </button>
+      </div>
     </header>
 
     <section class="gallery-notice hidden" id="galleryNotice" role="status"></section>
@@ -979,7 +1017,8 @@
     <section class="gallery-list" id="galleryList" aria-label="Список моделей"></section>
 
     <footer class="gallery-footer">
-      Все модели в формате .glb (COLOR_0, Y вверх, центр основания y = 0). Свои файлы открываются локально в браузере.
+      <div>Все модели в формате .glb (COLOR_0, Y вверх, центр основания y = 0). Свои файлы открываются локально в браузере.</div>
+      <div class="gallery-updated" id="galleryUpdated"></div>
     </footer>
   </main>
 
@@ -1123,7 +1162,9 @@
     const galleryCount = document.getElementById('galleryCount');
     const galleryList = document.getElementById('galleryList');
     const galleryNotice = document.getElementById('galleryNotice');
+    const galleryUpdated = document.getElementById('galleryUpdated');
     const btnOpenLocal = document.getElementById('btnOpenLocal');
+    const btnRefresh = document.getElementById('btnRefresh');
 
     const viewport = document.getElementById('viewport');
     const btnBack = document.getElementById('btnBack');
@@ -1654,7 +1695,7 @@
       viewerLoading.classList.add('visible');
 
       try {
-        const res = await fetch(item.file);
+        const res = await fetch(item.file + '?t=' + Date.now(), { cache: 'no-store' });
         if (!res.ok) {
           throw new Error(`HTTP ${res.status}`);
         }
@@ -1883,20 +1924,38 @@
       galleryList.appendChild(frag);
     }
 
+    function formatGeneratedTime(isoString) {
+      if (!isoString) return '';
+      const date = new Date(isoString);
+      if (Number.isNaN(date.getTime())) return '';
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${pad(date.getDate())}.${pad(date.getMonth() + 1)} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+    }
+
+    function renderManifestTimestamp(isoString) {
+      const formatted = formatGeneratedTime(isoString);
+      galleryUpdated.textContent = formatted ? `каталог обновлён ${formatted}` : '';
+    }
+
     async function loadManifest() {
       try {
-        const res = await fetch('manifest.json');
+        const res = await fetch('manifest.json?t=' + Date.now(), { cache: 'no-store' });
         if (!res.ok) {
           throw new Error(`HTTP ${res.status}`);
         }
         const data = await res.json();
-        if (!Array.isArray(data)) {
+        const items = Array.isArray(data)
+          ? data
+          : (data && Array.isArray(data.models) ? data.models : null);
+        if (!items) {
           throw new Error('Invalid manifest format');
         }
-        renderGalleryCards(data);
+        renderGalleryCards(items);
+        renderManifestTimestamp(Array.isArray(data) ? null : data.generated);
       } catch (_) {
         galleryCount.textContent = 'Локально';
         galleryList.innerHTML = '';
+        galleryUpdated.textContent = '';
         showGalleryNotice(
           'Откройте через HTTP или по ссылке Pages',
           'Не удалось загрузить каталог <code>manifest.json</code> (обычно так происходит, если страница открыта как файл с диска <code>file://</code>). Запустите <code>python3 -m http.server</code> или откройте ссылку GitHub Pages.<br><br>Вы всё равно можете просмотреть любую свою модель кнопкой <strong>«Открыть свой файл»</strong> выше.'
@@ -1914,6 +1973,9 @@
 
     btnOpenLocal.addEventListener('click', triggerFilePick);
     btnPickViewer.addEventListener('click', triggerFilePick);
+    btnRefresh.addEventListener('click', () => {
+      location.replace(location.pathname + '?v=' + Date.now());
+    });
 
     fileInput.addEventListener('change', (e) => {
       const file = e.target.files && e.target.files[0];

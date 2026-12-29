@@ -8,6 +8,7 @@ import json
 import re
 import struct
 import sys
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Sequence
 
@@ -196,13 +197,18 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     project_root = args.out.resolve().parent
     entries = build_manifest(project_root, args.props_dir)
+    generated = datetime.now().astimezone().isoformat(timespec="seconds")
+    manifest = {
+        "generated": generated,
+        "models": entries,
+    }
 
     args.out.write_text(
-        json.dumps(entries, ensure_ascii=False, indent=2) + "\n",
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
 
-    print(f"Manifest written: {args.out} ({len(entries)} models)")
+    print(f"Manifest written: {args.out} ({len(entries)} models, generated {generated})")
     for item in entries:
         dx, dy, dz = item["dims_m"]
         print(

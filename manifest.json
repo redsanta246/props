@@ -1,321 +1,324 @@
-[
-  {
-    "name": "Основание ствола",
-    "file": "props/trunk_base.glb",
-    "tris": 2416,
-    "size_kb": 270.1,
-    "dims_m": [
-      10.29,
-      8.0,
-      10.06
-    ]
-  },
-  {
-    "name": "Ствол — надруб 1/10",
-    "file": "props/trunk_base_cut01.glb",
-    "tris": 2752,
-    "size_kb": 307.5,
-    "dims_m": [
-      10.29,
-      8.0,
-      10.06
-    ]
-  },
-  {
-    "name": "Ствол — надруб 2/10",
-    "file": "props/trunk_base_cut02.glb",
-    "tris": 2752,
-    "size_kb": 307.5,
-    "dims_m": [
-      10.29,
-      8.0,
-      10.06
-    ]
-  },
-  {
-    "name": "Ствол — надруб 3/10",
-    "file": "props/trunk_base_cut03.glb",
-    "tris": 2784,
-    "size_kb": 311.1,
-    "dims_m": [
-      10.29,
-      8.0,
-      10.06
-    ]
-  },
-  {
-    "name": "Ствол — надруб 4/10",
-    "file": "props/trunk_base_cut04.glb",
-    "tris": 2752,
-    "size_kb": 307.5,
-    "dims_m": [
-      10.29,
-      8.0,
-      10.06
-    ]
-  },
-  {
-    "name": "Ствол — надруб 5/10",
-    "file": "props/trunk_base_cut05.glb",
-    "tris": 2752,
-    "size_kb": 307.5,
-    "dims_m": [
-      10.29,
-      8.0,
-      10.06
-    ]
-  },
-  {
-    "name": "Ствол — надруб 6/10",
-    "file": "props/trunk_base_cut06.glb",
-    "tris": 2752,
-    "size_kb": 307.5,
-    "dims_m": [
-      10.29,
-      8.0,
-      10.06
-    ]
-  },
-  {
-    "name": "Ствол — надруб 7/10",
-    "file": "props/trunk_base_cut07.glb",
-    "tris": 2752,
-    "size_kb": 307.5,
-    "dims_m": [
-      10.29,
-      8.0,
-      10.06
-    ]
-  },
-  {
-    "name": "Ствол — надруб 8/10",
-    "file": "props/trunk_base_cut08.glb",
-    "tris": 2752,
-    "size_kb": 307.5,
-    "dims_m": [
-      10.29,
-      8.0,
-      10.06
-    ]
-  },
-  {
-    "name": "Ствол — надруб 9/10",
-    "file": "props/trunk_base_cut09.glb",
-    "tris": 2752,
-    "size_kb": 307.5,
-    "dims_m": [
-      10.29,
-      8.0,
-      10.06
-    ]
-  },
-  {
-    "name": "Ствол — надруб 10/10",
-    "file": "props/trunk_base_cut10.glb",
-    "tris": 2720,
-    "size_kb": 304.0,
-    "dims_m": [
-      10.29,
-      8.0,
-      10.06
-    ]
-  },
-  {
-    "name": "Секция ствола",
-    "file": "props/trunk_mid.glb",
-    "tris": 1200,
-    "size_kb": 134.7,
-    "dims_m": [
-      5.06,
-      8.0,
-      4.2
-    ]
-  },
-  {
-    "name": "Верхушка",
-    "file": "props/trunk_top.glb",
-    "tris": 1928,
-    "size_kb": 215.8,
-    "dims_m": [
-      8.24,
-      7.0,
-      7.05
-    ]
-  },
-  {
-    "name": "Пень",
-    "file": "props/tree_stump.glb",
-    "tris": 1488,
-    "size_kb": 166.8,
-    "dims_m": [
-      8.21,
-      1.2,
-      8.24
-    ]
-  },
-  {
-    "name": "Бревно",
-    "file": "props/fallen_log.glb",
-    "tris": 1372,
-    "size_kb": 153.9,
-    "dims_m": [
-      6.0,
-      2.25,
-      2.04
-    ]
-  },
-  {
-    "name": "Чурбак",
-    "file": "props/log_section.glb",
-    "tris": 856,
-    "size_kb": 96.4,
-    "dims_m": [
-      1.5,
-      2.02,
-      2.01
-    ]
-  },
-  {
-    "name": "Корневая арка",
-    "file": "props/root_arch.glb",
-    "tris": 2160,
-    "size_kb": 241.6,
-    "dims_m": [
-      6.23,
-      5.57,
-      2.47
-    ]
-  },
-  {
-    "name": "Сук",
-    "file": "props/branch_small.glb",
-    "tris": 400,
-    "size_kb": 45.7,
-    "dims_m": [
-      3.0,
-      0.63,
-      1.12
-    ]
-  },
-  {
-    "name": "Щепки",
-    "file": "props/debris_chips.glb",
-    "tris": 576,
-    "size_kb": 65.3,
-    "dims_m": [
-      1.3,
-      0.3,
-      1.3
-    ]
-  },
-  {
-    "name": "Полено",
-    "file": "props/log_piece_short.glb",
-    "tris": 504,
-    "size_kb": 57.3,
-    "dims_m": [
-      0.8,
-      2.01,
-      2.01
-    ]
-  },
-  {
-    "name": "Обломок ствола",
-    "file": "props/fall_debris.glb",
-    "tris": 888,
-    "size_kb": 100.0,
-    "dims_m": [
-      3.0,
-      1.81,
-      1.81
-    ]
-  },
-  {
-    "name": "Бочка",
-    "file": "props/barrel.glb",
-    "tris": 552,
-    "size_kb": 62.6,
-    "dims_m": [
-      0.85,
-      1.2,
-      0.87
-    ]
-  },
-  {
-    "name": "Ящик",
-    "file": "props/crate.glb",
-    "tris": 780,
-    "size_kb": 88.0,
-    "dims_m": [
-      1.0,
-      1.0,
-      1.0
-    ]
-  },
-  {
-    "name": "Забор",
-    "file": "props/fence.glb",
-    "tris": 680,
-    "size_kb": 76.8,
-    "dims_m": [
-      2.0,
-      1.25,
-      0.18
-    ]
-  },
-  {
-    "name": "Фонарь",
-    "file": "props/lamppost.glb",
-    "tris": 836,
-    "size_kb": 94.2,
-    "dims_m": [
-      0.48,
-      4.0,
-      1.39
-    ]
-  },
-  {
-    "name": "Лавка",
-    "file": "props/bench.glb",
-    "tris": 844,
-    "size_kb": 95.1,
-    "dims_m": [
-      1.8,
-      0.86,
-      0.63
-    ]
-  },
-  {
-    "name": "Столбик",
-    "file": "props/bollard.glb",
-    "tris": 600,
-    "size_kb": 67.9,
-    "dims_m": [
-      0.26,
-      0.8,
-      0.26
-    ]
-  },
-  {
-    "name": "Конус",
-    "file": "props/cone.glb",
-    "tris": 544,
-    "size_kb": 61.7,
-    "dims_m": [
-      0.36,
-      0.7,
-      0.36
-    ]
-  },
-  {
-    "name": "Блок",
-    "file": "props/barrier.glb",
-    "tris": 432,
-    "size_kb": 49.2,
-    "dims_m": [
-      2.0,
-      0.8,
-      0.4
-    ]
-  }
-]
+{
+  "generated": "2026-12-29T09:57:10+02:00",
+  "models": [
+    {
+      "name": "Основание ствола",
+      "file": "props/trunk_base.glb",
+      "tris": 2416,
+      "size_kb": 270.1,
+      "dims_m": [
+        10.29,
+        8.0,
+        10.06
+      ]
+    },
+    {
+      "name": "Ствол — надруб 1/10",
+      "file": "props/trunk_base_cut01.glb",
+      "tris": 2752,
+      "size_kb": 307.5,
+      "dims_m": [
+        10.29,
+        8.0,
+        10.06
+      ]
+    },
+    {
+      "name": "Ствол — надруб 2/10",
+      "file": "props/trunk_base_cut02.glb",
+      "tris": 2752,
+      "size_kb": 307.5,
+      "dims_m": [
+        10.29,
+        8.0,
+        10.06
+      ]
+    },
+    {
+      "name": "Ствол — надруб 3/10",
+      "file": "props/trunk_base_cut03.glb",
+      "tris": 2784,
+      "size_kb": 311.1,
+      "dims_m": [
+        10.29,
+        8.0,
+        10.06
+      ]
+    },
+    {
+      "name": "Ствол — надруб 4/10",
+      "file": "props/trunk_base_cut04.glb",
+      "tris": 2752,
+      "size_kb": 307.5,
+      "dims_m": [
+        10.29,
+        8.0,
+        10.06
+      ]
+    },
+    {
+      "name": "Ствол — надруб 5/10",
+      "file": "props/trunk_base_cut05.glb",
+      "tris": 2752,
+      "size_kb": 307.5,
+      "dims_m": [
+        10.29,
+        8.0,
+        10.06
+      ]
+    },
+    {
+      "name": "Ствол — надруб 6/10",
+      "file": "props/trunk_base_cut06.glb",
+      "tris": 2752,
+      "size_kb": 307.5,
+      "dims_m": [
+        10.29,
+        8.0,
+        10.06
+      ]
+    },
+    {
+      "name": "Ствол — надруб 7/10",
+      "file": "props/trunk_base_cut07.glb",
+      "tris": 2752,
+      "size_kb": 307.5,
+      "dims_m": [
+        10.29,
+        8.0,
+        10.06
+      ]
+    },
+    {
+      "name": "Ствол — надруб 8/10",
+      "file": "props/trunk_base_cut08.glb",
+      "tris": 2752,
+      "size_kb": 307.5,
+      "dims_m": [
+        10.29,
+        8.0,
+        10.06
+      ]
+    },
+    {
+      "name": "Ствол — надруб 9/10",
+      "file": "props/trunk_base_cut09.glb",
+      "tris": 2752,
+      "size_kb": 307.5,
+      "dims_m": [
+        10.29,
+        8.0,
+        10.06
+      ]
+    },
+    {
+      "name": "Ствол — надруб 10/10",
+      "file": "props/trunk_base_cut10.glb",
+      "tris": 2720,
+      "size_kb": 304.0,
+      "dims_m": [
+        10.29,
+        8.0,
+        10.06
+      ]
+    },
+    {
+      "name": "Секция ствола",
+      "file": "props/trunk_mid.glb",
+      "tris": 1200,
+      "size_kb": 134.7,
+      "dims_m": [
+        5.06,
+        8.0,
+        4.2
+      ]
+    },
+    {
+      "name": "Верхушка",
+      "file": "props/trunk_top.glb",
+      "tris": 1928,
+      "size_kb": 215.8,
+      "dims_m": [
+        8.24,
+        7.0,
+        7.05
+      ]
+    },
+    {
+      "name": "Пень",
+      "file": "props/tree_stump.glb",
+      "tris": 1488,
+      "size_kb": 166.8,
+      "dims_m": [
+        8.21,
+        1.2,
+        8.24
+      ]
+    },
+    {
+      "name": "Бревно",
+      "file": "props/fallen_log.glb",
+      "tris": 1372,
+      "size_kb": 153.9,
+      "dims_m": [
+        6.0,
+        2.25,
+        2.04
+      ]
+    },
+    {
+      "name": "Чурбак",
+      "file": "props/log_section.glb",
+      "tris": 856,
+      "size_kb": 96.4,
+      "dims_m": [
+        1.5,
+        2.02,
+        2.01
+      ]
+    },
+    {
+      "name": "Корневая арка",
+      "file": "props/root_arch.glb",
+      "tris": 2160,
+      "size_kb": 241.6,
+      "dims_m": [
+        6.23,
+        5.57,
+        2.47
+      ]
+    },
+    {
+      "name": "Сук",
+      "file": "props/branch_small.glb",
+      "tris": 400,
+      "size_kb": 45.7,
+      "dims_m": [
+        3.0,
+        0.63,
+        1.12
+      ]
+    },
+    {
+      "name": "Щепки",
+      "file": "props/debris_chips.glb",
+      "tris": 576,
+      "size_kb": 65.3,
+      "dims_m": [
+        1.3,
+        0.3,
+        1.3
+      ]
+    },
+    {
+      "name": "Полено",
+      "file": "props/log_piece_short.glb",
+      "tris": 504,
+      "size_kb": 57.3,
+      "dims_m": [
+        0.8,
+        2.01,
+        2.01
+      ]
+    },
+    {
+      "name": "Обломок ствола",
+      "file": "props/fall_debris.glb",
+      "tris": 888,
+      "size_kb": 100.0,
+      "dims_m": [
+        3.0,
+        1.81,
+        1.81
+      ]
+    },
+    {
+      "name": "Бочка",
+      "file": "props/barrel.glb",
+      "tris": 552,
+      "size_kb": 62.6,
+      "dims_m": [
+        0.85,
+        1.2,
+        0.87
+      ]
+    },
+    {
+      "name": "Ящик",
+      "file": "props/crate.glb",
+      "tris": 780,
+      "size_kb": 88.0,
+      "dims_m": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "Забор",
+      "file": "props/fence.glb",
+      "tris": 680,
+      "size_kb": 76.8,
+      "dims_m": [
+        2.0,
+        1.25,
+        0.18
+      ]
+    },
+    {
+      "name": "Фонарь",
+      "file": "props/lamppost.glb",
+      "tris": 836,
+      "size_kb": 94.2,
+      "dims_m": [
+        0.48,
+        4.0,
+        1.39
+      ]
+    },
+    {
+      "name": "Лавка",
+      "file": "props/bench.glb",
+      "tris": 844,
+      "size_kb": 95.1,
+      "dims_m": [
+        1.8,
+        0.86,
+        0.63
+      ]
+    },
+    {
+      "name": "Столбик",
+      "file": "props/bollard.glb",
+      "tris": 600,
+      "size_kb": 67.9,
+      "dims_m": [
+        0.26,
+        0.8,
+        0.26
+      ]
+    },
+    {
+      "name": "Конус",
+      "file": "props/cone.glb",
+      "tris": 544,
+      "size_kb": 61.7,
+      "dims_m": [
+        0.36,
+        0.7,
+        0.36
+      ]
+    },
+    {
+      "name": "Блок",
+      "file": "props/barrier.glb",
+      "tris": 432,
+      "size_kb": 49.2,
+      "dims_m": [
+        2.0,
+        0.8,
+        0.4
+      ]
+    }
+  ]
+}
