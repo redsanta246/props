@@ -8,9 +8,9 @@ props/characters/:
 
   1) wizard_stand — Колдун (стоит): body ~1.35 m, hat tip 1.55 m, ~3200 tris
   2) wizard_sit   — Колдун (сидит): 0.90 x 1.05 x 0.80 m, ~3000 tris
-  3) beaver_01    — Бобёр 1/3: standing gnawing beaver, H 0.75 m, ~1800 tris
-  4) beaver_02    — Бобёр 2/3: chubby tilted-head beaver, H 0.70 m, ~1700 tris
-  5) beaver_03    — Бобёр 3/3: tall lanky winding-up beaver, H 0.85 m, ~1700 tris
+  3) beaver_01    — Бобёр 1/3: cartoon standing gnawing beaver, ~0.55 x 0.72 x 0.70 m, ~2100 tris
+  4) beaver_02    — Бобёр 2/3: chubby tilted-head cartoon beaver, ~0.60 x 0.68 x 0.80 m, ~2100 tris
+  5) beaver_03    — Бобёр 3/3: slim tall cartoon beaver w/ wood chip, ~0.45 x 0.78 x 0.55 m, ~2100 tris
 
 Reuses MeshBuilder and math/export utilities from make_prop.py.
 """
@@ -102,34 +102,43 @@ WIZARD_PAL: Dict[str, ColorRGB] = {
 }
 
 BEAVER_PAL: Dict[str, ColorRGB] = {
-    # Fur: #8A5A3A / #A06A45
-    "fur_deep": hex_to_linear("#6E462C"),
-    "fur_dark": hex_to_linear("#7E5134"),
+    # Fur: #8A5A3A (with gentle warm flat-shading variations)
+    "fur_deep": hex_to_linear("#6E452B"),
+    "fur_dark": hex_to_linear("#7D5033"),
     "fur_main": hex_to_linear("#8A5A3A"),
-    "fur_mid": hex_to_linear("#966240"),
-    "fur_light": hex_to_linear("#A06A45"),
-    "fur_hi": hex_to_linear("#B07852"),
+    "fur_mid": hex_to_linear("#956341"),
+    "fur_light": hex_to_linear("#A26E4B"),
+    "fur_hi": hex_to_linear("#B27E5A"),
     # Belly (lighter): #C0A183
-    "belly_hi": hex_to_linear("#CEB296"),
+    "belly_hi": hex_to_linear("#CFB397"),
     "belly_main": hex_to_linear("#C0A183"),
-    "belly_shade": hex_to_linear("#AC8E71"),
-    # Tail: #5E4630 (with scaly checkerboard facet contrast)
-    "tail_deep": hex_to_linear("#493523"),
-    "tail_dark": hex_to_linear("#543E2A"),
+    "belly_shade": hex_to_linear("#AE8F72"),
+    # Tail: #5E4630 (with darker transverse notch grooves)
+    "tail_groove": hex_to_linear("#433121"),
+    "tail_dark": hex_to_linear("#513C29"),
     "tail_main": hex_to_linear("#5E4630"),
-    "tail_light": hex_to_linear("#6D5239"),
+    "tail_light": hex_to_linear("#6B5138"),
     # Paws / inner ears
-    "paw_dark": hex_to_linear("#5A422E"),
-    "paw_main": hex_to_linear("#6C4F37"),
-    "ear_inner": hex_to_linear("#64432F"),
-    # Teeth: #F0EAD8
-    "tooth_hi": hex_to_linear("#F8F4E8"),
-    "tooth_main": hex_to_linear("#F0EAD8"),
-    "tooth_shade": hex_to_linear("#DDD6C2"),
-    # Nose & eyes: #2A2018
+    "paw_dark": hex_to_linear("#5C422E"),
+    "paw_main": hex_to_linear("#6E4F37"),
+    "ear_inner": hex_to_linear("#68432E"),
+    # Eye sclera: #F5F0E4
+    "sclera_hi": hex_to_linear("#FCF9F0"),
+    "sclera_main": hex_to_linear("#F5F0E4"),
+    "sclera_shade": hex_to_linear("#E3DDD0"),
+    "eye_glint": hex_to_linear("#FFFFFF"),
+    # Teeth: #F5EFDC
+    "tooth_hi": hex_to_linear("#FBF7EA"),
+    "tooth_main": hex_to_linear("#F5EFDC"),
+    "tooth_shade": hex_to_linear("#E2DBC6"),
+    # Nose, pupils & smile: #2A2018
     "dark_feature": hex_to_linear("#2A2018"),
-    "dark_deep": hex_to_linear("#1E1711"),
-    "dark_hi": hex_to_linear("#3A2E23"),
+    "dark_deep": hex_to_linear("#1E1610"),
+    "dark_hi": hex_to_linear("#3C2E23"),
+    # Wood chip in beaver_03 teeth: #C9A978
+    "chip_hi": hex_to_linear("#D8BA8C"),
+    "chip_main": hex_to_linear("#C9A978"),
+    "chip_shade": hex_to_linear("#B39261"),
 }
 
 
@@ -1749,130 +1758,454 @@ def make_wizard_sit() -> Tuple[MeshBuilder, FeatureTracker]:
 
 
 # ---------------------------------------------------------------------------
-# Shared Beaver Builder (3 Expressive Distinct Variants, all facing -Z, tail in +Z)
+# Cartoon Beaver Sub-Assemblies & Builder (3 Expressive Variants, -Z front, +Z tail)
 # ---------------------------------------------------------------------------
+
+def _add_triangular_nose(
+    m: MeshBuilder,
+    center: Vec3,
+    width: float = 0.042,
+    height: float = 0.034,
+    depth: float = 0.024,
+    rx: float = 0.0,
+    ry: float = 0.0,
+    rz: float = 0.0,
+) -> None:
+    """Add a small, cute watertight rounded-triangular nose (#2A2018, Ø~0.04 m) facing -Z."""
+    P = BEAVER_PAL
+    # Clockwise contour in (+X right, +Y up) -> normal points along -Z when lofted +Z -> -Z
+    contour = [
+        (0.00, +0.44),
+        (+0.36, +0.40),
+        (+0.50, +0.24),
+        (+0.38, -0.06),
+        (+0.16, -0.42),
+        (0.00, -0.56),
+        (-0.16, -0.42),
+        (-0.38, -0.06),
+        (-0.50, +0.24),
+        (-0.36, +0.40),
+    ]
+    # Loft from back (+Z, embedded slightly in face) to front tip (-Z)
+    stations = [
+        (+depth * 0.42, 0.88),
+        (-depth * 0.18, 1.00),
+        (-depth * 0.58, 0.68),
+    ]
+    rings: List[List[Vec3]] = []
+    for z_off, sc in stations:
+        ring: List[Vec3] = []
+        for cx, cy in contour:
+            lp = (cx * width * sc, cy * height * sc, z_off)
+            ring.append(_xform_local(lp, center, rx=rx, ry=ry, rz=rz))
+        rings.append(ring)
+
+    # Top facets get subtle sheen (#3C2E23), body & front in rich dark #2A2018
+    seg_cols: List[List[ColorRGB]] = []
+    for _ in range(len(stations) - 1):
+        row = []
+        for j in range(len(contour)):
+            row.append(P["dark_hi"] if j in (0, 1, 9) else P["dark_feature"])
+        seg_cols.append(row)
+
+    m.add_loft_rings(
+        rings,
+        [P["dark_feature"]],
+        per_segment_colors=seg_cols,
+        cap_start=True,
+        cap_end=True,
+        cap_start_color=P["dark_deep"],
+        cap_end_color=P["dark_feature"],
+    )
+
+
+def _add_cartoon_eye(
+    m: MeshBuilder,
+    head_xform: Callable[[Vec3], Vec3],
+    local_center: Vec3,
+    side: float,
+    scale: float,
+    head_pitch: float,
+    head_yaw: float,
+    head_roll: float,
+    eye_yaw_mag: float = 0.24,
+) -> None:
+    """Add a large cartoon eye: sclera Ø0.075 (#F5F0E4) + pupil Ø0.035 (#2A2018) + catchlight."""
+    P = BEAVER_PAL
+    ey_ry = head_yaw + side * eye_yaw_mag
+
+    def eye_pt(dx: float, dy: float, dz: float) -> Vec3:
+        # Rotate small offset by eye's local yaw around eye center, then transform by head
+        p_eye = rot_y((dx, dy, dz), side * eye_yaw_mag)
+        return head_xform((local_center[0] + p_eye[0], local_center[1] + p_eye[1], local_center[2] + p_eye[2]))
+
+    # 1) Big sclera Ø0.075 m (#F5F0E4)
+    sc_c = head_xform(local_center)
+    add_ellipsoid(
+        m,
+        center=sc_c,
+        radii=(0.0375 * scale, 0.0385 * scale, 0.0225 * scale),
+        seg_u=10,
+        seg_v=6,
+        color=lambda nx, ny, nz, iv, iu: (
+            P["sclera_hi"] if (nz < -0.35 and ny > 0.15) else (P["sclera_shade"] if nz > 0.10 else P["sclera_main"])
+        ),
+        rx=head_pitch,
+        ry=ey_ry,
+        rz=head_roll,
+    )
+
+    # 2) Crisp dark pupil Ø0.035 m (#2A2018), nicely centered and lively
+    px_off = -side * 0.0035 * scale
+    py_off = +0.0020 * scale
+    pz_off = -0.0170 * scale
+    add_ellipsoid(
+        m,
+        center=eye_pt(px_off, py_off, pz_off),
+        radii=(0.0175 * scale, 0.0185 * scale, 0.0125 * scale),
+        seg_u=8,
+        seg_v=4,
+        color=lambda nx, ny, nz, iv, iu: P["dark_hi"] if (ny > 0.45 and nz < -0.20) else P["dark_feature"],
+        rx=head_pitch,
+        ry=ey_ry,
+        rz=head_roll,
+    )
+
+    # 3) Tiny lively white catchlight glint on upper-outer edge of pupil
+    add_ellipsoid(
+        m,
+        center=eye_pt(px_off + 0.0068 * scale, py_off + 0.0072 * scale, pz_off - 0.0095 * scale),
+        radii=(0.0056 * scale, 0.0058 * scale, 0.0044 * scale),
+        seg_u=5,
+        seg_v=3,
+        color=P["eye_glint"],
+        rx=head_pitch,
+        ry=ey_ry,
+        rz=head_roll,
+    )
+
+
+def _add_cartoon_mitten(
+    m: MeshBuilder,
+    center: Vec3,
+    side: float,
+    scale: float = 1.0,
+    rx: float = 0.0,
+    ry: float = 0.0,
+    rz: float = 0.0,
+) -> None:
+    """Add a cute chunky cartoon mitten paw (rounded oval palm + inner thumb bump)."""
+    P = BEAVER_PAL
+    # Main rounded mitten pad
+    add_ellipsoid(
+        m,
+        center=center,
+        radii=(0.032 * scale, 0.028 * scale, 0.040 * scale),
+        seg_u=8,
+        seg_v=5,
+        color=lambda nx, ny, nz, iv, iu: P["paw_dark"] if ny < -0.35 else P["paw_main"],
+        rx=rx,
+        ry=ry,
+        rz=rz,
+    )
+    # Stubby inner thumb bump
+    thumb_local = (-side * 0.023 * scale, +0.010 * scale, -0.008 * scale)
+    thumb_c = _xform_local(thumb_local, center, rx=rx, ry=ry, rz=rz)
+    add_ellipsoid(
+        m,
+        center=thumb_c,
+        radii=(0.014 * scale, 0.014 * scale, 0.021 * scale),
+        seg_u=6,
+        seg_v=3,
+        color=P["paw_dark"],
+        rx=rx,
+        ry=ry - side * 0.35,
+        rz=rz,
+    )
+
+
+def _add_flat_paddle_tail(
+    m: MeshBuilder,
+    root_y: float,
+    root_z: float,
+    tail_len: float,
+    tail_w: float,
+    tail_thick: float,
+    num_notches: int = 3,
+) -> None:
+    """Add a wide, flat cartoon beaver paddle tail lying on the ground into +Z
+    with 2-3 crisp geometric transverse notch grooves (#5E4630 / #433121)."""
+    P = BEAVER_PAL
+    # Build ordered parameter stations t in [0, 1] including explicit narrow groove dips
+    notch_ts = [0.38, 0.60, 0.80] if num_notches >= 3 else [0.44, 0.72]
+    dt = 0.032
+    raw_stations: List[Tuple[float, bool]] = [
+        (0.00, False),
+        (0.14, False),
+        (0.26, False),
+    ]
+    for nt in notch_ts:
+        raw_stations.append((nt - dt, False))
+        raw_stations.append((nt, True))
+        raw_stations.append((nt + dt, False))
+    raw_stations.append((0.93, False))
+
+    t_pts: List[Vec3] = []
+    t_rads: List[Tuple[float, float]] = []
+    is_groove: List[bool] = []
+
+    for t, groove in raw_stations:
+        tz = root_z + tail_len * t
+        # Broad flat paddle outline: slim root -> wide rounded paddle -> gentle rounded taper
+        width_prof = math.sin(math.pi * (0.12 + 0.80 * t)) ** 0.68
+        rw = tail_w * 0.5 * max(0.30, width_prof)
+        rh = tail_thick * 0.5 * _lerp(1.22, 0.72, t)
+        if groove:
+            rw *= 0.94
+            rh *= 0.60
+
+        # Smooth S-descent from lower back onto the ground (reached by t = 0.28)
+        if t < 0.28:
+            u = t / 0.28
+            s_curve = u * u * (3.0 - 2.0 * u)
+            ty = _lerp(root_y, rh + 0.003, s_curve)
+        else:
+            # Flat on the ground (bottom sits cleanly at y ≈ 0.002 m)
+            ty = rh + 0.003
+
+        t_pts.append((0.0, ty, tz))
+        t_rads.append((rw, rh))
+        is_groove.append(groove)
+
+    t_tip = (0.0, tail_thick * 0.34 + 0.003, root_z + tail_len + 0.022)
+
+    tail_segs = 10
+    n_bands = len(t_pts) - 1
+    seg_cols: List[List[ColorRGB]] = []
+    for b in range(n_bands):
+        groove_band = is_groove[b] or is_groove[b + 1]
+        row: List[ColorRGB] = []
+        for j in range(tail_segs):
+            if groove_band:
+                row.append(P["tail_groove"])
+            else:
+                # Top half slightly lighter than underside for crisp paddle readability
+                row.append(P["tail_light"] if (j in (1, 2, 3) and b % 2 == 0) else (P["tail_dark"] if j >= 6 else P["tail_main"]))
+        seg_cols.append(row)
+
+    add_curved_tube(
+        m,
+        t_pts,
+        t_rads,
+        segments=tail_segs,
+        band_colors=[P["tail_main"]],
+        per_segment_colors=seg_cols,
+        cap_start=True,
+        cap_end=False,
+        apex_end=t_tip,
+        cap_start_color=P["tail_dark"],
+        cap_end_color=P["tail_dark"],
+        up_hint=(0.0, 1.0, 0.0),
+    )
+
+
+def _add_wood_chip(
+    m: MeshBuilder,
+    center: Vec3,
+    rx: float = 0.0,
+    ry: float = 0.0,
+    rz: float = 0.0,
+) -> None:
+    """Add a chunky, readable beveled wood chip/splinter (#C9A978) clamped in beaver_03's teeth."""
+    P = BEAVER_PAL
+    # Flat wooden chip cross-section (taller vertically, crisper splinter shape) along local X
+    pts = [
+        _xform_local((-0.072, -0.006, +0.004), center, rx=rx, ry=ry, rz=rz),
+        _xform_local((-0.042, -0.002, -0.002), center, rx=rx, ry=ry, rz=rz),
+        _xform_local((0.000, +0.000, -0.004), center, rx=rx, ry=ry, rz=rz),
+        _xform_local((+0.046, +0.004, -0.001), center, rx=rx, ry=ry, rz=rz),
+        _xform_local((+0.076, +0.010, +0.006), center, rx=rx, ry=ry, rz=rz),
+    ]
+    rads = [
+        (0.007, 0.006),
+        (0.016, 0.009),
+        (0.018, 0.009),
+        (0.015, 0.008),
+        (0.006, 0.005),
+    ]
+    add_curved_tube(
+        m,
+        pts,
+        rads,
+        segments=4,
+        band_colors=[P["chip_main"], P["chip_hi"], P["chip_main"], P["chip_shade"]],
+        cap_start=True,
+        cap_end=True,
+        cap_start_color=P["chip_shade"],
+        cap_end_color=P["chip_hi"],
+        up_hint=(0.0, 1.0, 0.0),
+        angle_offset=math.pi / 4.0,
+    )
+
 
 def _add_beaver_body(
     m: MeshBuilder,
     ft: FeatureTracker,
     variant: str,
 ) -> None:
-    """Build a charming, funny low-poly beaver facing -Z with paddle tail in +Z.
+    """Build a cute, cartoonish low-poly beaver facing -Z with flat paddle tail in +Z.
+
+    Strict cartoon rules:
+      - HUGE nearly spherical head (Ø~0.34 m, >= 40% of total height), NOT elongated snout
+      - Small dark triangular nose Ø0.04 m (#2A2018)
+      - Large wide-set eyes slightly above head midline: sclera Ø0.075 (#F5F0E4) +
+        pupil Ø0.035 (#2A2018), one eye 5% larger for comedic charm
+      - Two big rectangular buck teeth (width 0.055, height 0.08, #F5EFDC) always visible
+        from under the upper lip and extending slightly onto the chin
+      - Puffy cheeks (two spheres) + thin curved smile line under the nose
+      - Small round ears Ø0.06 m near the crown (larger on beaver_03)
+      - Pear-shaped body with light belly (#C0A183), short stubby limbs, mitten paws
+      - Wide flat paddle tail with 2-3 transverse notches lying on ground in +Z
+      - All 3 stand on hind legs, leaning forward (-Z) to gnaw with front paws raised to tree
 
     Variants:
-      - "beaver_01": Classic standing gnawing beaver (H 0.75 m, big Ø0.30 m head,
-                     paws raised forward toward tree in -Z, paddle tail on ground in +Z)
-      - "beaver_02": Chubby round beaver (H 0.70 m, wide belly, stubby limbs, shorter
-                     wider tail, head tilted sideways, one buck tooth longer/more prominent)
-      - "beaver_03": Tall lanky beaver (H 0.85 m, stretched upright body, long front arms
-                     in dynamic 'winding up / замахнулся' pose, longer tail, bigger ears)
+      - beaver_01: normal   (~0.55 x 0.72 x 0.70 m)
+      - beaver_02: chubby   (~0.60 x 0.68 x 0.80 m, round, super short paws, tilted head)
+      - beaver_03: slim     (~0.45 x 0.78 x 0.55 m, stretched upright, bigger ears, wood chip #C9A978)
     """
     P = BEAVER_PAL
 
     if variant == "beaver_01":
-        # Classic funny gnawing beaver (H = 0.75 m, head Ø0.30 m)
-        body_c = (0.0, 0.275, 0.010)
-        body_r = (0.195, 0.235, 0.175)
-        body_pitch = -0.10  # slight lean forward toward -Z
-        belly_r = (0.140, 0.192, 0.090)
-        belly_z = -0.115
+        # Normal cute cartoon gnawing beaver: ~0.55 x 0.72 x 0.70 m
+        body_c = (0.0, 0.215, 0.010)
+        body_r = (0.184, 0.195, 0.172)
+        body_pitch = -0.18  # enthusiastic forward lean toward -Z tree!
+        belly_r = (0.136, 0.158, 0.095)
+        belly_z = -0.112
 
-        head_c = (0.0, 0.568, -0.048)
-        head_r = (0.150, 0.142, 0.148)  # Ø ~0.30 m! Oversized & funny
-        head_pitch = -0.20  # tilted slightly forward/down to gnaw
+        head_c = (0.0, 0.515, -0.062)
+        head_r = (0.174, 0.170, 0.166)  # Ø0.348 x 0.340 x 0.332 m (~48% of 0.72 m!)
+        head_pitch = -0.15
         head_roll = 0.0
         head_yaw = 0.0
-        ear_r = (0.036, 0.040, 0.022)
-        tooth_lens = (0.052, 0.052)  # (left, right)
+        eye_scales = (1.05, 1.00)  # left eye 5% larger!
+        ear_r = (0.031, 0.031, 0.015)  # Ø0.062 m
+        ear_xy = (0.116, 0.138)
+        brow_ang_mul = +0.04  # friendly cheerful level-arched brows!
 
-        tail_len = 0.26
-        tail_w = 0.160
-        tail_thick = 0.038
-        leg_x = 0.118
-        foot_len = 0.125
-        seg_body = (14, 9)
-        seg_head = (14, 9)
+        tail_len = 0.265
+        tail_w = 0.228
+        tail_thick = 0.036
+        tail_notches = 3
+        leg_x = 0.116
+        foot_len = 0.112
+        foot_w = 0.076
+
+        # Short plump arms raised forward toward tree (-Z)
+        arm_spread_x = 0.224
+        arm_reach_z = -0.252
+        arm_hand_y = 0.360
+        mitten_scale = 1.00
 
     elif variant == "beaver_02":
-        # Chubby round fat beaver (H = 0.70 m, extra wide round belly, short limbs, tilted head)
-        body_c = (0.0, 0.265, 0.010)
-        body_r = (0.245, 0.232, 0.215)
-        body_pitch = -0.04
-        belly_r = (0.194, 0.192, 0.120)
-        belly_z = -0.154
+        # Chubby round cartoon beaver: ~0.60 x 0.68 x 0.80 m, super short limbs, head tilted!
+        body_c = (0.0, 0.208, 0.015)
+        body_r = (0.255, 0.194, 0.228)  # round plump ball!
+        body_pitch = -0.12
+        belly_r = (0.196, 0.162, 0.124)
+        belly_z = -0.152
 
-        head_c = (0.010, 0.535, -0.055)
-        head_r = (0.158, 0.140, 0.150)
-        head_pitch = -0.10
-        head_roll = 0.26  # goofy sideways head tilt!
-        head_yaw = 0.08
-        ear_r = (0.034, 0.036, 0.022)
-        tooth_lens = (0.034, 0.064)  # one tooth visibly much more prominent!
+        head_c = (0.008, 0.480, -0.070)
+        head_r = (0.180, 0.168, 0.168)  # Ø0.36 x 0.336 x 0.336 m (~50% of 0.68 m!)
+        head_pitch = -0.11
+        head_roll = 0.22  # adorable sideways head tilt!
+        head_yaw = 0.04
+        eye_scales = (1.00, 1.06)  # right eye 6% larger!
+        ear_r = (0.030, 0.030, 0.015)  # Ø0.060 m
+        ear_xy = (0.122, 0.132)
+        brow_ang_mul = +0.02  # cheerful goofy raised brows!
 
-        tail_len = 0.21   # shorter
-        tail_w = 0.200    # wider!
-        tail_thick = 0.042
-        leg_x = 0.148
-        foot_len = 0.110
-        seg_body = (14, 8)
-        seg_head = (14, 8)
+        tail_len = 0.305
+        tail_w = 0.280  # extra wide chubby paddle!
+        tail_thick = 0.038
+        tail_notches = 3
+        leg_x = 0.154
+        foot_len = 0.098
+        foot_w = 0.082
+
+        # Super short stubby arms raised forward from chubby sides
+        arm_spread_x = 0.252
+        arm_reach_z = -0.264
+        arm_hand_y = 0.334
+        mitten_scale = 0.94
 
     else:  # beaver_03
-        # Tall lanky 'winding up / замахнулся' beaver (H = 0.85 m, narrow body, long arms, big ears)
-        body_c = (0.0, 0.335, 0.015)
-        body_r = (0.152, 0.285, 0.142)
-        body_pitch = -0.06
-        belly_r = (0.112, 0.232, 0.078)
-        belly_z = -0.092
+        # Slim stretched cartoon beaver: ~0.45 x 0.78 x 0.55 m, bigger ears, wood chip in teeth!
+        body_c = (0.0, 0.262, 0.012)
+        body_r = (0.144, 0.236, 0.138)  # slim stretched pear
+        body_pitch = -0.16
+        belly_r = (0.106, 0.192, 0.076)
+        belly_z = -0.090
 
-        head_c = (-0.012, 0.678, -0.042)
-        head_r = (0.136, 0.140, 0.138)
-        head_pitch = -0.12
-        head_roll = -0.10
-        head_yaw = -0.12  # intense focused gaze forward
-        ear_r = (0.048, 0.056, 0.024)  # noticeably bigger ears!
-        tooth_lens = (0.056, 0.054)
+        head_c = (0.0, 0.578, -0.052)
+        head_r = (0.156, 0.172, 0.154)  # Ø0.312 x 0.344 x 0.308 m (~44% of 0.78 m!)
+        head_pitch = -0.15
+        head_roll = -0.06
+        head_yaw = 0.0
+        eye_scales = (1.05, 1.00)  # left eye 5% larger!
+        ear_r = (0.044, 0.046, 0.017)  # noticeably bigger round ears Ø0.09 m!
+        ear_xy = (0.108, 0.146)
+        brow_ang_mul = +0.18  # cheeky determined nibbling brows!
 
-        tail_len = 0.31   # longer!
-        tail_w = 0.134    # sleeker
-        tail_thick = 0.036
-        leg_x = 0.096
-        foot_len = 0.132
-        seg_body = (14, 8)
-        seg_head = (14, 8)
+        tail_len = 0.185
+        tail_w = 0.182
+        tail_thick = 0.034
+        tail_notches = 2
+        leg_x = 0.095
+        foot_len = 0.104
+        foot_w = 0.068
 
-    # --- A) Pear-Shaped Body with Contrasting Light Belly (#C0A183 on -Z) ---
+        # Slim arms raised forward toward tree (-Z)
+        arm_spread_x = 0.188
+        arm_reach_z = -0.218
+        arm_hand_y = 0.420
+        mitten_scale = 0.92
+
+    # --- A) Pear-Shaped Body + Crisp Light Belly (#C0A183) ---
     def body_deform(x: float, y: float, z: float) -> Vec3:
-        # Pear shape: wider hips at bottom (y < 0), narrower shoulders at top (y > 0)
+        # Classic cartoon pear: plumper bottom hips, narrower cozy shoulders
         yn = _clamp(y / max(1e-5, body_r[1]), -1.0, 1.0)
-        pear = 1.0 - 0.20 * yn + 0.06 * (1.0 - yn * yn)
-        # Slightly flatter back (+Z) and plumper belly (-Z)
-        z_out = z * (1.06 if z < 0 else 0.96) * pear
+        pear = 1.0 - 0.24 * yn + 0.06 * (1.0 - yn * yn)
+        z_out = z * (1.05 if z < 0 else 0.96) * pear
         return (x * pear, y, z_out)
 
     def body_color(nx: float, ny: float, nz: float, iv: int, iu: int) -> ColorRGB:
-        # Clean fur body; dedicated raised oval belly pad handles the crisp #C0A183 belly!
-        if ny > 0.35:
-            return P["fur_light"] if (iu + iv) % 2 == 0 else P["fur_mid"]
+        # Smooth clean cartoon fur gradient (no noisy checkerboard!)
+        if ny > 0.40:
+            return P["fur_light"]
+        if ny > 0.10:
+            return P["fur_mid"]
         if ny < -0.45:
             return P["fur_deep"]
-        return P["fur_main"] if (iu + iv) % 2 == 0 else P["fur_dark"]
+        if ny < -0.15:
+            return P["fur_dark"]
+        return P["fur_main"]
 
     add_ellipsoid(
         m,
         center=body_c,
         radii=body_r,
-        seg_u=seg_body[0],
-        seg_v=seg_body[1],
+        seg_u=14,
+        seg_v=8,
         color=body_color,
         rx=body_pitch,
         deform=body_deform,
     )
 
-    # Raised crisp light belly pad (#C0A183) on front (-Z) for clean adorable silhouette
+    # Raised light oval belly (#C0A183) on front (-Z)
     add_ellipsoid(
         m,
-        center=(body_c[0], body_c[1] - 0.018, body_c[2] + belly_z),
+        center=(body_c[0], body_c[1] - 0.015, body_c[2] + belly_z),
         radii=belly_r,
         seg_u=10,
         seg_v=6,
@@ -1882,284 +2215,144 @@ def _add_beaver_body(
         rx=body_pitch,
     )
 
-    # --- B) Chunky Hind Haunches & Flat Webbed Feet (grounded at y = 0.00) ---
+    # --- B) Short Stubby Hind Legs & Rounded Flat-Bottomed Feet (grounded at y = 0.0) ---
     for sx in (-1.0, 1.0):
-        # Haunch / hip drumstick
-        haunch_r = (0.088, 0.098, 0.095) if variant != "beaver_03" else (0.072, 0.115, 0.080)
+        # Cute plump hip haunch tucked low on the pear body
+        if variant == "beaver_02":
+            haunch_r = (0.072, 0.068, 0.075)
+            haunch_y = 0.082
+        elif variant == "beaver_03":
+            haunch_r = (0.064, 0.095, 0.070)
+            haunch_y = 0.105
+        else:
+            haunch_r = (0.078, 0.084, 0.082)
+            haunch_y = 0.096
+
         add_ellipsoid(
             m,
-            center=(sx * leg_x, 0.115, 0.015),
+            center=(sx * leg_x, haunch_y, 0.008),
             radii=haunch_r,
             seg_u=8,
-            seg_v=5,
+            seg_v=4,
             color=lambda nx, ny, nz, iv, iu: P["fur_dark"] if ny < -0.2 else P["fur_main"],
             rz=sx * -0.10,
         )
-        # Short ankle stub
-        m.add_cylinder_between(
-            (sx * leg_x, 0.028, -0.010),
-            (sx * leg_x, 0.095, 0.005),
-            0.044 if variant != "beaver_03" else 0.036,
-            0.052 if variant != "beaver_03" else 0.042,
-            6,
-            P["paw_main"],
-        )
-        # Flat webbed beaver hind foot resting solidly at y = 0.00, pointing forward (-Z)
-        foot_cx = sx * (leg_x + 0.012)
-        foot_cz = -0.052
-        add_tapered_box(
+
+        # Rounded cute cartoon foot with flat sole resting squarely at y = 0.0
+        foot_cx = sx * (leg_x + 0.008)
+        foot_cz = -0.056
+        foot_h = 0.044 if variant != "beaver_02" else 0.038
+
+        def flat_sole_deform(x: float, y: float, z: float, fh: float = foot_h) -> Vec3:
+            # Flatten bottom half cleanly onto sole plane y = -fh * 0.5
+            y_clamped = max(-fh * 0.5, y)
+            # Slightly wider cute rounded toes in front (-Z)
+            zn = _clamp(-z / 0.06, -1.0, 1.0)
+            w_bulge = 1.0 + 0.10 * max(0.0, zn)
+            return (x * w_bulge, y_clamped, z)
+
+        add_ellipsoid(
             m,
-            center=(foot_cx, 0.019, foot_cz),
-            size_bot=(0.086, foot_len),
-            size_top=(0.074, foot_len * 0.88),
-            height=0.038,
-            color=P["paw_main"],
-            top_color=P["paw_dark"],
-            bot_color=P["paw_dark"],
-            ry=sx * -0.22,
+            center=(foot_cx, foot_h * 0.5, foot_cz),
+            radii=(foot_w * 0.5, foot_h * 0.52, foot_len * 0.5),
+            seg_u=8,
+            seg_v=5,
+            color=lambda nx, ny, nz, iv, iu: P["paw_dark"] if ny < -0.25 else P["paw_main"],
+            ry=sx * -0.24,
+            deform=flat_sole_deform,
         )
-        # 3 webbed toes protruding forward (-Z) at y = 0.00..0.03
-        for ti, tx_off in enumerate((-0.026, 0.0, +0.026)):
-            toe_local = (tx_off, 0.015, -foot_len * 0.52)
-            toe_pos = _xform_local(toe_local, (foot_cx, 0.0, foot_cz), ry=sx * -0.22)
-            add_ellipsoid(
-                m,
-                center=toe_pos,
-                radii=(0.015, 0.015, 0.028),
-                seg_u=5,
-                seg_v=3,
-                color=P["paw_dark"] if ti == 1 else P["paw_main"],
-                ry=sx * -0.22,
-            )
 
-    # --- C) Flat Scaly Paddle Tail (#5E4630) going back into +Z, lying on ground ---
+    # --- C) Wide Flat Paddle Tail (#5E4630) with 2-3 Transverse Notches, on Ground in +Z ---
     s_tail = len(m.positions)
-    tail_root_z = body_c[2] + body_r[2] * 0.60
-    tail_root_y = 0.105 if variant != "beaver_03" else 0.135
-    n_t = 6
-    t_pts: List[Vec3] = []
-    t_rads: List[Tuple[float, float]] = []
-    for i in range(n_t):
-        t = i / (n_t - 1)
-        # Sweeps cleanly down from rump onto the ground (y ≈ tail_thick/2) into +Z
-        tz = tail_root_z + tail_len * t
-        # Smooth descent curve reaching ground by t = 0.45 and lying flat to tip
-        if t < 0.45:
-            u_t = t / 0.45
-            ty = _lerp(tail_root_y, tail_thick * 0.65, u_t * u_t * (3.0 - 2.0 * u_t))
-        else:
-            ty = tail_thick * 0.65 + 0.004 * math.sin((t - 0.45) * math.pi)
-        # Classic beaver paddle outline: narrow base -> broad rounded paddle -> rounded tip
-        width_prof = math.sin(math.pi * (0.14 + 0.78 * t)) ** 0.75
-        rw = tail_w * 0.5 * max(0.32, width_prof)
-        rh = tail_thick * 0.5 * _lerp(1.35, 0.65, t)
-        t_pts.append((0.0, ty, tz))
-        t_rads.append((rw, rh))
-
-    # Rounded paddle tail tip
-    t_tip = (0.0, tail_thick * 0.55, tail_root_z + tail_len + 0.022)
-
-    # Alternating checkerboard scaly pattern in #5E4630 shades
-    tail_segs = 8
-    t_seg_cols: List[List[ColorRGB]] = []
-    for b in range(n_t - 1):
-        row = []
-        for j in range(tail_segs):
-            if (j + b) % 2 == 0:
-                row.append(P["tail_main"])
-            else:
-                row.append(P["tail_dark"] if j % 3 != 0 else P["tail_light"])
-        t_seg_cols.append(row)
-
-    add_curved_tube(
+    tail_root_z = body_c[2] + body_r[2] * 0.58
+    tail_root_y = 0.088 if variant != "beaver_03" else 0.105
+    _add_flat_paddle_tail(
         m,
-        t_pts,
-        t_rads,
-        segments=tail_segs,
-        band_colors=[P["tail_main"]],
-        per_segment_colors=t_seg_cols,
-        cap_start=True,
-        cap_end=False,
-        apex_end=t_tip,
-        cap_start_color=P["tail_deep"],
-        cap_end_color=P["tail_dark"],
-        up_hint=(0.0, 1.0, 0.0),
+        root_y=tail_root_y,
+        root_z=tail_root_z,
+        tail_len=tail_len,
+        tail_w=tail_w,
+        tail_thick=tail_thick,
+        num_notches=tail_notches,
     )
     ft.mark(m, "tail", s_tail)
 
-    # --- D) Front Arms & Expressive Paws (distinct pose per variant!) ---
-    if variant == "beaver_01":
-        # Both front paws raised forward toward the "tree" (-Z) in gnawing grip!
-        for sx in (-1.0, 1.0):
-            arm_pts = [
-                (sx * 0.140, 0.395, -0.025),
-                (sx * 0.162, 0.375, -0.105),
-                (sx * 0.130, 0.405, -0.188),
-                (sx * 0.102, 0.430, -0.228),
-            ]
-            add_curved_tube(
-                m,
-                arm_pts,
-                [0.048, 0.042, 0.036, 0.030],
-                segments=7,
-                band_colors=[P["fur_main"], P["fur_light"], P["fur_dark"]],
-                cap_start=True,
-                cap_end=True,
-                up_hint=(0.0, 1.0, 0.0),
-            )
-            # Little front paw with stubby claw fingers facing -Z
-            paw_c = (sx * 0.095, 0.438, -0.244)
-            add_ellipsoid(
-                m,
-                center=paw_c,
-                radii=(0.034, 0.030, 0.036),
-                seg_u=7,
-                seg_v=4,
-                color=P["paw_main"],
-                ry=sx * 0.25,
-            )
-            for fi in (-1, 0, 1):
-                add_ellipsoid(
-                    m,
-                    center=(paw_c[0] + fi * 0.014, paw_c[1] + 0.008, paw_c[2] - 0.024),
-                    radii=(0.009, 0.010, 0.016),
-                    seg_u=5,
-                    seg_v=3,
-                    color=P["paw_dark"],
-                )
+    # --- D) Short Stubby Front Arms + Cute Mitten Paws (all 3 raised to tree in -Z!) ---
+    for sx in (-1.0, 1.0):
+        # Subtle playful height asymmetry on chubby beaver_02 matching its tilted head
+        y_asym = (0.020 if sx > 0 else -0.012) if variant == "beaver_02" else (0.010 if sx > 0 else -0.006)
+        sh_x = sx * (body_r[0] * 0.68)
+        sh_y = body_c[1] + body_r[1] * 0.56
+        sh_z = body_c[2] - body_r[2] * 0.28
 
-    elif variant == "beaver_02":
-        # Chubby short stubby arms — left paw hugging round belly, right paw stubby wave forward
-        # Left arm (-X): tucked clumsily on chubby belly
-        l_pts = [
-            (-0.185, 0.375, -0.020),
-            (-0.225, 0.335, -0.088),
-            (-0.182, 0.305, -0.172),
-            (-0.128, 0.312, -0.212),
-        ]
+        el_x = sx * arm_spread_x
+        el_y = sh_y - 0.018 + y_asym * 0.35
+        el_z = sh_z - 0.062
+
+        mid_x = sx * (arm_spread_x * 0.80)
+        mid_y = _lerp(el_y, arm_hand_y + y_asym, 0.55)
+        mid_z = _lerp(el_z, arm_reach_z + 0.024, 0.55)
+
+        wr_x = sx * (arm_spread_x * 0.56)
+        wr_y = arm_hand_y + y_asym
+        wr_z = arm_reach_z + 0.024
+
+        arm_r0 = 0.045 if variant != "beaver_03" else 0.036
+        arm_r1 = 0.040 if variant != "beaver_03" else 0.032
+        arm_r2 = 0.035 if variant != "beaver_03" else 0.028
+        arm_r3 = 0.030 if variant != "beaver_03" else 0.024
+
         add_curved_tube(
             m,
-            l_pts,
-            [0.054, 0.048, 0.040, 0.034],
+            [(sh_x, sh_y, sh_z), (el_x, el_y, el_z), (mid_x, mid_y, mid_z), (wr_x, wr_y, wr_z)],
+            [arm_r0, arm_r1, arm_r2, arm_r3],
             segments=7,
-            band_colors=[P["fur_main"], P["fur_light"], P["fur_dark"]],
+            band_colors=[P["fur_main"], P["fur_mid"], P["fur_light"]],
             cap_start=True,
             cap_end=True,
             up_hint=(0.0, 1.0, 0.0),
         )
-        add_ellipsoid(
+
+        # Chunky mitten paw raised forward toward the tree (-Z)
+        mit_c = (wr_x - sx * 0.008, wr_y + 0.012, arm_reach_z)
+        _add_cartoon_mitten(
             m,
-            center=(-0.115, 0.315, -0.224),
-            radii=(0.036, 0.030, 0.034),
-            seg_u=7,
-            seg_v=4,
-            color=P["paw_main"],
-        )
-        # Right arm (+X): raised slightly forward-out in clumsy chubby wave
-        r_pts = [
-            (+0.185, 0.382, -0.020),
-            (+0.238, 0.365, -0.075),
-            (+0.242, 0.395, -0.138),
-            (+0.215, 0.425, -0.175),
-        ]
-        add_curved_tube(
-            m,
-            r_pts,
-            [0.054, 0.048, 0.040, 0.034],
-            segments=7,
-            band_colors=[P["fur_main"], P["fur_light"], P["fur_dark"]],
-            cap_start=True,
-            cap_end=True,
-            up_hint=(0.0, 1.0, 0.0),
-        )
-        add_ellipsoid(
-            m,
-            center=(+0.205, 0.435, -0.188),
-            radii=(0.036, 0.032, 0.034),
-            seg_u=7,
-            seg_v=4,
-            color=P["paw_main"],
+            center=mit_c,
+            side=sx,
+            scale=mitten_scale,
+            rx=0.28,
+            ry=sx * 0.24,
+            rz=sx * -0.14,
         )
 
-    else:  # beaver_03
-        # Dynamic 'winding up / замахнулся' pose:
-        # Right long arm (+X) raised HIGH & slightly back/out, ready to strike!
-        r_pts = [
-            (+0.118, 0.510, -0.010),
-            (+0.185, 0.575, -0.005),
-            (+0.218, 0.670, +0.020),
-            (+0.195, 0.755, -0.015),
-        ]
-        add_curved_tube(
-            m,
-            r_pts,
-            [0.042, 0.036, 0.032, 0.028],
-            segments=7,
-            band_colors=[P["fur_main"], P["fur_light"], P["fur_dark"]],
-            cap_start=True,
-            cap_end=True,
-            up_hint=(0.0, 0.0, -1.0),
-        )
-        # Raised clenched fist/paw at top of wind-up
-        add_ellipsoid(
-            m,
-            center=(+0.188, 0.782, -0.025),
-            radii=(0.034, 0.038, 0.034),
-            seg_u=7,
-            seg_v=4,
-            color=P["paw_main"],
-        )
-        # Left long arm (-X) reaching forward (-Z) for balance & aim!
-        l_pts = [
-            (-0.118, 0.500, -0.015),
-            (-0.165, 0.480, -0.105),
-            (-0.160, 0.485, -0.200),
-            (-0.125, 0.500, -0.268),
-        ]
-        add_curved_tube(
-            m,
-            l_pts,
-            [0.042, 0.036, 0.032, 0.028],
-            segments=7,
-            band_colors=[P["fur_main"], P["fur_light"], P["fur_dark"]],
-            cap_start=True,
-            cap_end=True,
-            up_hint=(0.0, 1.0, 0.0),
-        )
-        add_ellipsoid(
-            m,
-            center=(-0.118, 0.506, -0.286),
-            radii=(0.032, 0.028, 0.038),
-            seg_u=7,
-            seg_v=4,
-            color=P["paw_main"],
-        )
+    # --- E) HUGE Almost-Spherical Cartoon Head (Ø~0.34 m, >= 40% height, facing -Z!) ---
+    s_head = len(m.positions)
 
-    # --- E) Big Oversized Expressive Head (facing -Z!) ---
     def h_pos(local_p: Vec3) -> Vec3:
         return _xform_local(local_p, head_c, rx=head_pitch, ry=head_yaw, rz=head_roll)
 
     def head_deform(x: float, y: float, z: float) -> Vec3:
-        # Chubby wide cheeks on lower half, slightly tapered crown
+        # Almost a perfect cute sphere: very gentle softness on cheeks, NO elongated snout!
         yn = _clamp(y / max(1e-5, head_r[1]), -1.0, 1.0)
-        cheek_bulge = 1.0 + 0.14 * max(0.0, -yn)
-        crown_taper = 1.0 - 0.12 * max(0.0, yn)
-        return (x * cheek_bulge * crown_taper, y, z * (1.05 if z < 0 else 0.96))
+        soft_cheek = 1.0 + 0.05 * max(0.0, -yn) - 0.04 * max(0.0, yn)
+        return (x * soft_cheek, y, z)
 
     def head_color(nx: float, ny: float, nz: float, iv: int, iu: int) -> ColorRGB:
-        # Lighter chin/lower muzzle area
-        if nz < -0.55 and ny < -0.25:
-            return P["fur_hi"]
-        if ny > 0.35:
-            return P["fur_light"] if (iu + iv) % 2 == 0 else P["fur_mid"]
-        return P["fur_main"] if (iu + iv) % 2 == 0 else P["fur_dark"]
+        # Clean smooth stylized fur shading (no checkerboard!)
+        if ny > 0.48:
+            return P["fur_light"]
+        if ny > 0.14:
+            return P["fur_mid"]
+        if ny < -0.50:
+            return P["fur_dark"]
+        return P["fur_main"]
 
     add_ellipsoid(
         m,
         center=head_c,
         radii=head_r,
-        seg_u=seg_head[0],
-        seg_v=seg_head[1],
+        seg_u=16,
+        seg_v=10,
         color=head_color,
         rx=head_pitch,
         ry=head_yaw,
@@ -2167,160 +2360,196 @@ def _add_beaver_body(
         deform=head_deform,
     )
 
-    # Two plump chubby muzzle-cheek cushions on front (-Z)
+    # Track main head cranium bounds so validation verifies head >= 40% of total height!
+    ft.mark(m, "head", s_head)
+
+    # 1) Puffy Cheeks (две пухлые сферы) flanking the mouth right below the big eyes
+    cheek_r_scale = 1.06 if variant == "beaver_02" else (0.94 if variant == "beaver_03" else 1.02)
     for sx in (-1.0, 1.0):
-        ck_c = h_pos((sx * 0.044, -0.042, -head_r[2] * 0.86))
+        ck_c = h_pos((sx * 0.072 * cheek_r_scale, -0.044, -head_r[2] * 0.77))
         add_ellipsoid(
             m,
             center=ck_c,
-            radii=(0.052, 0.044, 0.048),
-            seg_u=8,
-            seg_v=4,
-            color=lambda nx, ny, nz, iv, iu: P["belly_main"] if nz < -0.2 else P["fur_hi"],
+            radii=(0.060 * cheek_r_scale, 0.050 * cheek_r_scale, 0.050 * cheek_r_scale),
+            seg_u=10,
+            seg_v=6,
+            color=lambda nx, ny, nz, iv, iu: P["belly_main"] if (nz < -0.20 and ny < 0.20) else P["fur_hi"],
             rx=head_pitch,
             ry=head_yaw,
             rz=head_roll,
         )
 
-    # Cute lower chin cushion under the teeth
-    chin_c = h_pos((0.0, -0.095, -head_r[2] * 0.72))
-    add_ellipsoid(
-        m,
-        center=chin_c,
-        radii=(0.048, 0.032, 0.040),
-        seg_u=7,
-        seg_v=4,
-        color=P["belly_shade"],
-        rx=head_pitch,
-        ry=head_yaw,
-        rz=head_roll,
-    )
-
-    # Dark rounded-triangular Beaver Nose (#2A2018) at tip of snout (-Z)
+    # 2) Small Dark Triangular Nose (Ø0.04 m, #2A2018) snugly on front face (NOT a big ball!)
     s_nose = len(m.positions)
-    nose_c = h_pos((0.0, -0.012, -head_r[2] * 1.12))
-    add_ellipsoid(
+    nose_c = h_pos((0.0, -0.006, -head_r[2] * 0.995))
+    _add_triangular_nose(
         m,
         center=nose_c,
-        radii=(0.040, 0.029, 0.032),
-        seg_u=8,
-        seg_v=4,
-        color=lambda nx, ny, nz, iv, iu: P["dark_hi"] if ny > 0.35 else P["dark_feature"],
+        width=0.042,
+        height=0.034,
+        depth=0.024,
         rx=head_pitch,
         ry=head_yaw,
         rz=head_roll,
     )
     ft.mark(m, "nose", s_nose)
 
-    # TWO BIG FRONT BUCK TEETH (#F0EAD8) protruding down from under the upper cheeks (-Z)
+    # 3) Cute Thin Curved Smile Line under the nose (#2A2018) + tiny philtrum connector
+    smile_z_mid = -head_r[2] * 1.052
+    smile_pts = [
+        h_pos((-0.078, -0.030, -head_r[2] * 0.920)),
+        h_pos((-0.040, -0.052, -head_r[2] * 1.032)),
+        h_pos((0.000, -0.038, smile_z_mid)),
+        h_pos((+0.040, -0.052, -head_r[2] * 1.032)),
+        h_pos((+0.078, -0.030, -head_r[2] * 0.920)),
+    ]
+    add_curved_tube(
+        m,
+        smile_pts,
+        [0.0048, 0.0065, 0.0068, 0.0065, 0.0048],
+        segments=5,
+        band_colors=[P["dark_feature"]],
+        cap_start=True,
+        cap_end=True,
+        up_hint=(0.0, 1.0, 0.0),
+    )
+    # Tiny vertical line from bottom of nose to center of smile
+    m.add_cylinder_between(
+        h_pos((0.0, -0.020, -head_r[2] * 1.025)),
+        h_pos((0.0, -0.040, smile_z_mid)),
+        0.0050,
+        0.0050,
+        5,
+        P["dark_feature"],
+    )
+
+    # 4) TWO LARGE RECTANGULAR BUCK TEETH (width ~0.058 pair, height 0.08, #F5EFDC)
+    # Always visible emerging from under the upper lip and overlapping slightly onto the chin!
     s_teeth = len(m.positions)
+    tooth_h = 0.080
+    tooth_w = 0.0285
+    tooth_gap = 0.0030
     for idx_t, sx in enumerate((-1.0, 1.0)):
-        t_len = tooth_lens[idx_t]
-        t_w = 0.026 if variant != "beaver_02" else (0.024 if idx_t == 0 else 0.030)
-        t_center_local = (sx * (t_w * 0.56), -0.064 - t_len * 0.42, -head_r[2] * 1.02)
-        t_c = h_pos(t_center_local)
+        th = tooth_h * (1.04 if (variant == "beaver_02" and idx_t == 1) else 1.00)
+        tx = sx * (tooth_w * 0.5 + tooth_gap * 0.5)
+        ty = -0.044 - th * 0.48
+        tz = -head_r[2] * 1.010
+        t_c = h_pos((tx, ty, tz))
         add_tapered_box(
             m,
             center=t_c,
-            size_bot=(t_w * 0.90, 0.011),  # sharp chisel edge at bottom
-            size_top=(t_w, 0.020),
-            height=t_len,
+            size_bot=(tooth_w * 0.94, 0.013),
+            size_top=(tooth_w, 0.019),
+            height=th,
             color=P["tooth_main"],
             top_color=P["tooth_shade"],
             bot_color=P["tooth_hi"],
-            rx=head_pitch + 0.12,
+            rx=head_pitch + 0.06,
             ry=head_yaw,
-            rz=head_roll + (0.04 * sx),
+            rz=head_roll + sx * 0.02,
         )
     ft.mark(m, "teeth", s_teeth)
 
-    # TWO BLACK BEAD EYES (#2A2018) + Expressive Fur Brow Ridges (all in -Z)
-    s_eyes = len(m.positions)
-    for sx in (-1.0, 1.0):
-        eye_c = h_pos((sx * 0.066, 0.036, -head_r[2] * 0.85))
-        add_ellipsoid(
+    # Chunky wood chip (#C9A978) clamped playfully in beaver_03's buck teeth!
+    if variant == "beaver_03":
+        chip_c = h_pos((0.016, -0.092, -head_r[2] * 1.11))
+        _add_wood_chip(
             m,
-            center=eye_c,
-            radii=(0.022, 0.024, 0.020),
-            seg_u=7,
-            seg_v=4,
-            color=lambda nx, ny, nz, iv, iu: P["dark_hi"] if (ny > 0.35 and nz < -0.3) else P["dark_feature"],
-            rx=head_pitch,
-            ry=head_yaw + sx * 0.25,
-            rz=head_roll,
+            center=chip_c,
+            rx=head_pitch + 0.06,
+            ry=head_yaw + 0.14,
+            rz=head_roll + 0.28,
+        )
+
+    # 5) LARGE WIDE-SET CARTOON EYES (sclera Ø0.075 #F5F0E4 + pupil Ø0.035 #2A2018, one eye +5%!)
+    s_eyes = len(m.positions)
+    eye_x = head_r[0] * 0.445  # wide-set!
+    eye_y = +0.040             # slightly above middle of head!
+    eye_z = -head_r[2] * 0.855
+    for idx_e, sx in enumerate((-1.0, 1.0)):
+        _add_cartoon_eye(
+            m,
+            head_xform=h_pos,
+            local_center=(sx * eye_x, eye_y, eye_z),
+            side=sx,
+            scale=eye_scales[idx_e],
+            head_pitch=head_pitch,
+            head_yaw=head_yaw,
+            head_roll=head_roll,
+            eye_yaw_mag=0.25,
         )
     ft.mark(m, "eyes", s_eyes)
 
-    # Subtle fur brow ridges for personality (goofy arched on 01/02, determined angled on 03!)
-    for sx in (-1.0, 1.0):
-        brow_ang = sx * (-0.30 if variant == "beaver_03" else 0.14)
-        brow_c = h_pos((sx * 0.064, 0.064, -head_r[2] * 0.83))
+    # Subtle expressive eyebrows above the big eyes
+    for idx_e, sx in enumerate((-1.0, 1.0)):
+        sc_e = eye_scales[idx_e]
+        brow_c = h_pos((sx * eye_x, eye_y + 0.052 * sc_e, -head_r[2] * 0.835))
         add_ellipsoid(
             m,
             center=brow_c,
-            radii=(0.028, 0.011, 0.015),
+            radii=(0.025 * sc_e, 0.0080, 0.011),
             seg_u=6,
             seg_v=3,
             color=P["fur_deep"],
             rx=head_pitch,
-            ry=head_yaw + sx * 0.22,
-            rz=head_roll + brow_ang,
+            ry=head_yaw + sx * 0.24,
+            rz=head_roll + sx * brow_ang_mul,
         )
 
-    # Small Round Beaver Ears (bigger on beaver_03!)
+    # 6) Small Round Ears (Ø0.06 m near crown; larger on beaver_03!)
     for sx in (-1.0, 1.0):
-        ear_c = h_pos((sx * (head_r[0] * 0.78), head_r[1] * 0.72, -0.005))
+        ear_c = h_pos((sx * ear_xy[0], ear_xy[1], +0.006))
         add_ellipsoid(
             m,
             center=ear_c,
             radii=ear_r,
             seg_u=8,
-            seg_v=4,
+            seg_v=5,
             color=lambda nx, ny, nz, iv, iu: P["ear_inner"] if nz < -0.35 else P["fur_dark"],
             rx=head_pitch,
-            ry=head_yaw + sx * 0.32,
-            rz=head_roll - sx * 0.35,
+            ry=head_yaw + sx * 0.26,
+            rz=head_roll - sx * 0.34,
         )
 
-    # Small cute head fur tuft on top for silhouette charm
-    tuft_c = h_pos((0.0, head_r[1] * 0.96, -0.015))
+    # Tiny cute crown fur tuft on top of the round head
+    tuft_c = h_pos((0.0, head_r[1] * 0.98, -0.012))
     add_ellipsoid(
         m,
         center=tuft_c,
-        radii=(0.032, 0.022, 0.036),
+        radii=(0.026, 0.019, 0.028),
         seg_u=6,
         seg_v=3,
         color=P["fur_light"],
-        rx=head_pitch - 0.25,
+        rx=head_pitch - 0.22,
         ry=head_yaw,
         rz=head_roll,
     )
 
 
 def make_beaver_01() -> Tuple[MeshBuilder, FeatureTracker]:
-    """3) beaver_01 — Standing gnawing beaver, height 0.75 m (~1800 tris)."""
+    """3) beaver_01 — Cartoon standing gnawing beaver, height 0.72 m (1800-2400 tris)."""
     m = MeshBuilder("Beaver01")
     ft = FeatureTracker()
     _add_beaver_body(m, ft, "beaver_01")
-    _scale_to_height(m, 0.75)
+    _scale_to_height(m, 0.72)
     return m, ft
 
 
 def make_beaver_02() -> Tuple[MeshBuilder, FeatureTracker]:
-    """4) beaver_02 — Chubby round beaver, tilted head, 1 prominent tooth, height 0.70 m (~1700 tris)."""
+    """4) beaver_02 — Chubby round cartoon beaver, tilted head, height 0.68 m (1800-2400 tris)."""
     m = MeshBuilder("Beaver02")
     ft = FeatureTracker()
     _add_beaver_body(m, ft, "beaver_02")
-    _scale_to_height(m, 0.70)
+    _scale_to_height(m, 0.68)
     return m, ft
 
 
 def make_beaver_03() -> Tuple[MeshBuilder, FeatureTracker]:
-    """5) beaver_03 — Tall lanky beaver, winding-up pose, big ears, long tail, height 0.85 m (~1700 tris)."""
+    """5) beaver_03 — Slim tall cartoon beaver, bigger ears, wood chip in teeth, height 0.78 m (1800-2400 tris)."""
     m = MeshBuilder("Beaver03")
     ft = FeatureTracker()
     _add_beaver_body(m, ft, "beaver_03")
-    _scale_to_height(m, 0.85)
+    _scale_to_height(m, 0.78)
     return m, ft
 
 
@@ -2396,9 +2625,9 @@ def validate_character_mesh(
     triangle budget (3500-4500 for hero gnome wizards, 1200-4000 for beavers),
     -Z face / +Z tail orientation, and gnome wizard proportions (staff > 1.70 m, hat <= 1.30 m)."""
     if min_tris is None:
-        min_tris = 1200 if is_beaver else 3500
+        min_tris = 1800 if is_beaver else 3500
     if max_tris is None:
-        max_tris = 4000 if is_beaver else 4500
+        max_tris = 2400 if is_beaver else 4500
 
     tris = m.triangle_count
     pos = m.positions
@@ -2491,6 +2720,8 @@ def validate_character_mesh(
     staff_h: Optional[float] = None
     hat_h: Optional[float] = None
     gnome_props_ok = True
+    head_ratio: Optional[float] = None
+    beaver_props_ok = True
     if not is_beaver:
         sb = ft.bounds_of(m, "staff")
         hb = ft.bounds_of(m, "hat")
@@ -2506,6 +2737,14 @@ def validate_character_mesh(
                 gnome_props_ok = False
         else:
             gnome_props_ok = False
+    else:
+        hb = ft.bounds_of(m, "head")
+        if hb is not None and dims[1] > 1e-6:
+            head_ratio = (hb[1][1] - hb[0][1]) / dims[1]
+            if head_ratio < 0.40:
+                beaver_props_ok = False
+        else:
+            beaver_props_ok = False
 
     ok = (
         signed_vol > 0.0
@@ -2522,6 +2761,7 @@ def validate_character_mesh(
         and min_tris <= tris <= max_tris
         and orient_ok
         and gnome_props_ok
+        and beaver_props_ok
     )
 
     return {
@@ -2548,6 +2788,8 @@ def validate_character_mesh(
         "staff_h": staff_h,
         "hat_h": hat_h,
         "gnome_props_ok": gnome_props_ok,
+        "head_ratio": head_ratio,
+        "beaver_props_ok": beaver_props_ok,
         "ok": ok,
     }
 
@@ -2605,11 +2847,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         bmin = rep["bmin"]        # type: ignore[misc]
         cx, cz = rep["center_xz"] # type: ignore[misc]
         ok_s = "OK" if rep["ok"] else "FAIL"
+        head_pct = f"  голова {rep['head_ratio']*100:.1f}%" if rep["head_ratio"] is not None else ""
         print(
             f"{name:<14} {rep['tris']:>6} {dx:.2f} × {dy:.2f} × {dz:.2f} м   "
             f"{bmin[1]:>7.4f} {cx:+.3f},{cz:+.3f} {rep['signed_vol']:>8.4f} "
             f"{rep['inverted_parts']:>3} {rep['boundary_edges']:>3} "
-            f"{rep['bad_normal_tris']:>4} {ok_s:>3}  {rep['orient_desc']}"
+            f"{rep['bad_normal_tris']:>4} {ok_s:>3}  {rep['orient_desc']}{head_pct}"
         )
         if not rep["ok"]:
             all_ok = False
