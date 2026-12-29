@@ -8,14 +8,14 @@ var ASSETS = window.__ASSETS || {};
 // ---------- настройки ----------
 var S = {
   shake: 1.0,
-  tilt: 5.0,
-  fallTime: 2.5,
-  leanTime: 0.9,
+  tilt: 4.0,
+  fallTime: 4.2,
+  leanTime: 1.4,
   bobPeriod: 1.2,
   rate: 2.4,
   chipSize: 1.0,
   chipCount: 4,
-  hitDamage: 0.014,
+  hitDamage: 0.007,
   slowmo: false
 };
 window.__S = S;
@@ -55,10 +55,10 @@ function loadGLB(key) {
 }
 
 // ---------- константы 360° рубки ----------
-var BREAK_Y = 1.80;      // центр зоны рубки (1.25..2.35 м) и пивот падения
-var CHOP_TOP_Y = 2.35;   // нижняя граница trunk_upper_tall
-var NUM_SECTORS = 12;    // 12 секторов × 30° по кругу
-var NUM_LAYERS = 4;      // 4 слоя глубины до тонкой шпильки
+var BREAK_Y = 1.75;      // центр зоны рубки (1.30..2.20 м) и пивот падения
+var CHOP_TOP_Y = 2.20;   // нижняя граница trunk_upper_tall
+var NUM_SECTORS = 24;    // 24 сектора × 15° (~0.58 м ширины!) по кругу
+var NUM_LAYERS = 6;      // 6 мелких слоёв глубины до тонкой шпильки
 var TOTAL_CHUNKS = NUM_SECTORS * NUM_LAYERS;
 
 // ---------- состояние ----------
@@ -79,7 +79,7 @@ var wizardNodEnd = 0;
 var chips = [], chipPool = [], dust = [], logs = [];
 var damage = 0, removedChunks = 0;
 var phase = 'idle';
-var phaseStart = 0, fallStart = 0, shakeT = 0, landShake = 0;
+var phaseStart = 0, fallStart = 0, shakeT = 0, fallShake = 0, landShake = 0;
 var chopTimer = null, chopPoint = new THREE.Vector3(0, BREAK_Y, 2.35);
 var chopMode = false, lastHit = 0;
 var camTarget = new THREE.Vector3(0, 7.5, 0);
@@ -100,7 +100,9 @@ var PHRASES = [
 var phraseIdx = 0;
 
 for (var si = 0; si < NUM_SECTORS; si++) {
-  sectorNodes.push([null, null, null, null]);
+  var row = [];
+  for (var li = 0; li < NUM_LAYERS; li++) row.push(null);
+  sectorNodes.push(row);
   sectorCenters.push({ x: 0, z: 1 });
   sectorProgress.push(0);
 }
@@ -113,6 +115,9 @@ window.__dbg = function () {
     damage: Number(damage.toFixed(3)),
     removedChunks: removedChunks,
     totalChunks: TOTAL_CHUNKS,
+    shakeT: Number(shakeT.toFixed(4)),
+    fallShake: Number(fallShake.toFixed(4)),
+    landShake: Number(landShake.toFixed(4)),
     spindleVisible: spindleNode ? spindleNode.visible : null,
     sectorProgress: sectorProgress.map(function (v) { return Number(v.toFixed(2)); }),
     stumpBox: stumpSeat ? (function () {
@@ -458,7 +463,7 @@ function hit(point) {
     for (var d = 0; d < 3; d++) spawnDust(p);
     var layerLabel = newLayers === 1 ? 'кора!' : (newLayers === NUM_LAYERS ? 'до шпильки!' : 'глубже!');
     floatNumber(layerLabel, p);
-    setStatus('сектор ' + (s + 1) + '/12 · слой ' + newLayers + '/' + NUM_LAYERS);
+    setStatus('сектор ' + (s + 1) + '/' + NUM_SECTORS + ' · слой ' + newLayers + '/' + NUM_LAYERS);
   } else {
     floatNumber('+' + Math.round(1 + damage * 35), p);
   }
@@ -624,6 +629,7 @@ function resetAll() {
   damage = 0;
   removedChunks = 0;
   shakeT = 0;
+  fallShake = 0;
   landShake = 0;
   for (var s = 0; s < NUM_SECTORS; s++) sectorProgress[s] = 0;
   treeGroup.quaternion.identity();
@@ -723,8 +729,8 @@ function bindUI() {
   });
   document.getElementById('btnStage').addEventListener('click', function () {
     if (phase !== 'idle') return;
-    // Вырубаем по 6 кусков за нажатие вокруг стороны перед камерой;
-    // предпоследнее нажатие оставляет 47/48 — можно спокойно покрутить камеру и разглядеть тонкую шпильку!
+    // Вырубаем по 18 мелких кусков за нажатие вокруг стороны перед камерой;
+    // предпоследнее нажатие оставляет 143/144 — можно покрутить камеру вокруг тонкой шпильки!
     var p = cameraFacingHitPoint();
     lastHitDir.set(p.x, 0, p.z).normalize();
     if (removedChunks >= TOTAL_CHUNKS - 1) {
@@ -734,16 +740,18 @@ function bindUI() {
       startFall();
       return;
     }
-    var budget = Math.min(6, (TOTAL_CHUNKS - 1) - removedChunks);
+    var budget = Math.min(18, (TOTAL_CHUNKS - 1) - removedChunks);
     for (var k = 0; k < budget; k++) {
       var idx = findBestSectorForPoint(p.x, p.z);
       if (idx < 0) break;
       sectorProgress[idx] = Math.min(NUM_LAYERS, Math.floor(sectorProgress[idx] + 1e-5) + 1);
-      var c = sectorCenters[idx];
-      var out = new THREE.Vector3(c.x, 0, c.z).normalize();
-      spawnChip(new THREE.Vector3(c.x, BREAK_Y, c.z), out);
+      if (k % 3 === 0) {
+        var c = sectorCenters[idx];
+        var out = new THREE.Vector3(c.x, 0, c.z).normalize();
+        spawnChip(new THREE.Vector3(c.x, BREAK_Y, c.z), out);
+      }
     }
-    shakeT = Math.min(1, shakeT + 0.65);
+    shakeT = Math.min(1, shakeT + 0.55);
     syncRadialVisuals();
     updateStageInfo();
     if (removedChunks === TOTAL_CHUNKS - 1) {
@@ -783,7 +791,7 @@ function bindUI() {
       setView(fallDir.x * 7, 6.5, fallDir.z * 7, 80, camYaw, 0.16, true);
       setStatus('обзор · дерево лежит');
     } else {
-      setView(0, 2.2, 0, 14, camYaw, 0.18, true);
+      setView(0, 1.9, 0, 12.5, camYaw, 0.16, true);
       setStatus('зона рубки 360° (крути и тапай!)');
     }
   });
@@ -792,8 +800,8 @@ function bindUI() {
     setStatus('гном на пне + посох на земле');
   });
   document.getElementById('camBeaver').addEventListener('click', function () {
-    setView(-8.9, 0.4, -1.6, 2.9, 0.80, 0.18, true);
-    setStatus('бобёр крупно');
+    setView(-8.9, 0.24, -1.6, 2.0, 1.05, 0.12, true);
+    setStatus('милый бобёр крупно');
   });
 }
 
@@ -941,58 +949,72 @@ function animate() {
     targetMarker.scale.setScalar(mp);
   }
 
-  // фазы падения
+  // Затухание микротряски от ударов работает в ЛЮБОЙ фазе (не залипает после падения!)
+  shakeT = Math.max(0, shakeT - dt * 4.5);
+
+  // фазы падения (тяжёлое инерционное падение 23-метрового гиганта!)
   var slowK = S.slowmo ? 4 : 1;
   if (phase === 'lean') {
     treeGroup.quaternion.slerp(new THREE.Quaternion(), Math.min(1, dt * 14));
     var kl = clamp01((performance.now() - phaseStart) / (S.leanTime * 1000 * slowK));
-    var leanRad = easeInQuad(kl) * 4.0 * Math.PI / 180;
+    var leanRad = easeInQuad(kl) * 4.5 * Math.PI / 180;
     upperGroup.quaternion.setFromAxisAngle(fallAxis, leanRad);
-    // мелкая дрожь верха на тонкой шпильке
+    // мелкая дрожь верха на тонкой шпильке + лёгкий нарастающий гул камеры
     upperGroup.position.set(
-      (Math.random() - 0.5) * 0.07 * kl,
+      (Math.random() - 0.5) * 0.06 * kl,
       BREAK_Y,
-      (Math.random() - 0.5) * 0.07 * kl
+      (Math.random() - 0.5) * 0.06 * kl
     );
+    fallShake = 0.14 * kl;
+    landShake = 0;
     if (kl >= 1) { beginFalling(); }
   } else if (phase === 'fall') {
     treeGroup.quaternion.slerp(new THREE.Quaternion(), Math.min(1, dt * 14));
     var kf = clamp01((performance.now() - fallStart) / (S.fallTime * 1000 * slowK));
-    var angRad = (4.0 + 86.0 * easeInQuad(kf)) * Math.PI / 180;
+    // Тяжёлое ускорение гиганта (медленный старт -> стремительный удар!)
+    var easeHeavy = Math.pow(kf, 2.35);
+    var angRad = (4.5 + 85.5 * easeHeavy) * Math.PI / 180;
     upperGroup.quaternion.setFromAxisAngle(fallAxis, angRad);
-    var kd = easeInQuad(kf);
     upperGroup.position.set(
-      fallDir.x * 3.1 * kd,
-      lerp(BREAK_Y, 2.25, kd),
-      fallDir.z * 3.1 * kd
+      fallDir.x * 3.1 * easeHeavy,
+      lerp(BREAK_Y, 2.20, easeHeavy),
+      fallDir.z * 3.1 * easeHeavy
     );
     camGoal.ty = lerp(7.5, 4.5, kf);
+    // Камера начинает трястись в начале падения и усиливается к моменту удара о землю
+    fallShake = 0.16 + 0.36 * Math.pow(kf, 1.7);
+    landShake = 0;
     if (kf >= 1) { landTree(); }
   } else if (phase === 'landed') {
     treeGroup.quaternion.slerp(new THREE.Quaternion(), Math.min(1, dt * 14));
-    var ku = clamp01((performance.now() - phaseStart) / (600 * slowK));
-    var bounceRad = (90 - Math.sin(ku * Math.PI) * 2.2) * Math.PI / 180;
+    var settleSec = 0.55 * slowK;
+    var elapsedLand = (performance.now() - phaseStart) / 1000;
+    var ku = clamp01(elapsedLand / settleSec);
+    var bounceRad = (90 - Math.sin(ku * Math.PI) * 2.0) * Math.PI / 180;
     upperGroup.quaternion.setFromAxisAngle(fallAxis, bounceRad);
     upperGroup.position.set(
       lerp(upperGroup.position.x, fallDir.x * 3.1, Math.min(1, dt * 6)),
-      lerp(upperGroup.position.y, 2.25, Math.min(1, dt * 6)),
+      lerp(upperGroup.position.y, 2.20, Math.min(1, dt * 6)),
       lerp(upperGroup.position.z, fallDir.z * 3.1, Math.min(1, dt * 6))
     );
+    // Резкий пик в момент удара и ПОЛНАЯ ОСТАНОВКА тряски, когда дерево окончательно легло!
+    fallShake = 0;
+    shakeT = 0;
+    landShake = ku < 1 ? Math.pow(1 - ku, 2) : 0;
   } else {
-    shakeT = Math.max(0, shakeT - dt * 4.2);
+    fallShake = 0;
+    landShake = 0;
     var wobble = Math.sin(performance.now() * 0.022) * shakeT * 0.42;
-    var tiltDeg = S.tilt * Math.pow(damage, 2.2);
+    var tiltDeg = S.tilt * Math.pow(damage, 2.4);
     var tiltDir = new THREE.Vector3(-lastHitDir.x, 0, -lastHitDir.z);
     if (tiltDir.lengthSq() < 0.001) tiltDir.set(1, 0, 0);
     tiltDir.normalize();
     var idleAxis = new THREE.Vector3(tiltDir.z, 0, -tiltDir.x).normalize();
-    // Во время рубки дрожит весь ствол целиком — шов на 2.35 м всегда герметичен!
+    // Во время рубки дрожит весь ствол целиком — шов герметичен!
     treeGroup.quaternion.setFromAxisAngle(idleAxis, (tiltDeg + wobble) * Math.PI / 180);
     upperGroup.quaternion.identity();
     upperGroup.position.set(0, BREAK_Y, 0);
   }
-
-  if (landShake > 0) landShake = Math.max(0, landShake - dt * 1.6);
 
   if (beaver && !beaver.userData.animOff) {
     beaverPhase += dt;
@@ -1032,7 +1054,7 @@ function animate() {
   updateDust(dt);
   updateCamera();
 
-  var shakeAmp = (shakeT * 0.18 * S.shake + landShake * 0.55 * S.shake);
+  var shakeAmp = (shakeT * 0.18 + fallShake * 0.42 + landShake * 0.65) * S.shake;
   if (shakeAmp > 0.001) {
     camera.position.x += (Math.random() - 0.5) * shakeAmp;
     camera.position.y += (Math.random() - 0.5) * shakeAmp;
