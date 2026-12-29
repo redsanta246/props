@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-29T12:21:15+02:00",
+  "generated": "2026-12-29T12:31:10+02:00",
   "models": [
     {
       "name": "Основание ствола",
@@ -614,6 +614,111 @@
         1.0,
         0.17,
         1.0
+      ]
+    },
+    {
+      "name": "Мшистый валун",
+      "file": "props/nature/boulder_mossy.glb",
+      "category": "nature",
+      "category_title": "Природа",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 1200,
+      "size_kb": 134.7,
+      "dims_m": [
+        2.2,
+        1.6,
+        1.8
+      ]
+    },
+    {
+      "name": "Крупный камень",
+      "file": "props/nature/rock_large.glb",
+      "category": "nature",
+      "category_title": "Природа",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 600,
+      "size_kb": 67.9,
+      "dims_m": [
+        1.4,
+        1.0,
+        1.2
+      ]
+    },
+    {
+      "name": "Маленький камень",
+      "file": "props/nature/rock_small.glb",
+      "category": "nature",
+      "category_title": "Природа",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 240,
+      "size_kb": 27.8,
+      "dims_m": [
+        0.55,
+        0.4,
+        0.5
+      ]
+    },
+    {
+      "name": "Светящийся гриб",
+      "file": "props/nature/mushroom_glow.glb",
+      "category": "nature",
+      "category_title": "Природа",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 398,
+      "size_kb": 45.5,
+      "dims_m": [
+        0.5,
+        0.56,
+        0.5
+      ]
+    },
+    {
+      "name": "Группа грибов",
+      "file": "props/nature/mushroom_cluster.glb",
+      "category": "nature",
+      "category_title": "Природа",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 768,
+      "size_kb": 86.6,
+      "dims_m": [
+        0.8,
+        0.45,
+        0.8
+      ]
+    },
+    {
+      "name": "Папоротник",
+      "file": "props/nature/fern.glb",
+      "category": "nature",
+      "category_title": "Природа",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 984,
+      "size_kb": 110.7,
+      "dims_m": [
+        1.2,
+        0.7,
+        1.2
+      ]
+    },
+    {
+      "name": "Куст",
+      "file": "props/nature/bush.glb",
+      "category": "nature",
+      "category_title": "Природа",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 1138,
+      "size_kb": 127.8,
+      "dims_m": [
+        1.6,
+        1.2,
+        1.6
       ]
     }
   ]
