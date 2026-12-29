@@ -1,9 +1,11 @@
 {
-  "generated": "2026-12-29T09:57:10+02:00",
+  "generated": "2026-12-29T10:09:09+02:00",
   "models": [
     {
       "name": "Основание ствола",
-      "file": "props/trunk_base.glb",
+      "file": "props/tree/trunk_base.glb",
+      "category": "tree",
+      "category_title": "Дерево",
       "tris": 2416,
       "size_kb": 270.1,
       "dims_m": [
@@ -13,118 +15,10 @@
       ]
     },
     {
-      "name": "Ствол — надруб 1/10",
-      "file": "props/trunk_base_cut01.glb",
-      "tris": 2752,
-      "size_kb": 307.5,
-      "dims_m": [
-        10.29,
-        8.0,
-        10.06
-      ]
-    },
-    {
-      "name": "Ствол — надруб 2/10",
-      "file": "props/trunk_base_cut02.glb",
-      "tris": 2752,
-      "size_kb": 307.5,
-      "dims_m": [
-        10.29,
-        8.0,
-        10.06
-      ]
-    },
-    {
-      "name": "Ствол — надруб 3/10",
-      "file": "props/trunk_base_cut03.glb",
-      "tris": 2784,
-      "size_kb": 311.1,
-      "dims_m": [
-        10.29,
-        8.0,
-        10.06
-      ]
-    },
-    {
-      "name": "Ствол — надруб 4/10",
-      "file": "props/trunk_base_cut04.glb",
-      "tris": 2752,
-      "size_kb": 307.5,
-      "dims_m": [
-        10.29,
-        8.0,
-        10.06
-      ]
-    },
-    {
-      "name": "Ствол — надруб 5/10",
-      "file": "props/trunk_base_cut05.glb",
-      "tris": 2752,
-      "size_kb": 307.5,
-      "dims_m": [
-        10.29,
-        8.0,
-        10.06
-      ]
-    },
-    {
-      "name": "Ствол — надруб 6/10",
-      "file": "props/trunk_base_cut06.glb",
-      "tris": 2752,
-      "size_kb": 307.5,
-      "dims_m": [
-        10.29,
-        8.0,
-        10.06
-      ]
-    },
-    {
-      "name": "Ствол — надруб 7/10",
-      "file": "props/trunk_base_cut07.glb",
-      "tris": 2752,
-      "size_kb": 307.5,
-      "dims_m": [
-        10.29,
-        8.0,
-        10.06
-      ]
-    },
-    {
-      "name": "Ствол — надруб 8/10",
-      "file": "props/trunk_base_cut08.glb",
-      "tris": 2752,
-      "size_kb": 307.5,
-      "dims_m": [
-        10.29,
-        8.0,
-        10.06
-      ]
-    },
-    {
-      "name": "Ствол — надруб 9/10",
-      "file": "props/trunk_base_cut09.glb",
-      "tris": 2752,
-      "size_kb": 307.5,
-      "dims_m": [
-        10.29,
-        8.0,
-        10.06
-      ]
-    },
-    {
-      "name": "Ствол — надруб 10/10",
-      "file": "props/trunk_base_cut10.glb",
-      "tris": 2720,
-      "size_kb": 304.0,
-      "dims_m": [
-        10.29,
-        8.0,
-        10.06
-      ]
-    },
-    {
       "name": "Секция ствола",
-      "file": "props/trunk_mid.glb",
+      "file": "props/tree/trunk_mid.glb",
+      "category": "tree",
+      "category_title": "Дерево",
       "tris": 1200,
       "size_kb": 134.7,
       "dims_m": [
@@ -135,7 +29,9 @@
     },
     {
       "name": "Верхушка",
-      "file": "props/trunk_top.glb",
+      "file": "props/tree/trunk_top.glb",
+      "category": "tree",
+      "category_title": "Дерево",
       "tris": 1928,
       "size_kb": 215.8,
       "dims_m": [
@@ -146,7 +42,9 @@
     },
     {
       "name": "Пень",
-      "file": "props/tree_stump.glb",
+      "file": "props/tree/tree_stump.glb",
+      "category": "tree",
+      "category_title": "Дерево",
       "tris": 1488,
       "size_kb": 166.8,
       "dims_m": [
@@ -157,7 +55,9 @@
     },
     {
       "name": "Бревно",
-      "file": "props/fallen_log.glb",
+      "file": "props/tree/fallen_log.glb",
+      "category": "tree",
+      "category_title": "Дерево",
       "tris": 1372,
       "size_kb": 153.9,
       "dims_m": [
@@ -168,7 +68,9 @@
     },
     {
       "name": "Чурбак",
-      "file": "props/log_section.glb",
+      "file": "props/tree/log_section.glb",
+      "category": "tree",
+      "category_title": "Дерево",
       "tris": 856,
       "size_kb": 96.4,
       "dims_m": [
@@ -179,7 +81,9 @@
     },
     {
       "name": "Корневая арка",
-      "file": "props/root_arch.glb",
+      "file": "props/tree/root_arch.glb",
+      "category": "tree",
+      "category_title": "Дерево",
       "tris": 2160,
       "size_kb": 241.6,
       "dims_m": [
@@ -190,7 +94,9 @@
     },
     {
       "name": "Сук",
-      "file": "props/branch_small.glb",
+      "file": "props/tree/branch_small.glb",
+      "category": "tree",
+      "category_title": "Дерево",
       "tris": 400,
       "size_kb": 45.7,
       "dims_m": [
@@ -200,8 +106,140 @@
       ]
     },
     {
+      "name": "Ствол — надруб 1/10",
+      "file": "props/destruction/trunk_base_cut01.glb",
+      "category": "destruction",
+      "category_title": "Разрушение",
+      "tris": 2752,
+      "size_kb": 307.5,
+      "dims_m": [
+        10.29,
+        8.0,
+        10.06
+      ]
+    },
+    {
+      "name": "Ствол — надруб 2/10",
+      "file": "props/destruction/trunk_base_cut02.glb",
+      "category": "destruction",
+      "category_title": "Разрушение",
+      "tris": 2752,
+      "size_kb": 307.5,
+      "dims_m": [
+        10.29,
+        8.0,
+        10.06
+      ]
+    },
+    {
+      "name": "Ствол — надруб 3/10",
+      "file": "props/destruction/trunk_base_cut03.glb",
+      "category": "destruction",
+      "category_title": "Разрушение",
+      "tris": 2784,
+      "size_kb": 311.1,
+      "dims_m": [
+        10.29,
+        8.0,
+        10.06
+      ]
+    },
+    {
+      "name": "Ствол — надруб 4/10",
+      "file": "props/destruction/trunk_base_cut04.glb",
+      "category": "destruction",
+      "category_title": "Разрушение",
+      "tris": 2752,
+      "size_kb": 307.5,
+      "dims_m": [
+        10.29,
+        8.0,
+        10.06
+      ]
+    },
+    {
+      "name": "Ствол — надруб 5/10",
+      "file": "props/destruction/trunk_base_cut05.glb",
+      "category": "destruction",
+      "category_title": "Разрушение",
+      "tris": 2752,
+      "size_kb": 307.5,
+      "dims_m": [
+        10.29,
+        8.0,
+        10.06
+      ]
+    },
+    {
+      "name": "Ствол — надруб 6/10",
+      "file": "props/destruction/trunk_base_cut06.glb",
+      "category": "destruction",
+      "category_title": "Разрушение",
+      "tris": 2752,
+      "size_kb": 307.5,
+      "dims_m": [
+        10.29,
+        8.0,
+        10.06
+      ]
+    },
+    {
+      "name": "Ствол — надруб 7/10",
+      "file": "props/destruction/trunk_base_cut07.glb",
+      "category": "destruction",
+      "category_title": "Разрушение",
+      "tris": 2752,
+      "size_kb": 307.5,
+      "dims_m": [
+        10.29,
+        8.0,
+        10.06
+      ]
+    },
+    {
+      "name": "Ствол — надруб 8/10",
+      "file": "props/destruction/trunk_base_cut08.glb",
+      "category": "destruction",
+      "category_title": "Разрушение",
+      "tris": 2752,
+      "size_kb": 307.5,
+      "dims_m": [
+        10.29,
+        8.0,
+        10.06
+      ]
+    },
+    {
+      "name": "Ствол — надруб 9/10",
+      "file": "props/destruction/trunk_base_cut09.glb",
+      "category": "destruction",
+      "category_title": "Разрушение",
+      "tris": 2752,
+      "size_kb": 307.5,
+      "dims_m": [
+        10.29,
+        8.0,
+        10.06
+      ]
+    },
+    {
+      "name": "Ствол — надруб 10/10",
+      "file": "props/destruction/trunk_base_cut10.glb",
+      "category": "destruction",
+      "category_title": "Разрушение",
+      "tris": 2720,
+      "size_kb": 304.0,
+      "dims_m": [
+        10.29,
+        8.0,
+        10.06
+      ]
+    },
+    {
       "name": "Щепки",
-      "file": "props/debris_chips.glb",
+      "file": "props/destruction/debris_chips.glb",
+      "category": "destruction",
+      "category_title": "Разрушение",
       "tris": 576,
       "size_kb": 65.3,
       "dims_m": [
@@ -212,7 +250,9 @@
     },
     {
       "name": "Полено",
-      "file": "props/log_piece_short.glb",
+      "file": "props/destruction/log_piece_short.glb",
+      "category": "destruction",
+      "category_title": "Разрушение",
       "tris": 504,
       "size_kb": 57.3,
       "dims_m": [
@@ -223,7 +263,9 @@
     },
     {
       "name": "Обломок ствола",
-      "file": "props/fall_debris.glb",
+      "file": "props/destruction/fall_debris.glb",
+      "category": "destruction",
+      "category_title": "Разрушение",
       "tris": 888,
       "size_kb": 100.0,
       "dims_m": [
@@ -234,7 +276,9 @@
     },
     {
       "name": "Бочка",
-      "file": "props/barrel.glb",
+      "file": "props/city/barrel.glb",
+      "category": "city",
+      "category_title": "Город",
       "tris": 552,
       "size_kb": 62.6,
       "dims_m": [
@@ -245,7 +289,9 @@
     },
     {
       "name": "Ящик",
-      "file": "props/crate.glb",
+      "file": "props/city/crate.glb",
+      "category": "city",
+      "category_title": "Город",
       "tris": 780,
       "size_kb": 88.0,
       "dims_m": [
@@ -256,7 +302,9 @@
     },
     {
       "name": "Забор",
-      "file": "props/fence.glb",
+      "file": "props/city/fence.glb",
+      "category": "city",
+      "category_title": "Город",
       "tris": 680,
       "size_kb": 76.8,
       "dims_m": [
@@ -267,7 +315,9 @@
     },
     {
       "name": "Фонарь",
-      "file": "props/lamppost.glb",
+      "file": "props/city/lamppost.glb",
+      "category": "city",
+      "category_title": "Город",
       "tris": 836,
       "size_kb": 94.2,
       "dims_m": [
@@ -278,7 +328,9 @@
     },
     {
       "name": "Лавка",
-      "file": "props/bench.glb",
+      "file": "props/city/bench.glb",
+      "category": "city",
+      "category_title": "Город",
       "tris": 844,
       "size_kb": 95.1,
       "dims_m": [
@@ -289,7 +341,9 @@
     },
     {
       "name": "Столбик",
-      "file": "props/bollard.glb",
+      "file": "props/city/bollard.glb",
+      "category": "city",
+      "category_title": "Город",
       "tris": 600,
       "size_kb": 67.9,
       "dims_m": [
@@ -300,7 +354,9 @@
     },
     {
       "name": "Конус",
-      "file": "props/cone.glb",
+      "file": "props/city/cone.glb",
+      "category": "city",
+      "category_title": "Город",
       "tris": 544,
       "size_kb": 61.7,
       "dims_m": [
@@ -311,13 +367,93 @@
     },
     {
       "name": "Блок",
-      "file": "props/barrier.glb",
+      "file": "props/city/barrier.glb",
+      "category": "city",
+      "category_title": "Город",
       "tris": 432,
       "size_kb": 49.2,
       "dims_m": [
         2.0,
         0.8,
         0.4
+      ]
+    },
+    {
+      "name": "Каменный топор",
+      "file": "props/tools/axe_stone.glb",
+      "category": "tools",
+      "category_title": "Инструменты",
+      "tris": 672,
+      "size_kb": 76.0,
+      "dims_m": [
+        0.13,
+        0.9,
+        0.35
+      ]
+    },
+    {
+      "name": "Железный топор",
+      "file": "props/tools/axe_iron.glb",
+      "category": "tools",
+      "category_title": "Инструменты",
+      "tris": 828,
+      "size_kb": 93.3,
+      "dims_m": [
+        0.1,
+        1.0,
+        0.45
+      ]
+    },
+    {
+      "name": "Рунный топор",
+      "file": "props/tools/axe_rune.glb",
+      "category": "tools",
+      "category_title": "Инструменты",
+      "tris": 1040,
+      "size_kb": 116.9,
+      "dims_m": [
+        0.11,
+        1.16,
+        0.53
+      ]
+    },
+    {
+      "name": "Двуручный топор",
+      "file": "props/tools/axe_double.glb",
+      "category": "tools",
+      "category_title": "Инструменты",
+      "tris": 1000,
+      "size_kb": 112.5,
+      "dims_m": [
+        0.12,
+        1.7,
+        0.76
+      ]
+    },
+    {
+      "name": "Бензопила",
+      "file": "props/tools/chainsaw.glb",
+      "category": "tools",
+      "category_title": "Инструменты",
+      "tris": 1156,
+      "size_kb": 129.9,
+      "dims_m": [
+        0.45,
+        0.46,
+        1.83
+      ]
+    },
+    {
+      "name": "Бензопила про",
+      "file": "props/tools/chainsaw_pro.glb",
+      "category": "tools",
+      "category_title": "Инструменты",
+      "tris": 1408,
+      "size_kb": 157.9,
+      "dims_m": [
+        0.62,
+        0.54,
+        2.27
       ]
     }
   ]

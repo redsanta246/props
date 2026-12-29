@@ -225,6 +225,94 @@
       flex-shrink: 0;
     }
 
+    /* Horizontal Scrollable Category Filter Bar */
+    .filter-bar {
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      overflow-x: auto;
+      overflow-y: hidden;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-x;
+      scrollbar-width: none;
+      padding: 2px 1px 4px;
+      scroll-snap-type: x proximity;
+    }
+
+    .filter-bar::-webkit-scrollbar {
+      display: none;
+    }
+
+    .filter-bar.hidden {
+      display: none;
+    }
+
+    .filter-chip {
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 40px;
+      padding: 0 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-card);
+      color: var(--text-secondary);
+      font-size: 13.5px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      cursor: pointer;
+      scroll-snap-align: start;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+    }
+
+    .filter-chip:active {
+      transform: scale(0.97);
+    }
+
+    .filter-chip:hover {
+      border-color: var(--accent-border);
+      color: var(--text);
+    }
+
+    .filter-chip.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-text);
+      box-shadow: 0 4px 14px var(--accent-soft);
+    }
+
+    /* Category Section Heading (in "Все" mode) */
+    .category-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 4px 5px;
+      margin-top: 4px;
+      font-size: 12.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-secondary);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .category-heading:first-child {
+      margin-top: 0;
+      padding-top: 2px;
+    }
+
+    .category-heading-count {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
     /* Gallery Cards — single column for phones */
     .gallery-list {
       display: grid;
@@ -248,10 +336,30 @@
 
     .prop-card-head {
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       justify-content: space-between;
       gap: 10px;
       min-width: 0;
+    }
+
+    .prop-title-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .prop-category {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      line-height: 1.2;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     .prop-name {
@@ -262,6 +370,7 @@
       text-overflow: ellipsis;
       white-space: nowrap;
       min-width: 0;
+      line-height: 1.25;
     }
 
     .prop-badges {
@@ -1012,12 +1121,14 @@
       </div>
     </header>
 
+    <nav class="filter-bar hidden" id="filterBar" aria-label="Фильтр по категориям"></nav>
+
     <section class="gallery-notice hidden" id="galleryNotice" role="status"></section>
 
     <section class="gallery-list" id="galleryList" aria-label="Список моделей"></section>
 
     <footer class="gallery-footer">
-      <div>Все модели в формате .glb (COLOR_0, Y вверх, центр основания y = 0). Свои файлы открываются локально в браузере.</div>
+      <div>Все модели в формате .glb (COLOR_0, Y вверх; пропсы — y = 0, инструменты — pivot в рукояти). Свои файлы открываются локально в браузере.</div>
       <div class="gallery-updated" id="galleryUpdated"></div>
     </footer>
   </main>
@@ -1156,10 +1267,12 @@
     const STUD_METERS = 0.28;
     const ROBLOX_TRI_LIMIT = 20000;
     const DEFAULT_BG_HEX = '#0b0b0f';
+    const FILTER_STORAGE_KEY = 'props_gallery_category';
 
     // DOM Elements
     const fileInput = document.getElementById('fileInput');
     const galleryCount = document.getElementById('galleryCount');
+    const filterBar = document.getElementById('filterBar');
     const galleryList = document.getElementById('galleryList');
     const galleryNotice = document.getElementById('galleryNotice');
     const galleryUpdated = document.getElementById('galleryUpdated');
@@ -1781,8 +1894,57 @@
     }
 
     // ------------------------------------------------------------------
-    // Gallery Rendering & Manifest Loading
+    // Gallery Rendering, Category Filters & Manifest Loading
     // ------------------------------------------------------------------
+    let allManifestItems = [];
+    let selectedCategory = readSavedCategory();
+
+    function readSavedCategory() {
+      try {
+        return localStorage.getItem(FILTER_STORAGE_KEY) || 'all';
+      } catch (_) {
+        return 'all';
+      }
+    }
+
+    function saveSelectedCategory(catId) {
+      try {
+        localStorage.setItem(FILTER_STORAGE_KEY, catId);
+      } catch (_) {
+        // Ignore storage errors in restricted contexts
+      }
+    }
+
+    function getItemCategoryId(item) {
+      if (item && typeof item.category === 'string' && item.category.trim()) {
+        return item.category.trim();
+      }
+      const parts = String(item?.file || '').split('/');
+      return parts.length >= 3 ? parts[1] : 'other';
+    }
+
+    function getItemCategoryTitle(item) {
+      if (item && typeof item.category_title === 'string' && item.category_title.trim()) {
+        return item.category_title.trim();
+      }
+      return getItemCategoryId(item);
+    }
+
+    function collectCategories(items) {
+      const map = new Map();
+      for (const item of items) {
+        const id = getItemCategoryId(item);
+        const title = getItemCategoryTitle(item);
+        const existing = map.get(id);
+        if (existing) {
+          existing.count += 1;
+        } else {
+          map.set(id, { id, title, count: 1 });
+        }
+      }
+      return Array.from(map.values());
+    }
+
     function formatDimsMeters(dims) {
       if (!Array.isArray(dims) || dims.length < 3) return '—';
       const [x, y, z] = dims.map((v) => Number(v) || 0);
@@ -1812,12 +1974,180 @@
       galleryNotice.classList.remove('hidden');
     }
 
+    function createPropCard(item) {
+      const tris = Number(item.tris) || 0;
+      const sizeKb = Number(item.size_kb);
+      const overLimit = tris > ROBLOX_TRI_LIMIT;
+      const catTitle = getItemCategoryTitle(item);
+
+      const card = document.createElement('article');
+      card.className = 'prop-card';
+
+      // Header
+      const head = document.createElement('div');
+      head.className = 'prop-card-head';
+
+      const titleWrap = document.createElement('div');
+      titleWrap.className = 'prop-title-wrap';
+
+      if (catTitle) {
+        const catEl = document.createElement('span');
+        catEl.className = 'prop-category';
+        catEl.textContent = catTitle;
+        titleWrap.appendChild(catEl);
+      }
+
+      const nameEl = document.createElement('h2');
+      nameEl.className = 'prop-name';
+      nameEl.textContent = item.name || fileBasename(item.file);
+      titleWrap.appendChild(nameEl);
+
+      const badges = document.createElement('div');
+      badges.className = 'prop-badges';
+
+      if (Number.isFinite(sizeKb)) {
+        const sizeBadge = document.createElement('span');
+        sizeBadge.className = 'prop-badge';
+        sizeBadge.textContent = `${sizeKb.toFixed(1)} KB`;
+        badges.appendChild(sizeBadge);
+      }
+
+      const limitBadge = document.createElement('span');
+      limitBadge.className = `prop-badge ${overLimit ? 'danger' : 'ok'}`;
+      limitBadge.textContent = overLimit ? '> 20k' : 'OK';
+      badges.appendChild(limitBadge);
+
+      head.append(titleWrap, badges);
+
+      // Metrics
+      const metrics = document.createElement('div');
+      metrics.className = 'prop-metrics';
+
+      const rows = [
+        ['Треугольники', tris.toLocaleString('ru-RU'), overLimit],
+        ['Габариты (м)', formatDimsMeters(item.dims_m), false],
+        ['Габариты (студы)', formatDimsStuds(item.dims_m), false]
+      ];
+
+      for (const [label, val, isDanger] of rows) {
+        const row = document.createElement('div');
+        row.className = 'metric-row';
+
+        const lbl = document.createElement('span');
+        lbl.className = 'metric-label';
+        lbl.textContent = label;
+
+        const v = document.createElement('span');
+        v.className = isDanger ? 'metric-val danger' : 'metric-val';
+        v.textContent = val;
+
+        row.append(lbl, v);
+        metrics.appendChild(row);
+      }
+
+      // Actions
+      const actions = document.createElement('div');
+      actions.className = 'prop-actions';
+
+      const btnShow = document.createElement('button');
+      btnShow.type = 'button';
+      btnShow.className = 'btn-primary';
+      btnShow.innerHTML = `
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+          <circle cx="12" cy="12" r="3"/>
+        </svg>
+        <span>Показать</span>
+      `;
+      btnShow.addEventListener('click', () => openGalleryModel(item));
+
+      const linkDownload = document.createElement('a');
+      linkDownload.className = 'btn-secondary';
+      linkDownload.href = item.file;
+      linkDownload.download = fileBasename(item.file);
+      linkDownload.innerHTML = `
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="7 10 12 15 17 10"/>
+          <line x1="12" y1="15" x2="12" y2="3"/>
+        </svg>
+        <span>Скачать .glb</span>
+      `;
+
+      actions.append(btnShow, linkDownload);
+
+      card.append(head, metrics, actions);
+      return card;
+    }
+
+    function renderFilterChips(items) {
+      filterBar.innerHTML = '';
+      const categories = collectCategories(items);
+
+      if (!items.length || !categories.length) {
+        filterBar.classList.add('hidden');
+        return;
+      }
+
+      const validIds = new Set(['all', ...categories.map((c) => c.id)]);
+      if (!validIds.has(selectedCategory)) {
+        selectedCategory = 'all';
+        saveSelectedCategory('all');
+      }
+
+      const chips = [
+        { id: 'all', title: 'Все', count: items.length },
+        ...categories
+      ];
+
+      const frag = document.createDocumentFragment();
+      for (const chipData of chips) {
+        const isActive = chipData.id === selectedCategory;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = isActive ? 'filter-chip active' : 'filter-chip';
+        btn.dataset.category = chipData.id;
+        btn.setAttribute('aria-pressed', String(isActive));
+        btn.textContent = `${chipData.title} (${chipData.count})`;
+
+        btn.addEventListener('click', () => {
+          if (selectedCategory === chipData.id) return;
+          selectedCategory = chipData.id;
+          saveSelectedCategory(selectedCategory);
+          syncActiveFilterChip(btn);
+          renderGalleryCards(allManifestItems);
+        });
+
+        frag.appendChild(btn);
+      }
+
+      filterBar.appendChild(frag);
+      filterBar.classList.remove('hidden');
+
+      const activeBtn = filterBar.querySelector('.filter-chip.active');
+      if (activeBtn && typeof activeBtn.scrollIntoView === 'function') {
+        activeBtn.scrollIntoView({ behavior: 'auto', inline: 'nearest', block: 'nearest' });
+      }
+    }
+
+    function syncActiveFilterChip(activeBtn) {
+      const buttons = filterBar.querySelectorAll('.filter-chip');
+      for (const btn of buttons) {
+        const isMatch = btn === activeBtn;
+        btn.classList.toggle('active', isMatch);
+        btn.setAttribute('aria-pressed', String(isMatch));
+      }
+      if (activeBtn && typeof activeBtn.scrollIntoView === 'function') {
+        activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
+      }
+    }
+
     function renderGalleryCards(items) {
       galleryList.innerHTML = '';
       galleryNotice.classList.add('hidden');
-      galleryCount.textContent = `${items.length} мод.`;
 
       if (!items.length) {
+        galleryCount.textContent = '0 мод.';
         showGalleryNotice(
           'Каталог пока пуст',
           'Сгенерируйте модели и выполните <code>python3 tools/build_manifest.py</code>, чтобы заполнить <code>manifest.json</code>.'
@@ -1825,100 +2155,50 @@
         return;
       }
 
+      const isAllMode = selectedCategory === 'all';
+      const visibleItems = isAllMode
+        ? items
+        : items.filter((item) => getItemCategoryId(item) === selectedCategory);
+
+      galleryCount.textContent = isAllMode
+        ? `${items.length} мод.`
+        : `${visibleItems.length} / ${items.length}`;
+
       const frag = document.createDocumentFragment();
 
-      for (const item of items) {
-        const tris = Number(item.tris) || 0;
-        const sizeKb = Number(item.size_kb);
-        const overLimit = tris > ROBLOX_TRI_LIMIT;
-
-        const card = document.createElement('article');
-        card.className = 'prop-card';
-
-        // Header
-        const head = document.createElement('div');
-        head.className = 'prop-card-head';
-
-        const nameEl = document.createElement('h2');
-        nameEl.className = 'prop-name';
-        nameEl.textContent = item.name || fileBasename(item.file);
-
-        const badges = document.createElement('div');
-        badges.className = 'prop-badges';
-
-        if (Number.isFinite(sizeKb)) {
-          const sizeBadge = document.createElement('span');
-          sizeBadge.className = 'prop-badge';
-          sizeBadge.textContent = `${sizeKb.toFixed(1)} KB`;
-          badges.appendChild(sizeBadge);
+      if (isAllMode) {
+        const groups = new Map();
+        for (const item of visibleItems) {
+          const id = getItemCategoryId(item);
+          const title = getItemCategoryTitle(item);
+          if (!groups.has(id)) {
+            groups.set(id, { id, title, items: [] });
+          }
+          groups.get(id).items.push(item);
         }
 
-        const limitBadge = document.createElement('span');
-        limitBadge.className = `prop-badge ${overLimit ? 'danger' : 'ok'}`;
-        limitBadge.textContent = overLimit ? '> 20k' : 'OK';
-        badges.appendChild(limitBadge);
+        for (const group of groups.values()) {
+          const heading = document.createElement('div');
+          heading.className = 'category-heading';
 
-        head.append(nameEl, badges);
+          const hTitle = document.createElement('span');
+          hTitle.textContent = group.title;
 
-        // Metrics
-        const metrics = document.createElement('div');
-        metrics.className = 'prop-metrics';
+          const hCount = document.createElement('span');
+          hCount.className = 'category-heading-count';
+          hCount.textContent = String(group.items.length);
 
-        const rows = [
-          ['Треугольники', tris.toLocaleString('ru-RU'), overLimit],
-          ['Габариты (м)', formatDimsMeters(item.dims_m), false],
-          ['Габариты (студы)', formatDimsStuds(item.dims_m), false]
-        ];
+          heading.append(hTitle, hCount);
+          frag.appendChild(heading);
 
-        for (const [label, val, isDanger] of rows) {
-          const row = document.createElement('div');
-          row.className = 'metric-row';
-
-          const lbl = document.createElement('span');
-          lbl.className = 'metric-label';
-          lbl.textContent = label;
-
-          const v = document.createElement('span');
-          v.className = isDanger ? 'metric-val danger' : 'metric-val';
-          v.textContent = val;
-
-          row.append(lbl, v);
-          metrics.appendChild(row);
+          for (const item of group.items) {
+            frag.appendChild(createPropCard(item));
+          }
         }
-
-        // Actions
-        const actions = document.createElement('div');
-        actions.className = 'prop-actions';
-
-        const btnShow = document.createElement('button');
-        btnShow.type = 'button';
-        btnShow.className = 'btn-primary';
-        btnShow.innerHTML = `
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
-            <circle cx="12" cy="12" r="3"/>
-          </svg>
-          <span>Показать</span>
-        `;
-        btnShow.addEventListener('click', () => openGalleryModel(item));
-
-        const linkDownload = document.createElement('a');
-        linkDownload.className = 'btn-secondary';
-        linkDownload.href = item.file;
-        linkDownload.download = fileBasename(item.file);
-        linkDownload.innerHTML = `
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-            <polyline points="7 10 12 15 17 10"/>
-            <line x1="12" y1="15" x2="12" y2="3"/>
-          </svg>
-          <span>Скачать .glb</span>
-        `;
-
-        actions.append(btnShow, linkDownload);
-
-        card.append(head, metrics, actions);
-        frag.appendChild(card);
+      } else {
+        for (const item of visibleItems) {
+          frag.appendChild(createPropCard(item));
+        }
       }
 
       galleryList.appendChild(frag);
@@ -1950,9 +2230,13 @@
         if (!items) {
           throw new Error('Invalid manifest format');
         }
-        renderGalleryCards(items);
+        allManifestItems = items;
+        renderFilterChips(allManifestItems);
+        renderGalleryCards(allManifestItems);
         renderManifestTimestamp(Array.isArray(data) ? null : data.generated);
       } catch (_) {
+        allManifestItems = [];
+        filterBar.classList.add('hidden');
         galleryCount.textContent = 'Локально';
         galleryList.innerHTML = '';
         galleryUpdated.textContent = '';

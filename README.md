@@ -8,9 +8,16 @@
 props/
 ├── index.html               # Мобильная 3D-галерея и вьюер (Three.js + Telegram Mini App)
 ├── manifest.json            # Каталог моделей (генерируется build_manifest.py)
-├── tools/make_prop.py       # Генератор .glb моделей (чистый Python 3)
-├── tools/build_manifest.py  # Сборщик manifest.json из props/*.glb
-├── props/                   # Готовые сгенерированные модели
+├── tools/make_prop.py       # Генератор городских пропсов -> props/city/
+├── tools/make_tree.py       # Генератор гигантского дерева -> props/tree/
+├── tools/make_destruction.py# Генератор стадий разрушения -> props/destruction/
+├── tools/make_tools.py      # Генератор инструментов -> props/tools/
+├── tools/build_manifest.py  # Сборщик manifest.json из props/<category>/*.glb
+├── props/                   # Готовые сгенерированные модели по категориям
+│   ├── tree/                # Дерево
+│   ├── destruction/         # Разрушение
+│   ├── city/                # Город
+│   └── tools/               # Инструменты
 └── README.md
 ```
 
@@ -25,13 +32,16 @@ cd ~/projects/props
 Сгенерировать одну модель:
 
 ```bash
-python3 tools/make_prop.py --type barrel --out props/barrel.glb
+python3 tools/make_prop.py --type barrel --out props/city/barrel.glb
 ```
 
-Сгенерировать сразу все 8 типов в папку `props/` и обновить каталог `manifest.json`:
+Сгенерировать модели по категориям и обновить каталог `manifest.json`:
 
 ```bash
 python3 tools/make_prop.py --all
+python3 tools/make_tree.py --all
+python3 tools/make_destruction.py --all
+python3 tools/make_tools.py --all
 python3 tools/build_manifest.py
 ```
 
@@ -74,7 +84,7 @@ python3 -m http.server 8000
 
 ## 5. Как поделиться
 
-Проект использует только относительные пути (`manifest.json`, `props/*.glb`), поэтому сразу готов к публикации на **GitHub Pages** и запуску как **Telegram Mini App**.
+Проект использует только относительные пути (`manifest.json`, `props/<category>/*.glb`), поэтому сразу готов к публикации на **GitHub Pages** и запуску как **Telegram Mini App**.
 
 ### Ссылка GitHub Pages
 

@@ -1923,20 +1923,20 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--all",
         action="store_true",
-        help="Generate all 8 giant tree models into props/.",
+        help="Generate all 8 giant tree models into props/tree/.",
     )
     parser.add_argument(
         "--out-dir",
         type=Path,
         default=None,
-        help="Output directory for --all (default: props/ next to tools/).",
+        help="Output directory for --all (default: props/tree/ next to tools/).",
     )
     args = parser.parse_args(argv)
 
     if not args.all and not args.type:
         args.all = True
 
-    default_dir = Path(__file__).resolve().parent.parent / "props"
+    default_dir = Path(__file__).resolve().parent.parent / "props" / "tree"
     out_dir = args.out_dir if args.out_dir is not None else default_dir
 
     targets = list(TREE_GENERATORS.keys()) if args.all else [args.type]

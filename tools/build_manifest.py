@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Scan props/*.glb, inspect glTF JSON chunks, and write manifest.json."""
+"""Scan props/<category>/*.glb, inspect glTF JSON chunks, and write manifest.json."""
 
 from __future__ import annotations
 
@@ -16,7 +16,20 @@ GLB_MAGIC = b"glTF"
 GLB_CHUNK_JSON = b"JSON"
 TRUNK_CUT_RE = re.compile(r"^trunk_base_cut(\d+)$")
 
+CATEGORY_TITLES: Dict[str, str] = {
+    "tree": "Дерево",
+    "destruction": "Разрушение",
+    "city": "Город",
+    "tools": "Инструменты",
+    "shop": "Магазин",
+    "nature": "Природа",
+    "camp": "Лагерь",
+}
+
+CATEGORY_ORDER: Dict[str, int] = {key: idx for idx, key in enumerate(CATEGORY_TITLES)}
+
 PROP_NAMES: Dict[str, str] = {
+    # tree
     "trunk_base": "Основание ствола",
     "trunk_mid": "Секция ствола",
     "trunk_top": "Верхушка",
@@ -25,9 +38,11 @@ PROP_NAMES: Dict[str, str] = {
     "log_section": "Чурбак",
     "root_arch": "Корневая арка",
     "branch_small": "Сук",
+    # destruction (cut01..cutNN handled dynamically)
     "debris_chips": "Щепки",
     "log_piece_short": "Полено",
     "fall_debris": "Обломок ствола",
+    # city
     "barrel": "Бочка",
     "crate": "Ящик",
     "fence": "Забор",
@@ -36,6 +51,13 @@ PROP_NAMES: Dict[str, str] = {
     "bollard": "Столбик",
     "cone": "Конус",
     "barrier": "Блок",
+    # tools
+    "axe_stone": "Каменный топор",
+    "axe_iron": "Железный топор",
+    "axe_rune": "Рунный топор",
+    "axe_double": "Двуручный топор",
+    "chainsaw": "Бензопила",
+    "chainsaw_pro": "Бензопила про",
 }
 
 PROP_ORDER: Dict[str, int] = {key: idx for idx, key in enumerate(PROP_NAMES)}
@@ -122,6 +144,22 @@ def extract_gltf_metrics(gltf: Dict[str, Any]) -> tuple[int, List[float]]:
     return tris, dims_m
 
 
+def detect_category(glb_path: Path, props_dir: Path) -> str:
+    """Derive machine category name from the immediate subfolder inside props/."""
+    rel = glb_path.resolve().relative_to(props_dir.resolve())
+    if len(rel.parts) >= 2:
+        return rel.parts[0].lower()
+    return "other"
+
+
+def category_title(category: str) -> str:
+    """Map machine folder name to a Russian human-readable category title."""
+    key = category.lower()
+    if key in CATEGORY_TITLES:
+        return CATEGORY_TITLES[key]
+    return category.replace("_", " ").replace("-", " ").strip().title()
+
+
 def human_name(stem: str, total_cuts: int = 10) -> str:
     key = stem.lower()
     if key in PROP_NAMES:
@@ -133,17 +171,19 @@ def human_name(stem: str, total_cuts: int = 10) -> str:
     return stem.replace("_", " ").replace("-", " ").strip().title()
 
 
-def _prop_sort_key(path: Path) -> tuple[int, int, str]:
+def _prop_sort_key(path: Path, props_dir: Path) -> tuple[int, str, int, int, str]:
+    cat = detect_category(path, props_dir)
+    cat_rank = CATEGORY_ORDER.get(cat, len(CATEGORY_ORDER))
     key = path.stem.lower()
     m = TRUNK_CUT_RE.match(key)
     if m:
-        # Place cut stages immediately after trunk_base (order 0) and before trunk_mid (order 1)
-        return (PROP_ORDER["trunk_base"], int(m.group(1)), key)
-    return (PROP_ORDER.get(key, len(PROP_ORDER)), 0, key)
+        # Cut stages come first inside destruction, sorted numerically 1..N
+        return (cat_rank, cat, 0, int(m.group(1)), key)
+    return (cat_rank, cat, 1, PROP_ORDER.get(key, len(PROP_ORDER)), key)
 
 
 def build_manifest(project_root: Path, props_dir: Path) -> List[Dict[str, Any]]:
-    raw_glbs = list(props_dir.glob("*.glb"))
+    raw_glbs = list(props_dir.rglob("*.glb"))
     cut_nums = [
         int(m.group(1))
         for p in raw_glbs
@@ -151,7 +191,7 @@ def build_manifest(project_root: Path, props_dir: Path) -> List[Dict[str, Any]]:
     ]
     total_cuts = max(cut_nums) if cut_nums else 10
 
-    glb_files = sorted(raw_glbs, key=_prop_sort_key)
+    glb_files = sorted(raw_glbs, key=lambda p: _prop_sort_key(p, props_dir))
 
     entries: List[Dict[str, Any]] = []
     root_resolved = project_root.resolve()
@@ -161,11 +201,14 @@ def build_manifest(project_root: Path, props_dir: Path) -> List[Dict[str, Any]]:
         tris, dims_m = extract_gltf_metrics(gltf)
         size_kb = round(glb_path.stat().st_size / 1024.0, 1)
         rel_file = glb_path.resolve().relative_to(root_resolved).as_posix()
+        cat = detect_category(glb_path, props_dir)
 
         entries.append(
             {
                 "name": human_name(glb_path.stem, total_cuts=total_cuts),
                 "file": rel_file,
+                "category": cat,
+                "category_title": category_title(cat),
                 "tris": tris,
                 "size_kb": size_kb,
                 "dims_m": dims_m,
@@ -179,13 +222,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     default_root = Path(__file__).resolve().parent.parent
 
     parser = argparse.ArgumentParser(
-        description="Scan props/*.glb and build manifest.json for the 3D gallery."
+        description="Scan props/<category>/*.glb and build manifest.json for the 3D gallery."
     )
     parser.add_argument(
         "--props-dir",
         type=Path,
         default=default_root / "props",
-        help="Directory with .glb files (default: props/ in project root).",
+        help="Root directory with category subfolders containing .glb files (default: props/).",
     )
     parser.add_argument(
         "--out",
@@ -212,7 +255,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     for item in entries:
         dx, dy, dz = item["dims_m"]
         print(
-            f"  - {item['name']:<10} {item['file']:<22} "
+            f"  - [{item['category_title']:<11}] {item['name']:<22} {item['file']:<38} "
             f"{item['tris']:>5} tris  {item['size_kb']:>5.1f} KB  "
             f"{dx:.2f} × {dy:.2f} × {dz:.2f} м"
         )

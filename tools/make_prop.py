@@ -1603,7 +1603,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--out-dir",
         type=Path,
         default=None,
-        help="Output directory for --all (default: props/ next to tools/).",
+        help="Output directory for --all (default: props/city/ next to tools/).",
     )
 
     args = parser.parse_args(argv)
@@ -1612,7 +1612,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.error("Specify either --type <name> or --all.")
 
     if args.all:
-        default_dir = Path(__file__).resolve().parent.parent / "props"
+        default_dir = Path(__file__).resolve().parent.parent / "props" / "city"
         out_dir = args.out_dir if args.out_dir is not None else default_dir
         results = []
         for prop_type in GENERATORS:
@@ -1631,7 +1631,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.out is not None:
         out_path = args.out
     else:
-        out_path = Path(__file__).resolve().parent.parent / "props" / f"{prop_type}.glb"
+        out_path = Path(__file__).resolve().parent.parent / "props" / "city" / f"{prop_type}.glb"
 
     path, tris, (dx, dy, dz), size = build_and_save(prop_type, out_path)
     print(
