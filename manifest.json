@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-29T12:46:31+02:00",
+  "generated": "2026-12-29T14:50:47+02:00",
   "models": [
     {
       "name": "Основание ствола",
@@ -824,6 +824,21 @@
         1.57,
         3.0,
         1.62
+      ]
+    },
+    {
+      "name": "Flower Patch 33",
+      "file": "props/nature/flower_patch_33.glb",
+      "category": "nature",
+      "category_title": "Природа",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 1730,
+      "size_kb": 193.8,
+      "dims_m": [
+        1.3,
+        0.65,
+        1.24
       ]
     },
     {
