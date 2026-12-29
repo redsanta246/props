@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-29T19:22:22+02:00",
+  "generated": "2026-12-29T22:06:25+00:00",
   "models": [
     {
       "name": "Основание ствола",
@@ -284,6 +284,96 @@
         10.29,
         8.0,
         10.06
+      ]
+    },
+    {
+      "name": "Пень ствола (0…1.8 м)",
+      "file": "props/destruction/trunk_lower.glb",
+      "category": "destruction",
+      "category_title": "Разрушение",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 2464,
+      "size_kb": 275.5,
+      "dims_m": [
+        10.29,
+        1.8,
+        10.06
+      ]
+    },
+    {
+      "name": "Верх основания ствола (1.8…8 м)",
+      "file": "props/destruction/trunk_upper.glb",
+      "category": "destruction",
+      "category_title": "Разрушение",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 1072,
+      "size_kb": 120.5,
+      "dims_m": [
+        4.8,
+        6.2,
+        4.85
+      ]
+    },
+    {
+      "name": "Ствол с V-пробкой (2 узла)",
+      "file": "props/destruction/trunk_base_vplug.glb",
+      "category": "destruction",
+      "category_title": "Разрушение",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 2792,
+      "size_kb": 312.8,
+      "dims_m": [
+        10.29,
+        8.0,
+        10.06
+      ]
+    },
+    {
+      "name": "Ствол с V-вырезом",
+      "file": "props/destruction/trunk_base_socket.glb",
+      "category": "destruction",
+      "category_title": "Разрушение",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 2664,
+      "size_kb": 297.7,
+      "dims_m": [
+        10.29,
+        8.0,
+        10.06
+      ]
+    },
+    {
+      "name": "V-образная пробка",
+      "file": "props/destruction/trunk_wedge_plug.glb",
+      "category": "destruction",
+      "category_title": "Разрушение",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 128,
+      "size_kb": 15.4,
+      "dims_m": [
+        2.48,
+        1.1,
+        2.08
+      ]
+    },
+    {
+      "name": "Щепка (частица)",
+      "file": "props/destruction/chip_debris.glb",
+      "category": "destruction",
+      "category_title": "Разрушение",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 36,
+      "size_kb": 5.1,
+      "dims_m": [
+        0.26,
+        0.06,
+        0.11
       ]
     },
     {
@@ -1307,7 +1397,127 @@
       ]
     },
     {
-      "name": "Flower Patch 33",
+      "name": "Куст #2",
+      "file": "props/nature/bush_02.glb",
+      "category": "nature",
+      "category_title": "Природа",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 1138,
+      "size_kb": 127.8,
+      "dims_m": [
+        1.53,
+        1.08,
+        1.37
+      ]
+    },
+    {
+      "name": "Куст #3",
+      "file": "props/nature/bush_03.glb",
+      "category": "nature",
+      "category_title": "Природа",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 1138,
+      "size_kb": 127.8,
+      "dims_m": [
+        1.75,
+        1.41,
+        1.79
+      ]
+    },
+    {
+      "name": "Коряга #2",
+      "file": "props/nature/dead_branch_02.glb",
+      "category": "nature",
+      "category_title": "Природа",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 774,
+      "size_kb": 87.3,
+      "dims_m": [
+        2.01,
+        1.02,
+        1.46
+      ]
+    },
+    {
+      "name": "Папоротник #2",
+      "file": "props/nature/fern_02.glb",
+      "category": "nature",
+      "category_title": "Природа",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 984,
+      "size_kb": 110.7,
+      "dims_m": [
+        1.06,
+        0.64,
+        1.06
+      ]
+    },
+    {
+      "name": "Папоротник #3",
+      "file": "props/nature/fern_03.glb",
+      "category": "nature",
+      "category_title": "Природа",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 984,
+      "size_kb": 110.7,
+      "dims_m": [
+        1.52,
+        0.74,
+        1.41
+      ]
+    },
+    {
+      "name": "Цветы #2",
+      "file": "props/nature/flower_patch_02.glb",
+      "category": "nature",
+      "category_title": "Природа",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 586,
+      "size_kb": 66.4,
+      "dims_m": [
+        0.78,
+        0.49,
+        0.79
+      ]
+    },
+    {
+      "name": "Цветы #3",
+      "file": "props/nature/flower_patch_03.glb",
+      "category": "nature",
+      "category_title": "Природа",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 586,
+      "size_kb": 66.4,
+      "dims_m": [
+        0.94,
+        0.53,
+        0.9
+      ]
+    },
+    {
+      "name": "Цветы #4",
+      "file": "props/nature/flower_patch_04.glb",
+      "category": "nature",
+      "category_title": "Природа",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 586,
+      "size_kb": 66.4,
+      "dims_m": [
+        0.73,
+        0.47,
+        0.67
+      ]
+    },
+    {
+      "name": "Цветы #33",
       "file": "props/nature/flower_patch_33.glb",
       "category": "nature",
       "category_title": "Природа",
@@ -1319,6 +1529,171 @@
         1.3,
         0.65,
         1.24
+      ]
+    },
+    {
+      "name": "Пучок травы #2",
+      "file": "props/nature/grass_tuft_02.glb",
+      "category": "nature",
+      "category_title": "Природа",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 308,
+      "size_kb": 35.4,
+      "dims_m": [
+        0.54,
+        0.39,
+        0.58
+      ]
+    },
+    {
+      "name": "Пучок травы #3",
+      "file": "props/nature/grass_tuft_03.glb",
+      "category": "nature",
+      "category_title": "Природа",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 308,
+      "size_kb": 35.4,
+      "dims_m": [
+        0.76,
+        0.47,
+        0.79
+      ]
+    },
+    {
+      "name": "Пучок травы #4",
+      "file": "props/nature/grass_tuft_04.glb",
+      "category": "nature",
+      "category_title": "Природа",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 308,
+      "size_kb": 35.4,
+      "dims_m": [
+        0.55,
+        0.36,
+        0.54
+      ]
+    },
+    {
+      "name": "Пучок травы #5",
+      "file": "props/nature/grass_tuft_05.glb",
+      "category": "nature",
+      "category_title": "Природа",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 308,
+      "size_kb": 35.4,
+      "dims_m": [
+        0.82,
+        0.52,
+        0.89
+      ]
+    },
+    {
+      "name": "Куча листьев #2",
+      "file": "props/nature/leaves_pile_02.glb",
+      "category": "nature",
+      "category_title": "Природа",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 352,
+      "size_kb": 40.3,
+      "dims_m": [
+        1.26,
+        0.28,
+        1.18
+      ]
+    },
+    {
+      "name": "Группа грибов #2",
+      "file": "props/nature/mushroom_cluster_02.glb",
+      "category": "nature",
+      "category_title": "Природа",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 828,
+      "size_kb": 93.3,
+      "dims_m": [
+        0.74,
+        0.46,
+        0.74
+      ]
+    },
+    {
+      "name": "Группа грибов #3",
+      "file": "props/nature/mushroom_cluster_03.glb",
+      "category": "nature",
+      "category_title": "Природа",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 828,
+      "size_kb": 93.3,
+      "dims_m": [
+        0.91,
+        0.46,
+        0.93
+      ]
+    },
+    {
+      "name": "Маленький камень #2",
+      "file": "props/nature/rock_small_02.glb",
+      "category": "nature",
+      "category_title": "Природа",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 240,
+      "size_kb": 27.9,
+      "dims_m": [
+        0.57,
+        0.37,
+        0.74
+      ]
+    },
+    {
+      "name": "Маленький камень #3",
+      "file": "props/nature/rock_small_03.glb",
+      "category": "nature",
+      "category_title": "Природа",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 240,
+      "size_kb": 27.9,
+      "dims_m": [
+        1.16,
+        0.45,
+        0.98
+      ]
+    },
+    {
+      "name": "Маленький камень #4",
+      "file": "props/nature/rock_small_04.glb",
+      "category": "nature",
+      "category_title": "Природа",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 240,
+      "size_kb": 27.9,
+      "dims_m": [
+        0.87,
+        0.34,
+        0.51
+      ]
+    },
+    {
+      "name": "Маленький камень #5",
+      "file": "props/nature/rock_small_05.glb",
+      "category": "nature",
+      "category_title": "Природа",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 240,
+      "size_kb": 27.9,
+      "dims_m": [
+        1.73,
+        0.49,
+        0.89
       ]
     },
     {
@@ -1464,7 +1839,7 @@
       "author": "redsanta246",
       "author_title": "redsanta246",
       "tris": 4012,
-      "size_kb": 447.8,
+      "size_kb": 451.1,
       "dims_m": [
         0.91,
         1.75,
@@ -1479,7 +1854,7 @@
       "author": "redsanta246",
       "author_title": "redsanta246",
       "tris": 4360,
-      "size_kb": 486.6,
+      "size_kb": 489.8,
       "dims_m": [
         0.84,
         1.75,
@@ -1494,7 +1869,7 @@
       "author": "redsanta246",
       "author_title": "redsanta246",
       "tris": 2216,
-      "size_kb": 247.8,
+      "size_kb": 251.1,
       "dims_m": [
         0.34,
         0.67,
@@ -1509,7 +1884,7 @@
       "author": "redsanta246",
       "author_title": "redsanta246",
       "tris": 2246,
-      "size_kb": 251.2,
+      "size_kb": 254.5,
       "dims_m": [
         0.59,
         0.68,
@@ -1524,7 +1899,7 @@
       "author": "redsanta246",
       "author_title": "redsanta246",
       "tris": 2226,
-      "size_kb": 249.0,
+      "size_kb": 252.2,
       "dims_m": [
         0.44,
         0.78,

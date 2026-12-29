@@ -48,6 +48,12 @@ PROP_NAMES: Dict[str, str] = {
     "branch_small": "Сук",
     "canopy_cluster": "Крона гиганта",
     # destruction (cut01..cutNN handled dynamically)
+    "trunk_lower": "Пень ствола (0…1.8 м)",
+    "trunk_upper": "Верх основания ствола (1.8…8 м)",
+    "trunk_base_vplug": "Ствол с V-пробкой (2 узла)",
+    "trunk_base_socket": "Ствол с V-вырезом",
+    "trunk_wedge_plug": "V-образная пробка",
+    "chip_debris": "Щепка (частица)",
     "debris_chips": "Щепки",
     "log_piece_short": "Полено",
     "fall_debris": "Обломок ствола",
@@ -142,6 +148,7 @@ PROP_NAMES: Dict[str, str] = {
 }
 
 PROP_ORDER: Dict[str, int] = {key: idx for idx, key in enumerate(PROP_NAMES)}
+NUMBERED_VARIANT_RE = re.compile(r"^(.+)_(\d+)$")
 
 
 def read_glb_json(path: Path) -> Dict[str, Any]:
@@ -173,15 +180,42 @@ def read_glb_json(path: Path) -> Dict[str, Any]:
 
 
 def extract_gltf_metrics(gltf: Dict[str, Any]) -> tuple[int, List[float]]:
-    """Compute triangle count and bounding-box dimensions [X, Y, Z] in meters."""
+    """Compute triangle count and world-space bounding-box dimensions [X, Y, Z] in meters."""
     accessors = gltf.get("accessors", [])
     meshes = gltf.get("meshes", [])
+    nodes = gltf.get("nodes", [])
+
+    # Map mesh index -> node translation (accumulating parent translations if any)
+    mesh_translations: Dict[int, List[float]] = {}
+    parent_map: Dict[int, int] = {}
+    for ni, node in enumerate(nodes):
+        for ch in node.get("children", []):
+            parent_map[int(ch)] = ni
+
+    def _world_translation(ni: int) -> List[float]:
+        tx = ty = tz = 0.0
+        cur: int | None = ni
+        seen: set[int] = set()
+        while cur is not None and cur not in seen and 0 <= cur < len(nodes):
+            seen.add(cur)
+            tr = nodes[cur].get("translation")
+            if isinstance(tr, list) and len(tr) >= 3:
+                tx += float(tr[0])
+                ty += float(tr[1])
+                tz += float(tr[2])
+            cur = parent_map.get(cur)
+        return [tx, ty, tz]
+
+    for ni, node in enumerate(nodes):
+        if "mesh" in node:
+            mesh_translations[int(node["mesh"])] = _world_translation(ni)
 
     tris = 0
     min_bounds: List[float] | None = None
     max_bounds: List[float] | None = None
 
-    for mesh in meshes:
+    for mesh_idx, mesh in enumerate(meshes):
+        tr = mesh_translations.get(mesh_idx, [0.0, 0.0, 0.0])
         for prim in mesh.get("primitives", []):
             mode = prim.get("mode", 4)
             attributes = prim.get("attributes", {})
@@ -209,13 +243,15 @@ def extract_gltf_metrics(gltf: Dict[str, Any]) -> tuple[int, List[float]]:
                     and len(acc_min) >= 3
                     and len(acc_max) >= 3
                 ):
+                    wmin = [float(acc_min[a]) + tr[a] for a in range(3)]
+                    wmax = [float(acc_max[a]) + tr[a] for a in range(3)]
                     if min_bounds is None or max_bounds is None:
-                        min_bounds = [float(acc_min[0]), float(acc_min[1]), float(acc_min[2])]
-                        max_bounds = [float(acc_max[0]), float(acc_max[1]), float(acc_max[2])]
+                        min_bounds = wmin
+                        max_bounds = wmax
                     else:
                         for axis in range(3):
-                            min_bounds[axis] = min(min_bounds[axis], float(acc_min[axis]))
-                            max_bounds[axis] = max(max_bounds[axis], float(acc_max[axis]))
+                            min_bounds[axis] = min(min_bounds[axis], wmin[axis])
+                            max_bounds[axis] = max(max_bounds[axis], wmax[axis])
 
     if min_bounds is None or max_bounds is None:
         dims_m = [0.0, 0.0, 0.0]
@@ -267,6 +303,9 @@ def human_name(stem: str, total_cuts: int = 10) -> str:
     if m:
         stage_num = int(m.group(1))
         return f"Ствол — надруб {stage_num}/{total_cuts}"
+    mv = NUMBERED_VARIANT_RE.match(key)
+    if mv and mv.group(1) in PROP_NAMES:
+        return f"{PROP_NAMES[mv.group(1)]} #{int(mv.group(2))}"
     return stem.replace("_", " ").replace("-", " ").strip().title()
 
 
