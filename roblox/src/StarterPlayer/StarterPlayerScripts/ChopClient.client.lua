@@ -135,6 +135,20 @@ local function raycastTreeAtScreen(screenPos: Vector2): Vector3?
 	return nil
 end
 
+local function defaultHitFacingPlayer(): Vector3
+	local treePos = Config.sceneMeters.tree * m2s
+	local y = Config.tree.chopYMidMeters * m2s
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if root then
+		local flat = Vector3.new(root.Position.X - treePos.X, 0, root.Position.Z - treePos.Z)
+		if flat.Magnitude > 0.01 then
+			return Vector3.new(treePos.X, y, treePos.Z) + flat.Unit * (2.4 * m2s)
+		end
+	end
+	return Vector3.new(treePos.X, y, treePos.Z + 2.4 * m2s)
+end
+
 local function tryFireChop(hitPos: Vector3?)
 	if state.finished then
 		return
@@ -168,7 +182,7 @@ UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: 
 		local hit = raycastTreeAtScreen(Vector2.new(input.Position.X, input.Position.Y))
 		if hit or isNearTree() then
 			isHolding = true
-			tryFireChop(hit or Vector3.new(0, 1.35 * m2s, 2.45 * m2s))
+			tryFireChop(hit or defaultHitFacingPlayer())
 		end
 	end
 end)
@@ -195,14 +209,22 @@ end)
 RunService.Heartbeat:Connect(function()
 	local now = os.clock()
 
-	-- 1. Цикл ударов при удержании + индикатор-прицел
+	-- 1. Цикл ударов при удержании + индикатор-прицел с любой стороны ствола (360°)
 	if isHolding and not state.finished and isNearTree() then
 		tryFireChop(lastHitPos)
 		local pulse = 1 + 0.14 * math.sin(now * 10)
-		local ringDiam = 2.1 * m2s * pulse
+		local ringDiam = 1.65 * m2s * pulse
+		local treePos = Config.sceneMeters.tree * m2s
+		local hitY = math.clamp(
+			lastHitPos.Y,
+			Config.tree.chopYBotMeters * m2s,
+			Config.tree.chopYTopMeters * m2s
+		)
+		local flatOut = Vector3.new(lastHitPos.X - treePos.X, 0, lastHitPos.Z - treePos.Z)
+		local radialDir = if flatOut.Magnitude > 0.01 then flatOut.Unit else Vector3.new(0, 0, 1)
+		local ringPos = Vector3.new(lastHitPos.X, hitY, lastHitPos.Z) + radialDir * 0.25
 		ringPart.Size = Vector3.new(0.14, ringDiam, ringDiam)
-		ringPart.CFrame = CFrame.new(lastHitPos.X, math.max(1.2 * m2s, lastHitPos.Y), lastHitPos.Z + 0.25)
-			* CFrame.Angles(0, math.rad(90), 0)
+		ringPart.CFrame = CFrame.lookAt(ringPos, ringPos + radialDir) * CFrame.Angles(0, math.rad(90), 0)
 		ringPart.Transparency = 0.35
 	else
 		ringPart.Transparency = 1

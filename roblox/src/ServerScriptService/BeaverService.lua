@@ -169,7 +169,7 @@ function BeaverService.init(deps: {
 		beaversFolder.Parent = Workspace
 	end
 
-	-- Раз в секунду каждый купленный бобёр грызёт ствол и сразу приносит монеты
+	-- Раз в секунду каждый купленный бобёр грызёт ствол СО СВОЕЙ СТОРОНЫ и приносит монеты
 	task.spawn(function()
 		while true do
 			task.wait(1.0)
@@ -183,23 +183,26 @@ function BeaverService.init(deps: {
 					-- Сразу зачисляем монеты (бобры не забивают инвентарь игрока)
 					economyService.addDirectMoney(player, totalDmg * Config.woodToMoney)
 
-					-- Выбираем позицию одного из бобров для эффекта щепок и всплывающей цифры
-					local feedbackRemote = remotes:FindFirstChild("Feedback") :: RemoteEvent?
-					if feedbackRemote then
-						local positions: { Vector3 } = {}
-						for i = 1, data.beavers do
-							local mdl = spawnedSlots[i]
-							if mdl and mdl.Parent then
-								table.insert(positions, mdl:GetPivot().Position + Vector3.new(0, 1.4, 0))
-							end
+					local positions: { Vector3 } = {}
+					for i = 1, data.beavers do
+						local mdl = spawnedSlots[i]
+						if mdl and mdl.Parent then
+							local bPos = mdl:GetPivot().Position + Vector3.new(0, 1.4, 0)
+							table.insert(positions, bPos)
+							-- Каждый бобёр буквально выгрызает углубление в том секторе, где стоит!
+							treeService.applyDamage(player, perBeaver, "beaver", bPos)
+						else
+							treeService.applyDamage(player, perBeaver, "beaver", nil)
 						end
+					end
+
+					local feedbackRemote = remotes:FindFirstChild("Feedback") :: RemoteEvent?
+					if feedbackRemote and #positions > 0 then
 						feedbackRemote:FireClient(player, "beaver_tick", {
 							perBeaver = perBeaver,
 							positions = positions,
 						})
 					end
-
-					treeService.applyDamage(player, totalDmg, "beaver", nil)
 				end
 			end
 		end

@@ -123,6 +123,7 @@ local missingLog = {}
 
 -- 1. Переносим шаблоны дерева, персонажей и природы в ReplicatedStorage/Assets/
 local treeTemplates = {
+	"trunk_stump_base", "trunk_chop_ring", "trunk_upper_tall",
 	"trunk_base", "trunk_base_vplug", "trunk_base_socket", "trunk_wedge_plug",
 	"trunk_lower", "trunk_upper", "trunk_mid", "trunk_top", "canopy_cluster",
 	"chip_debris", "debris_chips",
@@ -166,8 +167,11 @@ for _, ch in ipairs(Workspace:GetChildren()) do
 	end
 end
 
--- 2. Собираем Workspace/TreeRoot (главное гигантское дерево 23 м + крона)
-local hasAnyTrunk = treesFolder:FindFirstChild("trunk_base_vplug")
+-- 2. Собираем Workspace/TreeRoot (главное гигантское дерево 23 м + круговая рубка 360° как в The Forest)
+local hasRadialTrunk = treesFolder:FindFirstChild("trunk_chop_ring")
+	or treesFolder:FindFirstChild("trunk_stump_base")
+local hasAnyTrunk = hasRadialTrunk
+	or treesFolder:FindFirstChild("trunk_base_vplug")
 	or treesFolder:FindFirstChild("trunk_base")
 	or treesFolder:FindFirstChild("trunk_base_cut01")
 
@@ -196,18 +200,52 @@ if hasAnyTrunk then
 	fallPivot.Parent = falling
 	falling.PrimaryPart = fallPivot
 
-	-- Секции ствола, которые падают вместе с кроной (Y = 1.8..23 м)
-	local tplUpper = treesFolder:FindFirstChild("trunk_upper")
-	if tplUpper then
-		local up = placeHero(tplUpper, "trunk_upper", Vector3.new(0, 1.80, 0), 0, 1, falling, false)
-		-- Скрываем до финала (во время рубки виден trunk_base_vplug)
-		for _, d in ipairs(up:GetDescendants()) do
-			if d:IsA("BasePart") then
-				d.Transparency = 1
-				d.CanCollide = false
+	if hasRadialTrunk then
+		-- Новый режим 360° (The Forest): пень 0..1.25 м + кольцо рубки 1.25..2.35 м (48 кусков + шпилька) + верх 2.35..8 м
+		local tplStump = treesFolder:FindFirstChild("trunk_stump_base")
+		if tplStump then
+			placeHero(tplStump, "trunk_stump_base", Vector3.new(0, 0, 0), 0, 1, treeRoot, false)
+			table.insert(placedLog, "trunk_stump_base (0..1.25 м)")
+		else
+			table.insert(missingLog, "trunk_stump_base")
+		end
+
+		local tplRing = treesFolder:FindFirstChild("trunk_chop_ring")
+		if tplRing then
+			placeHero(tplRing, "trunk_chop_ring", Vector3.new(0, 1.25, 0), 0, 1, treeRoot, false)
+			table.insert(placedLog, "trunk_chop_ring (12×4 + шпилька)")
+		else
+			table.insert(missingLog, "trunk_chop_ring")
+		end
+
+		local tplUpperTall = treesFolder:FindFirstChild("trunk_upper_tall")
+		if tplUpperTall then
+			placeHero(tplUpperTall, "trunk_upper_tall", Vector3.new(0, 2.35, 0), 0, 1, falling, false)
+			table.insert(placedLog, "trunk_upper_tall (2.35..8 м в FallingAssembly)")
+		else
+			table.insert(missingLog, "trunk_upper_tall")
+		end
+	else
+		-- Запасной режим (старые V-plug модели)
+		local tplUpper = treesFolder:FindFirstChild("trunk_upper")
+		if tplUpper then
+			local up = placeHero(tplUpper, "trunk_upper", Vector3.new(0, 1.80, 0), 0, 1, falling, false)
+			for _, d in ipairs(up:GetDescendants()) do
+				if d:IsA("BasePart") then
+					d.Transparency = 1
+					d.CanCollide = false
+				end
+			end
+			table.insert(placedLog, "trunk_upper (в FallingAssembly)")
+		end
+
+		for _, bname in ipairs({ "trunk_base_vplug", "trunk_base", "trunk_lower" }) do
+			local tpl = treesFolder:FindFirstChild(bname)
+			if tpl then
+				placeHero(tpl, bname, Vector3.new(0, 0, 0), 0, 1, treeRoot, false)
+				table.insert(placedLog, bname)
 			end
 		end
-		table.insert(placedLog, "trunk_upper (в FallingAssembly)")
 	end
 
 	local tplMid = treesFolder:FindFirstChild("trunk_mid")
@@ -243,17 +281,8 @@ if hasAnyTrunk then
 	else
 		table.insert(missingLog, "canopy_cluster")
 	end
-
-	-- Нижняя часть (V-пробка + целый ствол + пень 1.8 м)
-	for _, bname in ipairs({ "trunk_base_vplug", "trunk_base", "trunk_lower" }) do
-		local tpl = treesFolder:FindFirstChild(bname)
-		if tpl then
-			placeHero(tpl, bname, Vector3.new(0, 0, 0), 0, 1, treeRoot, false)
-			table.insert(placedLog, bname)
-		end
-	end
 else
-	table.insert(missingLog, "trunk_base_vplug (или trunk_base)")
+	table.insert(missingLog, "trunk_chop_ring + trunk_stump_base + trunk_upper_tall")
 end
 
 -- 3. Расставляем Лагерь, Магазин и Эльфийские постройки по sborka-sceny-roblox.md
@@ -314,18 +343,19 @@ if heroFolder:FindFirstChild("merchant_stand") then
 	end
 end
 
--- 4. Сажаем гнома-колдуна на stump_seat (13.4, 0.45, 4.2) лицом к дереву
+-- 4. Сажаем гнома-колдуна на stump_seat (13.4, 0, 4.2) лицом к дереву
+-- (в wizard_sit.glb сиденье уже на высоте 0.44 м, а низ посоха ровно на Y=0!)
 local wizTpl = charsFolder:FindFirstChild("wizard_sit") or charsFolder:FindFirstChild("wizard_stand")
 if wizTpl then
 	local oldGnome = heroFolder:FindFirstChild("GnomeNPC")
 	if oldGnome then
 		oldGnome:Destroy()
 	end
-	local seatPos = Vector3.new(13.4, 0.45, 4.2)
+	local seatPos = Vector3.new(13.4, 0, 4.2)
 	local wiz = placeHero(wizTpl, "GnomeNPC", seatPos, 0, 1, heroFolder, false)
 	local posStuds = wiz:GetPivot().Position
 	wiz:PivotTo(CFrame.lookAt(posStuds, Vector3.new(0, posStuds.Y, 0)))
-	table.insert(placedLog, "GnomeNPC (на stump_seat)")
+	table.insert(placedLog, "GnomeNPC (на stump_seat, посох на земле)")
 else
 	table.insert(missingLog, "wizard_sit")
 end

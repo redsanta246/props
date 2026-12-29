@@ -20,14 +20,15 @@ export type PlayerData = {
 	money: number,
 	wood: number,
 	toolIndex: number,
-	stage: number,       -- Текущая стадия одного гигантского дерева (1..Config.maxStage)
-	treeHp: number,      -- Остаток прочности текущей стадии
+	stage: number,              -- Текущая стадия одного гигантского дерева (1..Config.maxStage)
+	treeHp: number,             -- Остаток прочности текущей стадии
+	sectorProgress: { number }, -- Прогресс рубки каждого из 12 секторов по кругу (0..1)
 	beavers: number,
 	hasCart: boolean,
 	speedLvl: number,
 	invLvl: number,
-	totalFelled: number, -- Сколько раз полностью срублено гигантское дерево
-	finished: boolean,   -- Дерево уже повалено в текущем забеге (показаны титры)
+	totalFelled: number,        -- Сколько раз полностью срублено гигантское дерево
+	finished: boolean,          -- Дерево уже повалено в текущем забеге (показаны титры)
 }
 
 local STORE_NAME = "GiantTree_PlayerData_v1"
@@ -41,6 +42,14 @@ local storeAvailable = false
 local cache: { [number]: PlayerData } = {}
 local dirty: { [number]: boolean } = {}
 
+local function makeEmptySectors(): { number }
+	local arr: { number } = {}
+	for i = 1, Config.treeVisual.radialSectors do
+		arr[i] = 0
+	end
+	return arr
+end
+
 -- Создаёт чистый профиль нового игрока
 function SaveService.createDefault(): PlayerData
 	return {
@@ -50,6 +59,7 @@ function SaveService.createDefault(): PlayerData
 		toolIndex = 0,
 		stage = 1,
 		treeHp = Config.getStageMaxHp(1),
+		sectorProgress = makeEmptySectors(),
 		beavers = 0,
 		hasCart = false,
 		speedLvl = 0,
@@ -73,6 +83,16 @@ local function sanitize(raw: any): PlayerData
 		hp = maxHp
 	end
 
+	local sectors = makeEmptySectors()
+	if type(raw.sectorProgress) == "table" then
+		for i = 1, Config.treeVisual.radialSectors do
+			local v = tonumber(raw.sectorProgress[i])
+			if v then
+				sectors[i] = math.clamp(v, 0, 1)
+			end
+		end
+	end
+
 	return {
 		version = 1,
 		money = math.max(0, math.floor(tonumber(raw.money) or 0)),
@@ -80,6 +100,7 @@ local function sanitize(raw: any): PlayerData
 		toolIndex = math.clamp(math.floor(tonumber(raw.toolIndex) or 0), 0, Config.maxToolIndex),
 		stage = stage,
 		treeHp = hp,
+		sectorProgress = sectors,
 		beavers = math.clamp(math.floor(tonumber(raw.beavers) or 0), 0, Config.beaver.max),
 		hasCart = raw.hasCart == true,
 		speedLvl = math.clamp(math.floor(tonumber(raw.speedLvl) or 0), 0, Config.speed.max),

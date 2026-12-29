@@ -155,10 +155,20 @@ local function ensurePlayableEnvironment()
 			local wiz = Instance.new("Model")
 			wiz.Name = "GnomeNPC"
 
+			local stump = Instance.new("Part")
+			stump.Name = "PlaceholderStump"
+			stump.Shape = Enum.PartType.Cylinder
+			stump.Size = Vector3.new(0.45 * m2s, 0.8 * m2s, 0.8 * m2s)
+			stump.CFrame = lookCF * CFrame.new(0, 0.225 * m2s, 0) * CFrame.Angles(0, 0, math.rad(90))
+			stump.Color = Color3.fromRGB(110, 74, 44)
+			stump.Material = Enum.Material.Wood
+			stump.Anchored = true
+			stump.Parent = wiz
+
 			local body = Instance.new("Part")
 			body.Name = "wizard_body"
 			body.Size = Vector3.new(0.6 * m2s, 0.7 * m2s, 0.55 * m2s)
-			body.CFrame = lookCF * CFrame.new(0, 0.35 * m2s, 0)
+			body.CFrame = lookCF * CFrame.new(0, 0.80 * m2s, 0)
 			body.Color = Color3.fromRGB(72, 62, 102)
 			body.Material = Enum.Material.SmoothPlastic
 			body.Anchored = true
@@ -168,7 +178,7 @@ local function ensurePlayableEnvironment()
 			head.Name = "wizard_head"
 			head.Shape = Enum.PartType.Ball
 			head.Size = Vector3.new(0.5 * m2s, 0.5 * m2s, 0.5 * m2s)
-			head.CFrame = lookCF * CFrame.new(0, 0.85 * m2s, 0)
+			head.CFrame = lookCF * CFrame.new(0, 1.30 * m2s, 0)
 			head.Color = Color3.fromRGB(228, 198, 174)
 			head.Material = Enum.Material.SmoothPlastic
 			head.Anchored = true
@@ -177,7 +187,7 @@ local function ensurePlayableEnvironment()
 			local hat = Instance.new("Part")
 			hat.Name = "Hat"
 			hat.Size = Vector3.new(0.75 * m2s, 0.55 * m2s, 0.75 * m2s)
-			hat.CFrame = lookCF * CFrame.new(0, 1.25 * m2s, 0)
+			hat.CFrame = lookCF * CFrame.new(0, 1.70 * m2s, 0)
 			hat.Color = Color3.fromRGB(58, 52, 84)
 			hat.Material = Enum.Material.SmoothPlastic
 			hat.Anchored = true
@@ -284,7 +294,7 @@ end)
 
 local function onPlayerAdded(player: Player)
 	local data = SaveService.load(player)
-	TreeService.syncVisual(data.stage, data.treeHp, data.finished)
+	TreeService.syncVisual(data.stage, data.treeHp, data.finished, data.sectorProgress)
 	BeaverService.syncCount(data.beavers)
 	EconomyService.pushState(player)
 

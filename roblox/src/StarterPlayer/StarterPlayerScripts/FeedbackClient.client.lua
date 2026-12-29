@@ -328,6 +328,16 @@ FeedbackRemote.OnClientEvent:Connect(function(kind: string, data: any)
 			end
 		end
 
+	elseif kind == "chunk_pop" then
+		-- Отлетел целый кусок сектора (как в The Forest) — сочный выброс щепок и хруст!
+		local popPos: Vector3 = if typeof(data.pos) == "Vector3"
+			then data.pos
+			else Vector3.new(0, 1.8 * m2s, 2.2 * m2s)
+		spawnWoodChips(popPos, 5)
+		spawnDustBurst(popPos, 3, 2.2)
+		playSound(Config.sounds.crack, 0.85, true)
+		triggerCameraShake(0.09, 0.08)
+
 	elseif kind == "stage" then
 		local stage = tonumber(data.stage) or 1
 		if stage >= 4 then

@@ -23,8 +23,8 @@ git clone https://github.com/redsanta246/props.git
 > ⚠️ **ОБЯЗАТЕЛЬНО** в окне импорта выстави **`Scale Unit = Meter`**!
 
 Что импортировать в первую очередь (из `props/`):
-- **Дерево и разрушение (`props/tree/` и `props/destruction/`):**
-  `trunk_base`, `trunk_base_vplug`, `trunk_lower`, `trunk_upper`, `trunk_mid`, `trunk_top`, `canopy_cluster`, `chip_debris`
+- **Дерево и круговая рубка 360° (`props/tree/` и `props/destruction/`):**
+  `trunk_stump_base`, `trunk_chop_ring`, `trunk_upper_tall`, `trunk_mid`, `trunk_top`, `canopy_cluster`, `chip_debris`
 - **Персонажи (`props/characters/` — уже разделены на 5 частей с пивотами!):**
   `wizard_sit`, `beaver_01`, `beaver_02`, `beaver_03`
 - **Лагерь (`props/camp/`):**
@@ -41,8 +41,8 @@ git clone https://github.com/redsanta246/props.git
 2. Открой файл **`roblox/StudioSetup.lua`**, скопируй весь текст, вставь в Command Bar и нажми **Enter**.
 3. Скрипт сам:
    - разложит шаблоны по `ReplicatedStorage/Assets/{Trees,Characters,Props}`;
-   - соберёт `Workspace/TreeRoot` (ствол 23 м + V-пробка + пень 1.8 м + 4 кроны);
-   - расставит лагерь, магазин (с 3 пьедесталами), эльфийские постройки и посадит гнома на пень;
+   - соберёт `Workspace/TreeRoot` (пень с корнями + кольцо рубки 360° на 48 кусков и тонкую шпильку + верх ствола 23 м + 4 кроны);
+   - расставит лагерь, магазин (с 3 пьедесталами), эльфийские постройки и ровно посадит гнома на пень с посохом на земле;
    - пометит всё тегом `Hero` и уберёт заглушки.
 4. Нажми **Play (F5)** — `ScatterDressing` сам засадит лес вокруг, а игра полностью оживёт!
 

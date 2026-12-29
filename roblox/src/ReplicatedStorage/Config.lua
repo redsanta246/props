@@ -68,12 +68,17 @@ Config.inv = {
 	max = 10,
 }
 
--- Параметры плавного разрушения ствола (V-пробка) и падения с пня 1.80 м
+-- Параметры 360° круговой рубки (в стиле The Forest: 12 секторов × 4 слоя до тонкой шпильки)
 Config.treeVisual = {
-	splitHeightMeters = 1.80,   -- Высота среза пня trunk_lower
-	vplugMaxSlideMeters = 2.05, -- Полный ход V-пробки внутрь по локальной -Z
+	radialSectors = 12,         -- 12 секторов по 30° вокруг всего ствола
+	radialLayers = 4,           -- 4 концентрических V-слоя глубины в каждом секторе (48 кусков)
+	chopYBotMeters = 1.25,      -- Верх пня trunk_stump_base (корни 100% ниже, кора не слетает)
+	chopYMidMeters = 1.80,      -- Высота талии шпильки и оси падения
+	chopYTopMeters = 2.35,      -- Низ падающего ствола trunk_upper_tall
+	splitHeightMeters = 1.80,   -- Совместимость со старым режимом
+	vplugMaxSlideMeters = 2.05, -- Совместимость со старым режимом
 	maxStageLeanDeg = 3.0,      -- Наклон на стадиях 7..9 (+1° за стадию)
-	fallDurationSec = 4.0,      -- Длительность финального падения 10-й стадии
+	fallDurationSec = 4.0,      -- Длительность финального падения после слома шпильки
 	fallAngleDeg = 85.0,
 }
 
@@ -95,13 +100,14 @@ Config.feel = {
 }
 
 -- Координаты ключевых зон сцены в метрах (из sborka-sceny-roblox.md)
+-- wizard_sit уже встроен под пень 0.45 м с посохом на земле (y=0), поэтому Y = 0!
 Config.sceneMeters = {
 	tree = Vector3.new(0, 0, 0),
 	camp = Vector3.new(12, 0, 7),
 	shop = Vector3.new(-12, 0, 6),
 	bridge = Vector3.new(9, 0, -8),
-	gnomeSeat = Vector3.new(13.4, 0.45, 4.2), -- На stump_seat у костра
-	spawn = Vector3.new(0, 1.5, 11),          -- Игрок появляется лицом к надрубу (+Z -> 0)
+	gnomeSeat = Vector3.new(13.4, 0.0, 4.2), -- Точно совпадает с stump_seat (посох стоит на земле!)
+	spawn = Vector3.new(0, 1.5, 11),         -- Игрок появляется лицом к дереву
 }
 
 -- Реплики гнома-колдуна по событиям (короткие, с лёгкой ворчливостью)
