@@ -32,6 +32,7 @@ from make_prop import (  # noqa: E402
     ColorRGB,
     MeshBuilder,
     Vec3,
+    export_multi_node_glb,
     rot_x,
     rot_y,
     rot_z,
@@ -1320,18 +1321,541 @@ def make_fall_debris() -> MeshBuilder:
 
 
 # ---------------------------------------------------------------------------
+# 6) Split Trunk at Chest Height (Y = 1.80 m): trunk_lower + trunk_upper
+# ---------------------------------------------------------------------------
+
+SPLIT_Y = 1.80
+
+
+def _canonical_split_ring(y_world: float = SPLIT_Y, trunk_h: float = 8.00) -> List[Vec3]:
+    """Canonical 24-vertex trunk ring at height y_world shared by trunk_lower and trunk_upper."""
+    w_seed = 1.1 + (y_world / trunk_h) * 4.5
+    return [
+        _trunk_ring_sample(y_world, float(j), trunk_h, wobble_seed=w_seed)
+        for j in range(TRUNK_SEGMENTS)
+    ]
+
+
+def make_trunk_lower() -> MeshBuilder:
+    """Chest-high stump base (0.00..1.80 m) with buttress roots and flat ringed cut top."""
+    m = MeshBuilder("TrunkLower")
+    trunk_h = 8.00
+    ys = [0.0, 0.45, 0.90, 1.35, SPLIT_Y]
+
+    rings: List[List[Vec3]] = []
+    for idx, y in enumerate(ys):
+        if idx == 0:
+            ring = make_trunk_ring(
+                y=0.0,
+                diameter=DIAM_BASE_BOTTOM,
+                segments=TRUNK_SEGMENTS,
+                rib_depth=TRUNK_RIB_DEPTH,
+            )
+        else:
+            ring = _canonical_split_ring(y, trunk_h)
+        rings.append(ring)
+
+    per_seg: List[List[ColorRGB]] = []
+    for b in range(len(rings) - 1):
+        moss_mask = [(b <= 1 and (j % 4 == 1 or j % 6 == 3)) for j in range(TRUNK_SEGMENTS)]
+        per_seg.append(bark_rib_band_colors(TRUNK_SEGMENTS, b, moss_mask=moss_mask))
+
+    m.add_loft_rings(
+        rings,
+        [TREE_PALETTE["bark_dark"]],
+        cap_start=True,
+        cap_end=False,
+        cap_start_color=TREE_PALETTE["bark_deep"],
+        per_segment_colors=per_seg,
+    )
+
+    # Flat horizontal wood cut face at exact Y = SPLIT_Y with concentric growth rings
+    add_ringed_cap(
+        m,
+        outer_ring=rings[-1],
+        center=(0.0, SPLIT_Y, 0.0),
+        is_end=True,
+        ring_specs=make_growth_ring_specs(5, has_bark_rim=True),
+        center_color=TREE_PALETTE["wood_pith"],
+        axis_normal=(0.0, 1.0, 0.0),
+        wobble_amp=0.022,
+        wobble_seed=2.7,
+        height_jitter=0.0,
+    )
+
+    # All 8 buttress roots cleanly capped below SPLIT_Y + crevice moss cushions
+    for k in range(8):
+        base_ang = (2.0 * math.pi * k) / 8.0
+        ang = base_ang + 0.09 * _hash(k, 3.7)
+        reach = 2.50 + 0.06 * _hash(k, 1.9)
+        attach_h = 3.20 + 0.85 * (0.5 + 0.5 * _hash(k, 8.2))
+        width_b = 0.82 + 0.18 * (0.5 + 0.5 * _hash(k, 5.4))
+        _add_chopped_buttress_root(
+            m,
+            angle=ang,
+            trunk_radius=DIAM_BASE_BOTTOM * 0.5,
+            reach=reach,
+            attach_height=attach_h,
+            width_base=width_b,
+            height_mid=0.72,
+            cut_y_ceil=SPLIT_Y - 0.08,
+            stations=9,
+            segments=8,
+            seed=k * 1.7 + 0.5,
+            with_side_toe=True,
+        )
+
+        crevice_ang = base_ang + math.pi / 8.0
+        r_moss = DIAM_BASE_BOTTOM * 0.5 + 0.35 + 0.15 * abs(_hash(k, 11.3))
+        mx = r_moss * math.cos(crevice_ang)
+        mz = r_moss * math.sin(crevice_ang)
+        add_moss_cushion(
+            m,
+            center=(mx, 0.24, mz),
+            radii=(0.55, 0.28, 0.42),
+            yaw=crevice_ang,
+            segments=8,
+            rings_lat=2,
+            seed=k * 2.3,
+            clamp_min_y=0.0,
+        )
+
+    m.ground_to_zero(center_xz=False)
+    return m
+
+
+def make_trunk_upper() -> MeshBuilder:
+    """Upper base trunk (1.80..8.00 m, local Y = 0.00..6.20 m) docking onto trunk_lower & trunk_mid."""
+    m = MeshBuilder("TrunkUpper")
+    trunk_h = 8.00
+    n_bands = 7
+    rings: List[List[Vec3]] = []
+
+    for i in range(n_bands + 1):
+        t = i / n_bands
+        y_world = _lerp(SPLIT_Y, trunk_h, t)
+        if i == n_bands:
+            ring_w = make_trunk_ring(
+                y=trunk_h,
+                diameter=DIAM_BASE_TOP,
+                segments=TRUNK_SEGMENTS,
+                rib_depth=TRUNK_RIB_DEPTH,
+                twist_rad=0.0,
+                wobble_amp=0.0,
+            )
+        else:
+            ring_w = _canonical_split_ring(y_world, trunk_h)
+        rings.append([(x, y - SPLIT_Y, z) for (x, y, z) in ring_w])
+
+    per_seg = [bark_rib_band_colors(TRUNK_SEGMENTS, 3 + b) for b in range(n_bands)]
+
+    m.add_loft_rings(
+        rings,
+        [TREE_PALETTE["bark_dark"]],
+        cap_start=False,
+        cap_end=True,
+        cap_end_color=TREE_PALETTE["wood_cut"],
+        per_segment_colors=per_seg,
+    )
+
+    # Flat bottom wood cut face at local y = 0.0 matching trunk_lower top ring vertex-for-vertex
+    add_ringed_cap(
+        m,
+        outer_ring=rings[0],
+        center=(0.0, 0.0, 0.0),
+        is_end=False,
+        ring_specs=make_growth_ring_specs(5, has_bark_rim=True),
+        center_color=TREE_PALETTE["wood_pith"],
+        axis_normal=(0.0, -1.0, 0.0),
+        wobble_amp=0.022,
+        wobble_seed=2.7,
+        height_jitter=0.0,
+    )
+
+    # Upper moss cushions (shifted down by SPLIT_Y)
+    for k in range(5):
+        ang = (2.0 * math.pi * k) / 5.0 + 0.4
+        ym_world = 2.6 + 1.4 * (k % 3) * 0.5
+        t_m = ym_world / trunk_h
+        r_at = _lerp(DIAM_BASE_BOTTOM, DIAM_BASE_TOP, t_m ** 0.85) * 0.49
+        add_moss_cushion(
+            m,
+            center=(r_at * math.cos(ang), ym_world - SPLIT_Y, r_at * math.sin(ang)),
+            radii=(0.45, 0.38, 0.24),
+            yaw=ang + math.pi * 0.5,
+            segments=8,
+            rings_lat=2,
+            seed=20.0 + k * 3.1,
+            clamp_min_y=0.05,
+        )
+
+    m.ground_to_zero(center_xz=False)
+    return m
+
+
+# ---------------------------------------------------------------------------
+# 7) Smooth V-Plug Destruction System: trunk_base_socket + trunk_wedge_plug
+# ---------------------------------------------------------------------------
+
+VPLUG_Y_BOT = 0.85
+VPLUG_Y_APEX = 1.35
+VPLUG_Y_TOP = 1.95
+VPLUG_DEPTH = 2.05
+VPLUG_WIDTH = 2.15
+
+
+def build_vplug_pair(
+    depth: float = VPLUG_DEPTH,
+    width: float = VPLUG_WIDTH,
+    seed: float = 19.7,
+) -> Tuple[MeshBuilder, MeshBuilder]:
+    """Build exact-matching watertight trunk_base_socket + sliding trunk_wedge_plug.
+
+    The V-notch faces +Z. As trunk_wedge_plug translates along -Z by `progress * VPLUG_DEPTH`
+    (progress in 0..1), every vertex of the plug remains strictly inside the outer bark
+    cylinder of the trunk (zero back-side or side poke-through).
+    """
+    trunk_h = 8.00
+    y_bot = VPLUG_Y_BOT
+    y_apex = VPLUG_Y_APEX
+    y_top = VPLUG_Y_TOP
+
+    subdiv_indices = [j for j in range(TRUNK_SEGMENTS) if j not in _HINGE_KEEP]
+    j_vals, base_to_sub = _build_subdivided_j_list(subdiv_indices)
+    n_sub = len(j_vals)
+
+    idx_hinge_left = next(i for i, jf in enumerate(j_vals) if abs(jf - 8.0) < 1e-6)
+    idx_hinge_right = next(i for i, jf in enumerate(j_vals) if abs(jf - 4.0) < 1e-6)
+
+    w_seed_apex = 1.1 + (y_apex / trunk_h) * 4.5
+    apex_bark = [_trunk_ring_sample(y_apex, jf, trunk_h, wobble_seed=w_seed_apex) for jf in j_vals]
+    z_front_ref = max(p[2] for p in apex_bark)
+    z_back_ref = min(p[2] for p in apex_bark)
+    span_ref = z_front_ref - z_back_ref
+    eff_depth = max(0.30, min(float(depth), span_ref * 0.46))
+    r_ref = 0.5 * span_ref
+
+    # Keep mouth angular half-width safely below ~30 deg so z_edge > eff_depth / 2 (zero side poke)
+    phi_cut = min(math.asin(min(0.85, (width * 0.5) / r_ref)), math.radians(32.0))
+    phis_apex = [math.atan2(p[0], p[2]) for p in apex_bark]
+    s_front = min(range(n_sub), key=lambda idx: abs(phis_apex[idx]))
+
+    idx_left = (s_front - 1) % n_sub
+    while idx_left != idx_hinge_left and abs(phis_apex[idx_left]) < phi_cut:
+        idx_left = (idx_left - 1) % n_sub
+
+    idx_right = (s_front + 1) % n_sub
+    while idx_right != idx_hinge_right and abs(phis_apex[idx_right]) < phi_cut:
+        idx_right = (idx_right + 1) % n_sub
+
+    # Ordered list of indices along the cut arc INCLUDING boundary idx_left and idx_right
+    arc_full: List[int] = []
+    cur = idx_left
+    while True:
+        arc_full.append(cur)
+        if cur == idx_right:
+            break
+        cur = (cur + 1) % n_sub
+
+    cut_arc_indices = arc_full[1:-1]
+    cut_arc_pos = {
+        s_idx: (pos + 1) / (len(cut_arc_indices) + 1)
+        for pos, s_idx in enumerate(cut_arc_indices)
+    }
+    actual_phi_cut = max(abs(phis_apex[idx_left]), abs(phis_apex[idx_right]), phi_cut)
+
+    cut_levels = [
+        (y_bot, 0.00, "rim_bot"),
+        (_lerp(y_bot, y_apex, 0.52), 0.55, "floor"),
+        (y_apex, 1.00, "apex"),
+        (_lerp(y_apex, y_top, 0.50), 0.50, "ceil"),
+        (y_top, 0.00, "rim_top"),
+    ]
+
+    bark_rings: List[List[Vec3]] = []
+    socket_rings: List[List[Vec3]] = []
+    role_masks: List[List[str]] = []
+
+    for yl, v_env, role in cut_levels:
+        w_seed = 1.1 + (yl / trunk_h) * 4.5
+        b_pts = [_trunk_ring_sample(yl, jf, trunk_h, wobble_seed=w_seed) for jf in j_vals]
+        z_front_l = max(p[2] for p in b_pts)
+        z_cut_l = z_front_l - eff_depth
+
+        p_left = b_pts[idx_left]
+        p_right = b_pts[idx_right]
+        z_edge = 0.5 * (p_left[2] + p_right[2])
+        extra_push = max(0.0, z_edge - z_cut_l)
+
+        s_pts: List[Vec3] = []
+        roles: List[str] = []
+
+        for s_idx, p_bark in enumerate(b_pts):
+            if s_idx in cut_arc_pos and v_env > 0.0:
+                u_arc = cut_arc_pos[s_idx]
+                u_sym = abs(2.0 * u_arc - 1.0)
+                p_chord = _v_lerp(p_left, p_right, u_arc)
+                # Taper plug/notch smoothly inward toward X=0 at deep apex for natural V-wedge
+                x_taper = _lerp(p_chord[0], p_chord[0] * 0.72, v_env)
+                h_env = max(0.0, 1.0 - (u_sym ** 2.4))
+                z_tgt = max(z_cut_l, p_chord[2] - extra_push * h_env)
+                if u_sym < 0.12:
+                    z_tgt = z_cut_l
+                p_target = (x_taper, yl, min(p_bark[2], z_tgt))
+                s_pts.append(_v_lerp(p_bark, p_target, v_env))
+                roles.append("wood")
+            elif s_idx in cut_arc_pos:
+                s_pts.append(p_bark)
+                roles.append("wood")
+            else:
+                s_pts.append(p_bark)
+                roles.append("bark")
+
+        bark_rings.append(b_pts)
+        socket_rings.append(s_pts)
+        role_masks.append(roles)
+
+    # --- Build trunk_base_socket ---
+    ms = MeshBuilder("TrunkBaseSocket")
+
+    y_low_1 = max(0.32, y_bot - 0.30)
+    ring_0 = make_trunk_ring(
+        y=0.0,
+        diameter=DIAM_BASE_BOTTOM,
+        segments=TRUNK_SEGMENTS,
+        rib_depth=TRUNK_RIB_DEPTH,
+    )
+    ring_low = [
+        _trunk_ring_sample(y_low_1, float(j), trunk_h, wobble_seed=1.1 + (y_low_1 / trunk_h) * 4.5)
+        for j in range(TRUNK_SEGMENTS)
+    ]
+
+    y_upper_0 = y_top + 0.65
+    upper_ys = [_lerp(y_upper_0, trunk_h, i / 4.0) for i in range(5)]
+    upper_rings: List[List[Vec3]] = []
+    for u_i, yu in enumerate(upper_ys):
+        if u_i == len(upper_ys) - 1:
+            ring_u = make_trunk_ring(
+                y=trunk_h,
+                diameter=DIAM_BASE_TOP,
+                segments=TRUNK_SEGMENTS,
+                rib_depth=TRUNK_RIB_DEPTH,
+                twist_rad=0.0,
+                wobble_amp=0.0,
+            )
+        else:
+            ring_u = [
+                _trunk_ring_sample(yu, float(j), trunk_h, wobble_seed=1.1 + (yu / trunk_h) * 4.5)
+                for j in range(TRUNK_SEGMENTS)
+            ]
+        upper_rings.append(ring_u)
+
+    moss_b0 = [(j % 4 == 1 or j % 6 == 3) for j in range(TRUNK_SEGMENTS)]
+    ms.add_loft_rings(
+        [ring_0, ring_low],
+        [TREE_PALETTE["bark_dark"]],
+        cap_start=True,
+        cap_end=False,
+        cap_start_color=TREE_PALETTE["bark_deep"],
+        per_segment_colors=[bark_rib_band_colors(TRUNK_SEGMENTS, 0, moss_mask=moss_b0)],
+    )
+
+    _add_transition_24_to_sub(
+        ms,
+        ring_low,
+        socket_rings[0],
+        subdiv_indices,
+        base_to_sub,
+        bark_rib_band_colors(TRUNK_SEGMENTS, 1, moss_mask=moss_b0),
+    )
+
+    cut_per_seg: List[List[ColorRGB]] = []
+    for b in range(len(socket_rings) - 1):
+        row: List[ColorRGB] = []
+        r0 = role_masks[b]
+        r1 = role_masks[b + 1]
+        for s in range(n_sub):
+            sn = (s + 1) % n_sub
+            if ("wood" in (r0[s], r0[sn])) and ("wood" in (r1[s], r1[sn])):
+                if b in (1, 2) and (s % 3 == 0):
+                    row.append(TREE_PALETTE["wood_ring"])
+                else:
+                    row.append(_wood_grain_color(b, s, seed))
+            else:
+                j_int = int(math.floor(j_vals[s]))
+                if j_int % 2 == 0:
+                    c = TREE_PALETTE["bark_light"] if (j_int // 2 + b) % 3 != 0 else TREE_PALETTE["bark_mid"]
+                else:
+                    c = TREE_PALETTE["bark_dark"] if (j_int // 2 + b) % 2 == 0 else TREE_PALETTE["bark_deep"]
+                row.append(c)
+        cut_per_seg.append(row)
+
+    ms.add_loft_rings(
+        socket_rings,
+        [TREE_PALETTE["bark_dark"]],
+        cap_start=False,
+        cap_end=False,
+        per_segment_colors=cut_per_seg,
+    )
+
+    _add_transition_sub_to_24(
+        ms,
+        socket_rings[-1],
+        upper_rings[0],
+        subdiv_indices,
+        base_to_sub,
+        bark_rib_band_colors(TRUNK_SEGMENTS, 3),
+    )
+
+    upper_cols = [bark_rib_band_colors(TRUNK_SEGMENTS, 4 + b) for b in range(len(upper_rings) - 1)]
+    ms.add_loft_rings(
+        upper_rings,
+        [TREE_PALETTE["bark_dark"]],
+        cap_start=False,
+        cap_end=True,
+        cap_end_color=TREE_PALETTE["wood_cut"],
+        per_segment_colors=upper_cols,
+    )
+
+    chopped: Dict[int, float] = {}
+    for k in range(8):
+        if k == 6:
+            continue
+        base_ang = (2.0 * math.pi * k) / 8.0
+        ang = base_ang + 0.09 * _hash(k, 3.7)
+        phi_root = abs(math.atan2(math.cos(ang), math.sin(ang)))
+        if phi_root <= actual_phi_cut + 0.25:
+            chopped[k] = y_bot - 0.05
+
+    _add_trunk_base_shared_details(
+        ms,
+        chopped_roots=chopped,
+        root_stations_chopped=9,
+        cut_phi_rad=actual_phi_cut,
+        cut_y_top=y_top,
+    )
+    ms.ground_to_zero(center_xz=False)
+
+    # --- Build exact-matching watertight trunk_wedge_plug ---
+    # Front face = bark_rings patch (colored fresh chopped wood so retracting reveals wood),
+    # Back face = socket_rings patch (reversed winding -> watertight closed wedge!).
+    mp = MeshBuilder("TrunkWedgePlug")
+    n_arc = len(arc_full)
+    n_lvl = len(cut_levels)
+
+    # Tiny uniform shrink toward plug centroid? No — share exact boundary loop so 0 open edges!
+    # We offset the whole plug -0.005 m in Z after building so it never Z-fights the bark rim.
+    for b in range(n_lvl - 1):
+        for k in range(n_arc - 1):
+            s0 = arc_full[k]
+            s1 = arc_full[k + 1]
+
+            # Front (+Z) face of plug: fresh chopped wood grain
+            f00 = bark_rings[b][s0]
+            f01 = bark_rings[b][s1]
+            f11 = bark_rings[b + 1][s1]
+            f10 = bark_rings[b + 1][s0]
+            col_front = (
+                TREE_PALETTE["wood_ring"]
+                if (b in (1, 2) and k % 3 == 1)
+                else _wood_grain_color(b, k, seed + 4.1)
+            )
+            mp.add_quad(f00, f01, f11, f10, col_front)
+
+            # Back (-Z) V-face of plug: opposite winding closes the solid shell seamlessly
+            k00 = socket_rings[b][s0]
+            k01 = socket_rings[b][s1]
+            k11 = socket_rings[b + 1][s1]
+            k10 = socket_rings[b + 1][s0]
+            col_back = TREE_PALETTE["wood_pith"]
+            mp.add_quad(k01, k00, k10, k11, col_back)
+
+    mp.translate(0.0, 0.0, -0.005)
+    return ms, mp
+
+
+def make_trunk_base_socket() -> MeshBuilder:
+    ms, _ = build_vplug_pair()
+    return ms
+
+
+def make_trunk_wedge_plug() -> MeshBuilder:
+    """Standalone sliding V-plug grounded to y = 0 (anchor in trunk space is Y = VPLUG_Y_BOT)."""
+    _, mp = build_vplug_pair()
+    mp.ground_to_zero(center_xz=False)
+    return mp
+
+
+def verify_vplug_no_poke_through(socket_m: MeshBuilder, plug_m: MeshBuilder) -> Tuple[bool, float]:
+    """Verify at 101 slide steps in [0, VPLUG_DEPTH] that plug never pokes outside outer trunk bark."""
+    trunk_h = 8.00
+    min_clearance = 999.0
+    for step in range(1, 101):
+        t = step / 100.0
+        slide = t * VPLUG_DEPTH
+        for x, y, z in plug_m.positions:
+            z_s = z - slide
+            r_pt = math.hypot(x, z_s)
+            # Evaluate exact outer bark radius at this exact (y, theta)
+            theta = math.atan2(z_s, x)
+            env = math.sin(math.pi * max(0.0, min(1.0, y / trunk_h)))
+            twist = 0.085 * env
+            j_float = (-(theta - twist) * TRUNK_SEGMENTS) / (2.0 * math.pi)
+            w_seed = 1.1 + (y / trunk_h) * 4.5
+            bx, _, bz = _trunk_ring_sample(y, j_float, trunk_h, wobble_seed=w_seed)
+            r_bark = math.hypot(bx, bz)
+            clearance = r_bark - r_pt
+            if clearance < min_clearance:
+                min_clearance = clearance
+    return (min_clearance >= -0.002), min_clearance
+
+
+# ---------------------------------------------------------------------------
+# 8) chip_debris — Single lightweight flying wood chip (36 tris)
+# ---------------------------------------------------------------------------
+
+def make_chip_debris() -> MeshBuilder:
+    """Single low-poly watertight flying wood chip (~36 tris) for hit particle bursts."""
+    m = MeshBuilder("ChipDebris")
+    _add_wood_chip(
+        m,
+        center=(0.0, 0.06, 0.0),
+        length=0.26,
+        width=0.11,
+        thickness=0.045,
+        yaw=0.18,
+        pitch=0.06,
+        roll=-0.08,
+        seed=7.4,
+        with_bark_edge=True,
+    )
+    m.ground_to_zero(center_xz=True)
+    return m
+
+
+# ---------------------------------------------------------------------------
 # Registry, Extended Validation & CLI
 # ---------------------------------------------------------------------------
 
 STATIC_DESTRUCTION_GENERATORS: Dict[str, Callable[[], MeshBuilder]] = {
     "debris_chips": make_debris_chips,
+    "chip_debris": make_chip_debris,
     "log_piece_short": make_log_piece_short,
     "fall_debris": make_fall_debris,
+    "trunk_lower": make_trunk_lower,
+    "trunk_upper": make_trunk_upper,
+    "trunk_base_socket": make_trunk_base_socket,
+    "trunk_wedge_plug": make_trunk_wedge_plug,
 }
 
 TRI_LIMITS: Dict[str, Tuple[int, int]] = {
     "trunk_base_cut": (2000, 3200),
+    "trunk_base_socket": (1800, 3200),
+    "trunk_wedge_plug": (80, 600),
+    "trunk_lower": (1200, 2600),
+    "trunk_upper": (400, 1400),
     "debris_chips": (450, 750),
+    "chip_debris": (20, 80),
     "log_piece_short": (380, 620),
     "fall_debris": (750, 1050),
 }
@@ -1389,6 +1913,21 @@ def build_and_save(
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_bytes(glb_bytes)
     return mesh, len(glb_bytes)
+
+
+def build_and_save_vplug_combined(out_path: Path) -> Tuple[MeshBuilder, MeshBuilder, int]:
+    """Export combined 2-node trunk_base_vplug.glb (trunk_socket + trunk_plug pre-aligned)."""
+    ms, mp = build_vplug_pair()
+    glb_bytes = export_multi_node_glb(
+        "TrunkBaseVPlug",
+        [
+            ("trunk_socket", ms, (0.0, 0.0, 0.0)),
+            ("trunk_plug", mp, (0.0, VPLUG_Y_APEX, 0.0)),
+        ],
+    )
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_bytes(glb_bytes)
+    return ms, mp, len(glb_bytes)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -1524,6 +2063,60 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
             if bound_err >= 0.001 or top_err > 1e-5:
                 all_ok = False
+
+    # Export combined 2-node trunk_base_vplug.glb and verify V-plug + split-trunk geometry
+    if args.all or (args.type in ("trunk_base_socket", "trunk_wedge_plug")):
+        ms, mp, vplug_kb = build_and_save_vplug_combined(out_dir / "trunk_base_vplug.glb")
+        vplug_ok, min_clr = verify_vplug_no_poke_through(ms, mp)
+        rep_s = validate_mesh("trunk_socket", ms)
+        rep_p = validate_mesh("trunk_plug", mp)
+        print(
+            f"\nV-plug combined check (trunk_base_vplug.glb, {vplug_kb / 1024.0:.1f} KB): "
+            f"socket_vol={rep_s['signed_vol']:.2f} plug_vol={rep_p['signed_vol']:.2f} "
+            f"plug_open_edges={rep_p['boundary_edges']} min_bark_clearance={min_clr:.3f} m "
+            f"-> {'OK' if vplug_ok and rep_p['boundary_edges'] == 0 else 'FAIL'}"
+        )
+        if not vplug_ok or rep_p["boundary_edges"] != 0 or rep_p["signed_vol"] <= 0.0:
+            all_ok = False
+
+    if "trunk_lower" in built and "trunk_upper" in built:
+        def _outer_ring_match(mesh: MeshBuilder, y_target: float, ref_ring: List[Vec3]) -> float:
+            verts_y = [
+                (x, z) for (x, y, z) in mesh.positions
+                if abs(y - y_target) < 1e-4
+            ]
+            if not verts_y:
+                return 999.0
+            max_err = 0.0
+            for rx, _, rz in ref_ring:
+                best = min(math.hypot(vx - rx, vz - rz) for (vx, vz) in verts_y)
+                if best > max_err:
+                    max_err = best
+            return max_err
+
+        ref_split = _canonical_split_ring(SPLIT_Y, 8.0)
+        split_err_low = _outer_ring_match(built["trunk_lower"], SPLIT_Y, ref_split)
+        split_err_up = _outer_ring_match(built["trunk_upper"], 0.0, ref_split)
+        split_err = max(split_err_low, split_err_up)
+
+        ref_top = make_trunk_ring(
+            y=8.0,
+            diameter=DIAM_BASE_TOP,
+            segments=TRUNK_SEGMENTS,
+            rib_depth=TRUNK_RIB_DEPTH,
+            twist_rad=0.0,
+            wobble_amp=0.0,
+        )
+        mid_err = max(
+            _outer_ring_match(built["trunk_upper"], 8.0 - SPLIT_Y, ref_top),
+            _outer_ring_match(make_trunk_mid(), 0.0, ref_top),
+        )
+        print(
+            f"Split trunk docking check: lower<->upper_err={split_err:.6f} m, "
+            f"upper<->mid_err={mid_err:.6f} m -> {'OK' if split_err < 1e-5 and mid_err < 1e-5 else 'FAIL'}"
+        )
+        if split_err >= 1e-5 or mid_err >= 1e-5:
+            all_ok = False
 
     return 0 if all_ok else 1
 

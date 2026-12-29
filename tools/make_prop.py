@@ -589,6 +589,187 @@ class MeshBuilder:
         return header + chunk0 + chunk1
 
 
+def export_multi_node_glb(
+    root_name: str,
+    parts: Sequence[Tuple[str, MeshBuilder, Vec3]],
+) -> bytes:
+    """Pack multiple named MeshBuilders into one glTF 2.0 (.glb) with per-node pivot translations.
+
+    Each entry in `parts` is `(node_name, mesh, pivot)`.
+    Vertex positions in `mesh` are expected in model/world space and are stored relative to
+    `pivot` so that `node.translation == pivot` reconstructs the exact world silhouette while
+    rotating a node around its local origin pivots cleanly around `pivot`.
+    """
+    if not parts:
+        raise ValueError("Cannot export empty multi-node GLB.")
+
+    def pad4(data: bytes) -> bytes:
+        rem = len(data) % 4
+        return data + (b"\x00" * (4 - rem) if rem else b"")
+
+    bin_chunks: List[bytes] = []
+    bin_offset = 0
+    buffer_views: List[Dict[str, object]] = []
+    accessors: List[Dict[str, object]] = []
+    meshes_json: List[Dict[str, object]] = []
+    nodes_json: List[Dict[str, object]] = [
+        {"name": root_name, "children": list(range(1, len(parts) + 1))}
+    ]
+
+    for part_idx, (node_name, mesh, pivot) in enumerate(parts):
+        num_verts = len(mesh.positions)
+        num_indices = len(mesh.indices)
+        if num_verts == 0 or num_indices == 0:
+            raise ValueError(f"Part {node_name!r} has empty geometry.")
+
+        px, py, pz = pivot
+        local_pos = [(x - px, y - py, z - pz) for (x, y, z) in mesh.positions]
+        xs = [p[0] for p in local_pos]
+        ys = [p[1] for p in local_pos]
+        zs = [p[2] for p in local_pos]
+        pos_min = [round(min(xs), 6), round(min(ys), 6), round(min(zs), 6)]
+        pos_max = [round(max(xs), 6), round(max(ys), 6), round(max(zs), 6)]
+
+        pos_buf = bytearray()
+        for x, y, z in local_pos:
+            pos_buf += struct.pack("<3f", x, y, z)
+        pos_bytes = pad4(bytes(pos_buf))
+
+        norm_buf = bytearray()
+        for nx, ny, nz in mesh.normals:
+            norm_buf += struct.pack("<3f", nx, ny, nz)
+        norm_bytes = pad4(bytes(norm_buf))
+
+        col_buf = bytearray()
+        for r, g, b in mesh.colors:
+            col_buf += struct.pack("<3f", r, g, b)
+        col_bytes = pad4(bytes(col_buf))
+
+        use_u32 = num_verts >= 65535
+        idx_fmt = "<I" if use_u32 else "<H"
+        idx_component_type = 5125 if use_u32 else 5123
+        idx_raw = bytearray()
+        for idx in mesh.indices:
+            idx_raw += struct.pack(idx_fmt, idx)
+        idx_unpadded_len = len(idx_raw)
+        idx_bytes = pad4(bytes(idx_raw))
+
+        bv_base = len(buffer_views)
+        acc_base = len(accessors)
+
+        for chunk_data, unpadded_len, target in (
+            (pos_bytes, len(pos_bytes), 34962),
+            (norm_bytes, len(norm_bytes), 34962),
+            (col_bytes, len(col_bytes), 34962),
+            (idx_bytes, idx_unpadded_len, 34963),
+        ):
+            buffer_views.append(
+                {
+                    "buffer": 0,
+                    "byteOffset": bin_offset,
+                    "byteLength": unpadded_len,
+                    "target": target,
+                }
+            )
+            bin_chunks.append(chunk_data)
+            bin_offset += len(chunk_data)
+
+        accessors.extend(
+            [
+                {
+                    "bufferView": bv_base,
+                    "componentType": 5126,
+                    "count": num_verts,
+                    "type": "VEC3",
+                    "min": pos_min,
+                    "max": pos_max,
+                },
+                {
+                    "bufferView": bv_base + 1,
+                    "componentType": 5126,
+                    "count": num_verts,
+                    "type": "VEC3",
+                },
+                {
+                    "bufferView": bv_base + 2,
+                    "componentType": 5126,
+                    "count": num_verts,
+                    "type": "VEC3",
+                },
+                {
+                    "bufferView": bv_base + 3,
+                    "componentType": idx_component_type,
+                    "count": num_indices,
+                    "type": "SCALAR",
+                    "min": [0],
+                    "max": [num_verts - 1],
+                },
+            ]
+        )
+
+        meshes_json.append(
+            {
+                "name": node_name,
+                "primitives": [
+                    {
+                        "attributes": {
+                            "POSITION": acc_base,
+                            "NORMAL": acc_base + 1,
+                            "COLOR_0": acc_base + 2,
+                        },
+                        "indices": acc_base + 3,
+                        "material": 0,
+                        "mode": 4,
+                    }
+                ],
+            }
+        )
+
+        node_entry: Dict[str, object] = {
+            "name": node_name,
+            "mesh": part_idx,
+        }
+        if abs(px) > 1e-7 or abs(py) > 1e-7 or abs(pz) > 1e-7:
+            node_entry["translation"] = [round(px, 6), round(py, 6), round(pz, 6)]
+        nodes_json.append(node_entry)
+
+    bin_chunk = b"".join(bin_chunks)
+    gltf = {
+        "asset": {
+            "version": "2.0",
+            "generator": "make_prop.py (Roblox Multi-Node Low-Poly Generator)",
+        },
+        "scene": 0,
+        "scenes": [{"name": "Scene", "nodes": [0]}],
+        "nodes": nodes_json,
+        "materials": [
+            {
+                "name": "VertexColorMat",
+                "pbrMetallicRoughness": {
+                    "baseColorFactor": [1.0, 1.0, 1.0, 1.0],
+                    "metallicFactor": 0.05,
+                    "roughnessFactor": 0.78,
+                },
+                "doubleSided": False,
+            }
+        ],
+        "meshes": meshes_json,
+        "buffers": [{"byteLength": len(bin_chunk)}],
+        "bufferViews": buffer_views,
+        "accessors": accessors,
+    }
+
+    json_raw = json.dumps(gltf, separators=(",", ":")).encode("utf-8")
+    json_pad = (4 - (len(json_raw) % 4)) % 4
+    json_chunk = json_raw + (b" " * json_pad)
+
+    total_length = 12 + 8 + len(json_chunk) + 8 + len(bin_chunk)
+    header = struct.pack("<4sII", b"glTF", 2, total_length)
+    chunk0 = struct.pack("<I4s", len(json_chunk), b"JSON") + json_chunk
+    chunk1 = struct.pack("<I4s", len(bin_chunk), b"BIN\x00") + bin_chunk
+    return header + chunk0 + chunk1
+
+
 # ---------------------------------------------------------------------------
 # 8 Parameterized Low-Poly Roblox Prop Generators
 # ---------------------------------------------------------------------------
