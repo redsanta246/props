@@ -48,6 +48,9 @@ PROP_NAMES: Dict[str, str] = {
     "branch_small": "Сук",
     "canopy_cluster": "Крона гиганта",
     # destruction (cut01..cutNN handled dynamically)
+    "trunk_stump_base": "Пень-основание с корнями (0…1.25 м)",
+    "trunk_chop_ring": "Кольцо рубки 360° + шпилька (49 узлов)",
+    "trunk_upper_tall": "Верх основания ствола (2.35…8 м)",
     "trunk_lower": "Пень ствола (0…1.8 м)",
     "trunk_upper": "Верх основания ствола (1.8…8 м)",
     "trunk_base_vplug": "Ствол с V-пробкой (2 узла)",
