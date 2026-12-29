@@ -29,6 +29,7 @@ CATEGORY_TITLES: Dict[str, str] = {
     "shop": "Магазин",
     "nature": "Природа",
     "camp": "Лагерь",
+    "other": "Прочее",
 }
 
 CATEGORY_ORDER: Dict[str, int] = {key: idx for idx, key in enumerate(CATEGORY_TITLES)}
@@ -206,8 +207,22 @@ def _prop_sort_key(path: Path, props_dir: Path) -> tuple[int, str, int, int, str
     return (cat_rank, cat, 1, PROP_ORDER.get(key, len(PROP_ORDER)), key, author)
 
 
+def read_model_json(path: Path) -> Dict[str, Any]:
+    """Read glTF JSON from either a .glb binary or a .gltf JSON file."""
+    if path.suffix.lower() == ".gltf":
+        parsed = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(parsed, dict) or "asset" not in parsed:
+            raise ValueError(f"{path}: invalid glTF JSON (missing 'asset')")
+        return parsed
+    return read_glb_json(path)
+
+
 def build_manifest(project_root: Path, props_dir: Path) -> List[Dict[str, Any]]:
-    raw_glbs = list(props_dir.rglob("*.glb"))
+    raw_glbs = [
+        p
+        for p in props_dir.rglob("*")
+        if p.is_file() and p.suffix.lower() in (".glb", ".gltf")
+    ]
     cut_nums = [
         int(m.group(1))
         for p in raw_glbs
@@ -221,7 +236,7 @@ def build_manifest(project_root: Path, props_dir: Path) -> List[Dict[str, Any]]:
     root_resolved = project_root.resolve()
 
     for glb_path in glb_files:
-        gltf = read_glb_json(glb_path)
+        gltf = read_model_json(glb_path)
         tris, dims_m = extract_gltf_metrics(gltf)
         size_kb = round(glb_path.stat().st_size / 1024.0, 1)
         rel_file = glb_path.resolve().relative_to(root_resolved).as_posix()
