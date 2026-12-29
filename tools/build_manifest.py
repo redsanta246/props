@@ -30,6 +30,7 @@ CATEGORY_TITLES: Dict[str, str] = {
     "nature": "Природа",
     "camp": "Лагерь",
     "elf": "Эльфийские постройки",
+    "characters": "Персонажи",
     "other": "Прочее",
 }
 
@@ -132,6 +133,12 @@ PROP_NAMES: Dict[str, str] = {
     "rope_ladder": "Верёвочная лестница",
     "log_bridge": "Мост-бревно",
     "hanging_lantern": "Фонарь на верёвке",
+    # characters (Batch G1)
+    "wizard_stand": "Колдун (стоит)",
+    "wizard_sit": "Колдун (сидит)",
+    "beaver_01": "Бобёр 1/3",
+    "beaver_02": "Бобёр 2/3",
+    "beaver_03": "Бобёр 3/3",
 }
 
 PROP_ORDER: Dict[str, int] = {key: idx for idx, key in enumerate(PROP_NAMES)}
