@@ -45,15 +45,113 @@ STUDS_PER_METER = 3.571
 SAFE_IDENT_RE = re.compile(r"^[a-z0-9_-]{1,32}$")
 SAFE_OUT_FILE_RE = re.compile(r"^[a-z0-9_-]+\.glb$")
 
-# Strict whitelist of 15 supported prop types -> generator script + metadata
+def _nature_params(default_count: int, supports_count: bool = True) -> List[Dict[str, Any]]:
+    return [
+        {
+            "key": "scale",
+            "min": 0.5,
+            "max": 2.0,
+            "step": 0.05,
+            "default": 1.0,
+            "label_ru": "Масштаб",
+            "unit": "×",
+            "api_min": 0.25,
+            "api_max": 4.0,
+        },
+        {
+            "key": "noise",
+            "min": 0.0,
+            "max": 1.0,
+            "step": 0.05,
+            "default": 0.35,
+            "label_ru": "Шум формы",
+        },
+        {
+            "key": "count",
+            "min": 3,
+            "max": 20,
+            "step": 1,
+            "default": default_count,
+            "label_ru": "Число элементов",
+            "dimmed": not supports_count,
+            "hint_ru": "(не влияет на этот тип)" if not supports_count else "",
+            "api_min": 1,
+            "api_max": 30,
+        },
+        {
+            "key": "tilt",
+            "min": 0,
+            "max": 45,
+            "step": 1,
+            "default": 0,
+            "label_ru": "Наклон",
+            "unit": "°",
+        },
+    ]
+
+
+BEAVER_PARAMS: List[Dict[str, Any]] = [
+    {"key": "head_ratio", "min": 0.9, "max": 1.5, "step": 0.02, "default": 1.15, "label_ru": "Голова / тело"},
+    {"key": "eye_size", "min": 0.6, "max": 1.6, "step": 0.05, "default": 1.0, "label_ru": "Размер глаз"},
+    {"key": "eye_spacing", "min": 0.5, "max": 1.2, "step": 0.05, "default": 0.85, "label_ru": "Расстояние глаз"},
+    {"key": "muzzle", "min": 0.0, "max": 0.5, "step": 0.02, "default": 0.0, "label_ru": "Вытянутость морды"},
+    {"key": "teeth_len", "min": 0.5, "max": 1.5, "step": 0.05, "default": 1.0, "label_ru": "Длина зубов"},
+    {"key": "teeth_gap", "min": 0.0, "max": 0.03, "step": 0.002, "default": 0.008, "label_ru": "Щель между зубами", "unit": " м"},
+    {"key": "cheek", "min": 0.0, "max": 1.0, "step": 0.05, "default": 0.5, "label_ru": "Пухлость щёк"},
+    {"key": "ear_size", "min": 0.6, "max": 1.6, "step": 0.05, "default": 1.0, "label_ru": "Размер ушей"},
+    {"key": "hue_shift", "min": -20, "max": 20, "step": 1, "default": 0, "label_ru": "Сдвиг оттенка меха", "unit": "°"},
+]
+
+WIZARD_PARAMS: List[Dict[str, Any]] = [
+    {"key": "hat_height", "min": 0.3, "max": 0.7, "step": 0.02, "default": 0.45, "label_ru": "Высота шляпы", "unit": " м"},
+    {"key": "hat_brim", "min": 0.5, "max": 0.9, "step": 0.02, "default": 0.62, "label_ru": "Поля шляпы", "unit": " м"},
+    {"key": "hat_bend", "min": 0.0, "max": 1.0, "step": 0.05, "default": 0.6, "label_ru": "Загиб шляпы"},
+    {"key": "beard_len", "min": 0.2, "max": 0.7, "step": 0.02, "default": 0.45, "label_ru": "Длина бороды"},
+    {"key": "beard_width", "min": 0.4, "max": 1.0, "step": 0.02, "default": 0.7, "label_ru": "Ширина бороды"},
+    {"key": "nose_size", "min": 0.06, "max": 0.16, "step": 0.005, "default": 0.10, "label_ru": "Размер носа", "unit": " м"},
+    {"key": "body_width", "min": 0.4, "max": 0.8, "step": 0.02, "default": 0.55, "label_ru": "Ширина тела", "unit": " м"},
+    {"key": "staff_height", "min": 1.2, "max": 2.0, "step": 0.05, "default": 1.75, "label_ru": "Высота посоха", "unit": " м"},
+    {"key": "hue_shift", "min": -25, "max": 25, "step": 1, "default": 0, "label_ru": "Сдвиг оттенка мантии", "unit": "°"},
+]
+
+# Strict whitelist of supported prop & character types -> generator script + param schema
 TYPE_SPECS: List[Dict[str, Any]] = [
+    # Персонажи (Batch G1)
+    {
+        "id": "beaver",
+        "label": "Бобёр",
+        "script": "make_characters.py",
+        "cli_args": ["--type", "beaver"],
+        "category": "characters",
+        "supports_count": False,
+        "params": BEAVER_PARAMS,
+    },
+    {
+        "id": "wizard_stand",
+        "label": "Гном-колдун (стоит)",
+        "script": "make_characters.py",
+        "cli_args": ["--type", "wizard", "--variant", "stand"],
+        "category": "characters",
+        "supports_count": False,
+        "params": WIZARD_PARAMS,
+    },
+    {
+        "id": "wizard_sit",
+        "label": "Гном-колдун (сидит)",
+        "script": "make_characters.py",
+        "cli_args": ["--type", "wizard", "--variant", "sit"],
+        "category": "characters",
+        "supports_count": False,
+        "params": WIZARD_PARAMS,
+    },
+    # Природа и лагерь
     {
         "id": "rock_small",
         "label": "Маленький камень",
         "script": "make_nature.py",
         "category": "nature",
         "supports_count": False,
-        "defaults": {"scale": 1.0, "noise": 0.35, "count": 6, "tilt": 0.0},
+        "params": _nature_params(6, supports_count=False),
     },
     {
         "id": "rock_medium",
@@ -61,7 +159,7 @@ TYPE_SPECS: List[Dict[str, Any]] = [
         "script": "make_nature.py",
         "category": "nature",
         "supports_count": False,
-        "defaults": {"scale": 1.0, "noise": 0.35, "count": 6, "tilt": 0.0},
+        "params": _nature_params(6, supports_count=False),
     },
     {
         "id": "boulder_mossy",
@@ -69,7 +167,7 @@ TYPE_SPECS: List[Dict[str, Any]] = [
         "script": "make_nature.py",
         "category": "nature",
         "supports_count": True,
-        "defaults": {"scale": 1.0, "noise": 0.35, "count": 6, "tilt": 0.0},
+        "params": _nature_params(6),
     },
     {
         "id": "grass_tuft",
@@ -77,7 +175,7 @@ TYPE_SPECS: List[Dict[str, Any]] = [
         "script": "make_nature2.py",
         "category": "nature",
         "supports_count": True,
-        "defaults": {"scale": 1.0, "noise": 0.35, "count": 14, "tilt": 0.0},
+        "params": _nature_params(14),
     },
     {
         "id": "flower_patch",
@@ -85,7 +183,7 @@ TYPE_SPECS: List[Dict[str, Any]] = [
         "script": "make_nature2.py",
         "category": "nature",
         "supports_count": True,
-        "defaults": {"scale": 1.0, "noise": 0.35, "count": 5, "tilt": 0.0},
+        "params": _nature_params(5),
     },
     {
         "id": "mushroom_glow",
@@ -93,7 +191,7 @@ TYPE_SPECS: List[Dict[str, Any]] = [
         "script": "make_nature.py",
         "category": "nature",
         "supports_count": True,
-        "defaults": {"scale": 1.0, "noise": 0.35, "count": 9, "tilt": 0.0},
+        "params": _nature_params(9),
     },
     {
         "id": "mushroom_cluster",
@@ -101,7 +199,7 @@ TYPE_SPECS: List[Dict[str, Any]] = [
         "script": "make_nature.py",
         "category": "nature",
         "supports_count": True,
-        "defaults": {"scale": 1.0, "noise": 0.35, "count": 6, "tilt": 0.0},
+        "params": _nature_params(6),
     },
     {
         "id": "fern",
@@ -109,7 +207,7 @@ TYPE_SPECS: List[Dict[str, Any]] = [
         "script": "make_nature.py",
         "category": "nature",
         "supports_count": True,
-        "defaults": {"scale": 1.0, "noise": 0.35, "count": 7, "tilt": 0.0},
+        "params": _nature_params(7),
     },
     {
         "id": "bush",
@@ -117,7 +215,7 @@ TYPE_SPECS: List[Dict[str, Any]] = [
         "script": "make_nature.py",
         "category": "nature",
         "supports_count": True,
-        "defaults": {"scale": 1.0, "noise": 0.35, "count": 10, "tilt": 0.0},
+        "params": _nature_params(10),
     },
     {
         "id": "leaves_pile",
@@ -125,7 +223,7 @@ TYPE_SPECS: List[Dict[str, Any]] = [
         "script": "make_nature2.py",
         "category": "nature",
         "supports_count": True,
-        "defaults": {"scale": 1.0, "noise": 0.35, "count": 16, "tilt": 0.0},
+        "params": _nature_params(16),
     },
     {
         "id": "dead_branch",
@@ -133,7 +231,7 @@ TYPE_SPECS: List[Dict[str, Any]] = [
         "script": "make_nature2.py",
         "category": "nature",
         "supports_count": True,
-        "defaults": {"scale": 1.0, "noise": 0.35, "count": 12, "tilt": 0.0},
+        "params": _nature_params(12),
     },
     {
         "id": "sapling",
@@ -141,7 +239,7 @@ TYPE_SPECS: List[Dict[str, Any]] = [
         "script": "make_nature2.py",
         "category": "nature",
         "supports_count": True,
-        "defaults": {"scale": 1.0, "noise": 0.35, "count": 10, "tilt": 0.0},
+        "params": _nature_params(10),
     },
     {
         "id": "vine",
@@ -149,7 +247,7 @@ TYPE_SPECS: List[Dict[str, Any]] = [
         "script": "make_nature2.py",
         "category": "nature",
         "supports_count": True,
-        "defaults": {"scale": 1.0, "noise": 0.35, "count": 10, "tilt": 0.0},
+        "params": _nature_params(10),
     },
     {
         "id": "campfire",
@@ -157,7 +255,7 @@ TYPE_SPECS: List[Dict[str, Any]] = [
         "script": "make_camp.py",
         "category": "camp",
         "supports_count": True,
-        "defaults": {"scale": 1.0, "noise": 0.35, "count": 9, "tilt": 0.0},
+        "params": _nature_params(9),
     },
     {
         "id": "stump_seat",
@@ -165,7 +263,7 @@ TYPE_SPECS: List[Dict[str, Any]] = [
         "script": "make_camp.py",
         "category": "camp",
         "supports_count": False,
-        "defaults": {"scale": 1.0, "noise": 0.35, "count": 6, "tilt": 0.0},
+        "params": _nature_params(6, supports_count=False),
     },
     # Batch F1 — крупные элементы окружения фэнтези-леса
     {
@@ -174,7 +272,7 @@ TYPE_SPECS: List[Dict[str, Any]] = [
         "script": "make_nature_f1.py",
         "category": "nature",
         "supports_count": True,
-        "defaults": {"scale": 1.0, "noise": 0.35, "count": 6, "tilt": 0.0},
+        "params": _nature_params(6),
     },
     {
         "id": "cliff_chunk",
@@ -182,7 +280,7 @@ TYPE_SPECS: List[Dict[str, Any]] = [
         "script": "make_nature_f1.py",
         "category": "nature",
         "supports_count": True,
-        "defaults": {"scale": 1.0, "noise": 0.35, "count": 9, "tilt": 0.0},
+        "params": _nature_params(9),
     },
     {
         "id": "fallen_log_mossy",
@@ -190,7 +288,7 @@ TYPE_SPECS: List[Dict[str, Any]] = [
         "script": "make_nature_f1.py",
         "category": "nature",
         "supports_count": True,
-        "defaults": {"scale": 1.0, "noise": 0.35, "count": 4, "tilt": 0.0},
+        "params": _nature_params(4),
     },
     {
         "id": "stump_hollow",
@@ -198,7 +296,7 @@ TYPE_SPECS: List[Dict[str, Any]] = [
         "script": "make_nature_f1.py",
         "category": "nature",
         "supports_count": True,
-        "defaults": {"scale": 1.0, "noise": 0.35, "count": 3, "tilt": 0.0},
+        "params": _nature_params(3),
     },
     {
         "id": "tree_young",
@@ -206,7 +304,7 @@ TYPE_SPECS: List[Dict[str, Any]] = [
         "script": "make_nature_f1.py",
         "category": "nature",
         "supports_count": True,
-        "defaults": {"scale": 1.0, "noise": 0.35, "count": 11, "tilt": 0.0},
+        "params": _nature_params(11),
     },
     {
         "id": "anthill",
@@ -214,7 +312,7 @@ TYPE_SPECS: List[Dict[str, Any]] = [
         "script": "make_nature_f1.py",
         "category": "nature",
         "supports_count": True,
-        "defaults": {"scale": 1.0, "noise": 0.35, "count": 7, "tilt": 0.0},
+        "params": _nature_params(7),
     },
     # Batch F2 — акцентные элементы окружения фэнтези-леса
     {
@@ -223,7 +321,7 @@ TYPE_SPECS: List[Dict[str, Any]] = [
         "script": "make_nature_f2.py",
         "category": "nature",
         "supports_count": True,
-        "defaults": {"scale": 1.0, "noise": 0.35, "count": 4, "tilt": 0.0},
+        "params": _nature_params(4),
     },
     {
         "id": "glow_flora",
@@ -231,7 +329,7 @@ TYPE_SPECS: List[Dict[str, Any]] = [
         "script": "make_nature_f2.py",
         "category": "nature",
         "supports_count": True,
-        "defaults": {"scale": 1.0, "noise": 0.35, "count": 4, "tilt": 0.0},
+        "params": _nature_params(4),
     },
     {
         "id": "berry_bush",
@@ -239,7 +337,7 @@ TYPE_SPECS: List[Dict[str, Any]] = [
         "script": "make_nature_f2.py",
         "category": "nature",
         "supports_count": True,
-        "defaults": {"scale": 1.0, "noise": 0.35, "count": 16, "tilt": 0.0},
+        "params": _nature_params(16),
     },
     {
         "id": "reeds",
@@ -247,7 +345,7 @@ TYPE_SPECS: List[Dict[str, Any]] = [
         "script": "make_nature_f2.py",
         "category": "nature",
         "supports_count": True,
-        "defaults": {"scale": 1.0, "noise": 0.35, "count": 15, "tilt": 0.0},
+        "params": _nature_params(15),
     },
     {
         "id": "stepping_stones",
@@ -255,7 +353,7 @@ TYPE_SPECS: List[Dict[str, Any]] = [
         "script": "make_nature_f2.py",
         "category": "nature",
         "supports_count": True,
-        "defaults": {"scale": 1.0, "noise": 0.35, "count": 6, "tilt": 0.0},
+        "params": _nature_params(6),
     },
     {
         "id": "mushroom_ring",
@@ -263,7 +361,7 @@ TYPE_SPECS: List[Dict[str, Any]] = [
         "script": "make_nature_f2.py",
         "category": "nature",
         "supports_count": True,
-        "defaults": {"scale": 1.0, "noise": 0.35, "count": 8, "tilt": 0.0},
+        "params": _nature_params(8),
     },
 ]
 
@@ -287,6 +385,7 @@ for _base_id, _n_var in (
         TYPE_WHITELIST[f"{_base_id}_{_vi:02d}"] = _base_spec
 
 CATEGORIES: List[Dict[str, str]] = [
+    {"id": "characters", "label": "Персонажи (characters)"},
     {"id": "nature", "label": "Природа (nature)"},
     {"id": "camp", "label": "Лагерь (camp)"},
     {"id": "tree", "label": "Дерево (tree)"},
@@ -344,13 +443,48 @@ def _resolve_out_file(filename: str) -> Path | None:
     return candidate
 
 
+def _public_param(p: Dict[str, Any]) -> Dict[str, Any]:
+    item: Dict[str, Any] = {
+        "key": p["key"],
+        "min": p["min"],
+        "max": p["max"],
+        "step": p["step"],
+        "default": p["default"],
+        "label_ru": p["label_ru"],
+    }
+    if "unit" in p:
+        item["unit"] = p["unit"]
+    if p.get("dimmed"):
+        item["dimmed"] = True
+    if p.get("hint_ru"):
+        item["hint_ru"] = p["hint_ru"]
+    return item
+
+
+def _parse_type_params(spec: Dict[str, Any], raw_params: Dict[str, Any]) -> Dict[str, Any]:
+    resolved: Dict[str, Any] = {}
+    for p in spec["params"]:
+        key = p["key"]
+        lo = p.get("api_min", p["min"])
+        hi = p.get("api_max", p["max"])
+        is_int = isinstance(p["step"], int) and isinstance(p["default"], int)
+        raw_val = raw_params.get(key, p["default"])
+        if raw_val is None:
+            raw_val = p["default"]
+        if is_int:
+            if isinstance(raw_val, float) and math.isfinite(raw_val) and raw_val.is_integer():
+                raw_val = int(raw_val)
+            resolved[key] = _parse_int(raw_val, key, int(lo), int(hi))
+        else:
+            fval = _parse_float(raw_val, key, float(lo) - 1e-9, float(hi) + 1e-9)
+            resolved[key] = max(float(lo), min(float(hi), fval))
+    return resolved
+
+
 def _run_generator(
     prop_type: str,
     seed: int,
-    scale: float,
-    noise: float,
-    count: int | None,
-    tilt: float,
+    params: Dict[str, Any],
 ) -> Tuple[Path, str]:
     spec = TYPE_WHITELIST[prop_type]
     script_path = (TOOLS_DIR / spec["script"]).resolve()
@@ -363,24 +497,25 @@ def _run_generator(
     if out_path is None:
         raise ValueError("Некорректное имя выходного файла.")
 
+    base_cli = list(spec["cli_args"]) if "cli_args" in spec else ["--type", prop_type]
     cmd: List[str] = [
         sys.executable,
         str(script_path),
-        "--type",
-        prop_type,
+        *base_cli,
         "--seed",
         str(seed),
-        "--scale",
-        f"{scale:.4f}",
-        "--noise",
-        f"{noise:.4f}",
-        "--tilt",
-        f"{tilt:.4f}",
-        "--out",
-        str(out_path),
     ]
-    if count is not None:
-        cmd.extend(["--count", str(count)])
+    for p in spec["params"]:
+        key = p["key"]
+        if key not in params or params[key] is None:
+            continue
+        flag = "--" + key.replace("_", "-")
+        val = params[key]
+        if isinstance(val, int) and not isinstance(val, bool):
+            cmd.extend([flag, str(val)])
+        else:
+            cmd.extend([flag, f"{float(val):.4f}"])
+    cmd.extend(["--out", str(out_path)])
 
     proc = subprocess.run(
         cmd,
@@ -460,8 +595,9 @@ class GenPanelHandler(BaseHTTPRequestHandler):
                     "id": s["id"],
                     "label": s["label"],
                     "category": s["category"],
-                    "supports_count": s["supports_count"],
-                    "defaults": s["defaults"],
+                    "supports_count": s.get("supports_count", False),
+                    "defaults": {p["key"]: p["default"] for p in s["params"]},
+                    "params": [_public_param(p) for p in s["params"]],
                 }
                 for s in TYPE_SPECS
             ]
@@ -522,17 +658,14 @@ class GenPanelHandler(BaseHTTPRequestHandler):
             if not isinstance(params, dict):
                 raise ValueError("Поле 'params' должно быть JSON-объектом.")
 
-            scale = _parse_float(params.get("scale", 1.0), "scale", 0.25, 4.0)
-            noise = _parse_float(params.get("noise", 0.35), "noise", 0.0, 1.0)
-            tilt = _parse_float(params.get("tilt", 0.0), "tilt", 0.0, 45.0)
-            count_raw = params.get("count", None)
-            count = _parse_int(count_raw, "count", 1, 30) if count_raw is not None else None
+            spec = TYPE_WHITELIST[prop_type]
+            resolved_params = _parse_type_params(spec, params)
         except ValueError as exc:
             self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": str(exc)})
             return
 
         try:
-            out_path, filename = _run_generator(prop_type, seed, scale, noise, count, tilt)
+            out_path, filename = _run_generator(prop_type, seed, resolved_params)
             gltf = read_glb_json(out_path)
             tris, dims_m = extract_gltf_metrics(gltf)
             dims_studs = [round(d * STUDS_PER_METER, 2) for d in dims_m]
@@ -555,6 +688,7 @@ class GenPanelHandler(BaseHTTPRequestHandler):
                 "dims_m": dims_m,
                 "dims_studs": dims_studs,
                 "seed": seed,
+                "params": resolved_params,
             },
         )
 

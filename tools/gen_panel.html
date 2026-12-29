@@ -443,11 +443,42 @@
       }
     }
 
-    /* Large mobile-friendly range sliders */
+    /* Large mobile-friendly range sliders (44 px touch height) */
+    .slider-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .slider-card-title {
+      font-size: 14.5px;
+      font-weight: 800;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .btn-mini-reset {
+      min-height: 36px;
+      padding: 6px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      background: var(--card-soft);
+      color: var(--text-dim);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-mini-reset:active {
+      transform: scale(0.97);
+    }
+
     .slider-group {
       display: flex;
       flex-direction: column;
-      gap: 16px;
+      gap: 14px;
     }
 
     .slider-item.dimmed {
@@ -456,7 +487,8 @@
 
     input[type="range"] {
       width: 100%;
-      height: 36px;
+      height: 44px;
+      min-height: 44px;
       background: transparent;
       cursor: pointer;
       appearance: none;
@@ -465,7 +497,7 @@
     }
 
     input[type="range"]::-webkit-slider-runnable-track {
-      height: 10px;
+      height: 12px;
       border-radius: 999px;
       background: #272d3d;
       border: 1px solid var(--border);
@@ -474,9 +506,9 @@
     input[type="range"]::-webkit-slider-thumb {
       -webkit-appearance: none;
       appearance: none;
-      width: 30px;
-      height: 30px;
-      margin-top: -11px;
+      width: 34px;
+      height: 34px;
+      margin-top: -12px;
       border-radius: 50%;
       background: var(--accent);
       border: 3px solid #ffffff;
@@ -484,15 +516,15 @@
     }
 
     input[type="range"]::-moz-range-track {
-      height: 10px;
+      height: 12px;
       border-radius: 999px;
       background: #272d3d;
       border: 1px solid var(--border);
     }
 
     input[type="range"]::-moz-range-thumb {
-      width: 30px;
-      height: 30px;
+      width: 34px;
+      height: 34px;
       border-radius: 50%;
       background: var(--accent);
       border: 3px solid #ffffff;
@@ -504,8 +536,109 @@
       justify-content: space-between;
       font-size: 12px;
       color: var(--text-muted);
-      margin-top: -4px;
+      margin-top: -6px;
       font-variant-numeric: tabular-nums;
+    }
+
+    /* Collapsible parameters snapshot block */
+    details.params-details {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 0;
+      overflow: hidden;
+    }
+
+    details.params-details > summary {
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 13px 14px;
+      min-height: 48px;
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--text-dim);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    details.params-details > summary::-webkit-details-marker {
+      display: none;
+    }
+
+    details.params-details > summary::after {
+      content: "▸";
+      font-size: 16px;
+      color: var(--text-muted);
+      transition: transform 0.15s ease;
+    }
+
+    details.params-details[open] > summary::after {
+      transform: rotate(90deg);
+    }
+
+    .params-summary-meta {
+      margin-left: auto;
+      margin-right: 6px;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .params-body {
+      border-top: 1px solid var(--border);
+      padding: 12px 14px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .params-list {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 6px 12px;
+      font-size: 13.5px;
+    }
+
+    .params-list-k {
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .params-list-v {
+      color: var(--text);
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+    }
+
+    .params-pre {
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--input-bg);
+      border: 1px solid var(--border);
+      color: #cbd5e1;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      word-break: break-word;
+      user-select: all;
+    }
+
+    .params-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .copy-feedback {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ok);
     }
 
     /* Save drawer */
@@ -664,46 +797,30 @@
       </div>
     </section>
 
-    <!-- Parameter Sliders -->
-    <section class="panel-card" aria-label="Параметры формы">
-      <div class="slider-group">
-        <div class="field slider-item">
-          <label class="field-label" for="sliderScale">
-            <span>Масштаб</span>
-            <span class="field-val" id="valScale">1.00×</span>
-          </label>
-          <input type="range" id="sliderScale" min="0.5" max="2.0" step="0.05" value="1.0">
-          <div class="slider-bounds"><span>0.5×</span><span>1.0×</span><span>2.0×</span></div>
-        </div>
+    <!-- Dynamic Parameter Sliders (built from /types) -->
+    <section class="panel-card" aria-label="Параметры модели">
+      <div class="slider-card-head">
+        <span class="slider-card-title">Настройки внешности</span>
+        <button type="button" class="btn-mini-reset" id="btnResetParams">↺ По умолчанию</button>
+      </div>
+      <div class="slider-group" id="sliderGroup"></div>
+    </section>
 
-        <div class="field slider-item">
-          <label class="field-label" for="sliderNoise">
-            <span>Шум формы</span>
-            <span class="field-val" id="valNoise">0.35</span>
-          </label>
-          <input type="range" id="sliderNoise" min="0" max="1" step="0.05" value="0.35">
-          <div class="slider-bounds"><span>0 (ровно)</span><span>0.5</span><span>1.0 (грубо)</span></div>
-        </div>
-
-        <div class="field slider-item" id="countItem">
-          <label class="field-label" for="sliderCount">
-            <span>Число элементов <span class="field-hint" id="countHint"></span></span>
-            <span class="field-val" id="valCount">10</span>
-          </label>
-          <input type="range" id="sliderCount" min="3" max="20" step="1" value="10">
-          <div class="slider-bounds"><span>3</span><span>12</span><span>20</span></div>
-        </div>
-
-        <div class="field slider-item">
-          <label class="field-label" for="sliderTilt">
-            <span>Наклон</span>
-            <span class="field-val" id="valTilt">0°</span>
-          </label>
-          <input type="range" id="sliderTilt" min="0" max="45" step="1" value="0">
-          <div class="slider-bounds"><span>0°</span><span>22°</span><span>45°</span></div>
+    <!-- Collapsed Snapshot Block: seed + all parameter values -->
+    <details class="params-details" id="paramsDetails">
+      <summary>
+        <span>Параметры</span>
+        <span class="params-summary-meta" id="paramsSummaryMeta">seed=1</span>
+      </summary>
+      <div class="params-body">
+        <div class="params-list" id="paramsList"></div>
+        <pre class="params-pre" id="paramsSnapshot">—</pre>
+        <div class="params-actions">
+          <button type="button" class="btn-mini-reset" id="btnCopyParams">📋 Скопировать</button>
+          <span class="copy-feedback" id="copyFeedback"></span>
         </div>
       </div>
-    </section>
+    </details>
 
     <!-- Save to props/ -->
     <section class="panel-card" aria-label="Сохранение модели">
@@ -778,16 +895,13 @@
     const btnRandomSeed = document.getElementById('btnRandomSeed');
     const btnNextSeed = document.getElementById('btnNextSeed');
 
-    const sliderScale = document.getElementById('sliderScale');
-    const sliderNoise = document.getElementById('sliderNoise');
-    const sliderCount = document.getElementById('sliderCount');
-    const sliderTilt = document.getElementById('sliderTilt');
-    const valScale = document.getElementById('valScale');
-    const valNoise = document.getElementById('valNoise');
-    const valCount = document.getElementById('valCount');
-    const valTilt = document.getElementById('valTilt');
-    const countItem = document.getElementById('countItem');
-    const countHint = document.getElementById('countHint');
+    const sliderGroup = document.getElementById('sliderGroup');
+    const btnResetParams = document.getElementById('btnResetParams');
+    const paramsSummaryMeta = document.getElementById('paramsSummaryMeta');
+    const paramsList = document.getElementById('paramsList');
+    const paramsSnapshot = document.getElementById('paramsSnapshot');
+    const btnCopyParams = document.getElementById('btnCopyParams');
+    const copyFeedback = document.getElementById('copyFeedback');
 
     const btnToggleSave = document.getElementById('btnToggleSave');
     const saveBox = document.getElementById('saveBox');
@@ -802,6 +916,7 @@
 
     // App state
     let typesMap = new Map();
+    let activeSliders = []; // [{ spec, inputEl, valEl }]
     let lastGenerated = null;
     let genSeq = 0;
     let debounceTimer = null;
@@ -880,11 +995,137 @@
       metricStuds.textContent = formatDims(studs, 'stud');
     }
 
-    function updateSliderLabels() {
-      valScale.textContent = `${Number(sliderScale.value).toFixed(2)}×`;
-      valNoise.textContent = Number(sliderNoise.value).toFixed(2);
-      valCount.textContent = String(parseInt(sliderCount.value, 10));
-      valTilt.textContent = `${parseInt(sliderTilt.value, 10)}°`;
+    function stepDecimals(step) {
+      const s = String(step);
+      if (s.includes('e-')) {
+        return parseInt(s.split('e-')[1], 10) || 0;
+      }
+      const dot = s.indexOf('.');
+      return dot === -1 ? 0 : (s.length - dot - 1);
+    }
+
+    function formatParamValue(p, rawVal) {
+      const dec = stepDecimals(p.step);
+      const num = Number(rawVal);
+      const formatted = dec === 0 ? String(Math.round(num)) : num.toFixed(dec);
+      return `${formatted}${p.unit || ''}`;
+    }
+
+    function readCurrentParams() {
+      const out = {};
+      for (const item of activeSliders) {
+        const p = item.spec;
+        const dec = stepDecimals(p.step);
+        const raw = Number(item.inputEl.value);
+        out[p.key] = dec === 0 ? Math.round(raw) : Number(raw.toFixed(Math.max(dec, 4)));
+      }
+      return out;
+    }
+
+    function updateParamsBlock() {
+      const propType = typeSelect.value || '—';
+      const seed = getCurrentSeed();
+      const params = readCurrentParams();
+      paramsSummaryMeta.textContent = `seed=${seed}`;
+
+      paramsList.innerHTML = '';
+      const addRow = (k, v) => {
+        const kEl = document.createElement('span');
+        kEl.className = 'params-list-k';
+        kEl.textContent = k;
+        const vEl = document.createElement('span');
+        vEl.className = 'params-list-v';
+        vEl.textContent = v;
+        paramsList.appendChild(kEl);
+        paramsList.appendChild(vEl);
+      };
+
+      addRow('Тип (type)', propType);
+      addRow('Сид (seed)', String(seed));
+      for (const item of activeSliders) {
+        const p = item.spec;
+        addRow(`${p.label_ru} (${p.key})`, formatParamValue(p, params[p.key]));
+      }
+
+      const cliParts = [`type=${propType}`, `seed=${seed}`];
+      for (const item of activeSliders) {
+        const p = item.spec;
+        const dec = stepDecimals(p.step);
+        const v = dec === 0 ? String(params[p.key]) : Number(params[p.key]).toFixed(dec);
+        cliParts.push(`--${p.key.replace(/_/g, '-')} ${v}`);
+      }
+      paramsSnapshot.textContent = cliParts.join(' ');
+    }
+
+    function renderSlidersForType(spec) {
+      sliderGroup.innerHTML = '';
+      activeSliders = [];
+      const params = Array.isArray(spec && spec.params) ? spec.params : [];
+
+      for (const p of params) {
+        const wrap = document.createElement('div');
+        wrap.className = 'field slider-item' + (p.dimmed ? ' dimmed' : '');
+
+        const inputId = `slider_${p.key}`;
+        const label = document.createElement('label');
+        label.className = 'field-label';
+        label.setAttribute('for', inputId);
+
+        const titleSpan = document.createElement('span');
+        titleSpan.textContent = p.label_ru || p.key;
+        if (p.hint_ru) {
+          const hint = document.createElement('span');
+          hint.className = 'field-hint';
+          hint.textContent = ` ${p.hint_ru}`;
+          titleSpan.appendChild(hint);
+        }
+
+        const valEl = document.createElement('span');
+        valEl.className = 'field-val';
+        valEl.textContent = formatParamValue(p, p.default);
+
+        label.appendChild(titleSpan);
+        label.appendChild(valEl);
+
+        const inputEl = document.createElement('input');
+        inputEl.type = 'range';
+        inputEl.id = inputId;
+        inputEl.min = String(p.min);
+        inputEl.max = String(p.max);
+        inputEl.step = String(p.step);
+        inputEl.value = String(p.default);
+
+        const bounds = document.createElement('div');
+        bounds.className = 'slider-bounds';
+        const bMin = document.createElement('span');
+        bMin.textContent = formatParamValue(p, p.min);
+        const bDef = document.createElement('span');
+        bDef.textContent = formatParamValue(p, p.default);
+        const bMax = document.createElement('span');
+        bMax.textContent = formatParamValue(p, p.max);
+        bounds.appendChild(bMin);
+        bounds.appendChild(bDef);
+        bounds.appendChild(bMax);
+
+        inputEl.addEventListener('input', () => {
+          valEl.textContent = formatParamValue(p, inputEl.value);
+          updateParamsBlock();
+          scheduleGenerate(180);
+        });
+        inputEl.addEventListener('change', () => {
+          valEl.textContent = formatParamValue(p, inputEl.value);
+          updateParamsBlock();
+          clearTimeout(debounceTimer);
+          generateNow();
+        });
+
+        wrap.appendChild(label);
+        wrap.appendChild(inputEl);
+        wrap.appendChild(bounds);
+        sliderGroup.appendChild(wrap);
+        activeSliders.push({ spec: p, inputEl, valEl });
+      }
+      updateParamsBlock();
     }
 
     function getCurrentSeed() {
@@ -1014,7 +1255,12 @@
       const fov = THREE.MathUtils.degToRad(camera.fov);
       const dist = (maxDim * 0.62) / Math.tan(fov * 0.5);
 
-      const dir = new THREE.Vector3(0.85, 0.58, 1.0).normalize();
+      const curSpec = typesMap.get(typeSelect.value);
+      const isChar = curSpec && curSpec.category === 'characters';
+      // Characters face -Z, so frame front 3/4 view from -Z; nature props from +Z
+      const dir = isChar
+        ? new THREE.Vector3(0.55, 0.38, -1.0).normalize()
+        : new THREE.Vector3(0.85, 0.58, 1.0).normalize();
       camera.position.copy(center).addScaledVector(dir, Math.max(dist, 0.65));
       controls.target.copy(center);
       controls.update();
@@ -1073,12 +1319,25 @@
 
         typesMap.clear();
         typeSelect.innerHTML = '';
+        const groupLabels = {
+          characters: 'Персонажи',
+          nature: 'Природа',
+          camp: 'Лагерь',
+        };
+        const groups = new Map();
         for (const t of data.types) {
           typesMap.set(t.id, t);
+          const gKey = t.category || 'other';
+          if (!groups.has(gKey)) {
+            const og = document.createElement('optgroup');
+            og.label = groupLabels[gKey] || gKey;
+            groups.set(gKey, og);
+            typeSelect.appendChild(og);
+          }
           const opt = document.createElement('option');
           opt.value = t.id;
           opt.textContent = `${t.label} (${t.id})`;
-          typeSelect.appendChild(opt);
+          groups.get(gKey).appendChild(opt);
         }
         typeSelect.disabled = false;
 
@@ -1107,21 +1366,10 @@
     function applyTypeDefaults(typeId) {
       const spec = typesMap.get(typeId);
       if (!spec) return;
-      if (spec.defaults && typeof spec.defaults.count === 'number') {
-        const clamped = Math.max(3, Math.min(20, Math.round(spec.defaults.count)));
-        sliderCount.value = String(clamped);
-      }
+      renderSlidersForType(spec);
       if (spec.category && saveCategory.querySelector(`option[value="${spec.category}"]`)) {
         saveCategory.value = spec.category;
       }
-      if (spec.supports_count === false) {
-        countItem.classList.add('dimmed');
-        countHint.textContent = '(не влияет на этот тип)';
-      } else {
-        countItem.classList.remove('dimmed');
-        countHint.textContent = '';
-      }
-      updateSliderLabels();
       saveNameEditedManually = false;
       suggestSaveName();
     }
@@ -1133,12 +1381,8 @@
       const reqId = ++genSeq;
       const seed = getCurrentSeed();
       seedInput.value = String(seed);
-      const params = {
-        scale: parseFloat(sliderScale.value),
-        noise: parseFloat(sliderNoise.value),
-        count: parseInt(sliderCount.value, 10),
-        tilt: parseFloat(sliderTilt.value),
-      };
+      const params = readCurrentParams();
+      updateParamsBlock();
 
       setLoading(true, 'Генерация…');
       clearSaveMsg();
@@ -1274,25 +1518,35 @@
 
     seedInput.addEventListener('change', () => {
       saveNameEditedManually = false;
+      updateParamsBlock();
       generateNow();
     });
 
     seedInput.addEventListener('input', () => {
       saveNameEditedManually = false;
+      updateParamsBlock();
       scheduleGenerate(320);
     });
 
-    for (const sl of [sliderScale, sliderNoise, sliderCount, sliderTilt]) {
-      sl.addEventListener('input', () => {
-        updateSliderLabels();
-        scheduleGenerate(180);
-      });
-      sl.addEventListener('change', () => {
-        updateSliderLabels();
-        clearTimeout(debounceTimer);
-        generateNow();
-      });
-    }
+    btnResetParams.addEventListener('click', () => {
+      for (const item of activeSliders) {
+        item.inputEl.value = String(item.spec.default);
+        item.valEl.textContent = formatParamValue(item.spec, item.spec.default);
+      }
+      updateParamsBlock();
+      generateNow();
+    });
+
+    btnCopyParams.addEventListener('click', async () => {
+      const text = paramsSnapshot.textContent || '';
+      try {
+        await navigator.clipboard.writeText(text);
+        copyFeedback.textContent = 'Скопировано!';
+      } catch (_) {
+        copyFeedback.textContent = 'Выделите текст выше';
+      }
+      setTimeout(() => { copyFeedback.textContent = ''; }, 2000);
+    });
 
     btnAutoRotate.addEventListener('click', () => {
       if (!controls) return;
@@ -1338,7 +1592,6 @@
     });
 
     // Boot
-    updateSliderLabels();
     const threePromise = initThree();
     const typesOk = await loadTypes();
     await threePromise;
