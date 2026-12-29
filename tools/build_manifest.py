@@ -14,6 +14,14 @@ GLB_MAGIC = b"glTF"
 GLB_CHUNK_JSON = b"JSON"
 
 PROP_NAMES: Dict[str, str] = {
+    "trunk_base": "Основание ствола",
+    "trunk_mid": "Секция ствола",
+    "trunk_top": "Верхушка",
+    "tree_stump": "Пень",
+    "fallen_log": "Бревно",
+    "log_section": "Чурбак",
+    "root_arch": "Корневая арка",
+    "branch_small": "Сук",
     "barrel": "Бочка",
     "crate": "Ящик",
     "fence": "Забор",

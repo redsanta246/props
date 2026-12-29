@@ -1,5 +1,93 @@
 [
   {
+    "name": "Основание ствола",
+    "file": "props/trunk_base.glb",
+    "tris": 2416,
+    "size_kb": 270.1,
+    "dims_m": [
+      10.29,
+      8.0,
+      10.06
+    ]
+  },
+  {
+    "name": "Секция ствола",
+    "file": "props/trunk_mid.glb",
+    "tris": 1200,
+    "size_kb": 134.7,
+    "dims_m": [
+      5.06,
+      8.0,
+      4.2
+    ]
+  },
+  {
+    "name": "Верхушка",
+    "file": "props/trunk_top.glb",
+    "tris": 1928,
+    "size_kb": 215.8,
+    "dims_m": [
+      8.24,
+      7.0,
+      7.05
+    ]
+  },
+  {
+    "name": "Пень",
+    "file": "props/tree_stump.glb",
+    "tris": 1488,
+    "size_kb": 166.8,
+    "dims_m": [
+      8.21,
+      1.2,
+      8.24
+    ]
+  },
+  {
+    "name": "Бревно",
+    "file": "props/fallen_log.glb",
+    "tris": 1372,
+    "size_kb": 153.9,
+    "dims_m": [
+      6.0,
+      2.25,
+      2.04
+    ]
+  },
+  {
+    "name": "Чурбак",
+    "file": "props/log_section.glb",
+    "tris": 856,
+    "size_kb": 96.4,
+    "dims_m": [
+      1.5,
+      2.02,
+      2.01
+    ]
+  },
+  {
+    "name": "Корневая арка",
+    "file": "props/root_arch.glb",
+    "tris": 2160,
+    "size_kb": 241.6,
+    "dims_m": [
+      6.23,
+      5.57,
+      2.47
+    ]
+  },
+  {
+    "name": "Сук",
+    "file": "props/branch_small.glb",
+    "tris": 400,
+    "size_kb": 45.7,
+    "dims_m": [
+      3.0,
+      0.63,
+      1.12
+    ]
+  },
+  {
     "name": "Бочка",
     "file": "props/barrel.glb",
     "tris": 552,
