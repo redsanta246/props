@@ -11,10 +11,10 @@
     ]
   },
   {
-    "name": "Ствол — надруб 1",
-    "file": "props/trunk_base_cut1.glb",
-    "tris": 2616,
-    "size_kb": 292.4,
+    "name": "Ствол — надруб 1/10",
+    "file": "props/trunk_base_cut01.glb",
+    "tris": 2752,
+    "size_kb": 307.5,
     "dims_m": [
       10.29,
       8.0,
@@ -22,10 +22,10 @@
     ]
   },
   {
-    "name": "Ствол — надруб 2",
-    "file": "props/trunk_base_cut2.glb",
-    "tris": 2680,
-    "size_kb": 299.5,
+    "name": "Ствол — надруб 2/10",
+    "file": "props/trunk_base_cut02.glb",
+    "tris": 2752,
+    "size_kb": 307.5,
     "dims_m": [
       10.29,
       8.0,
@@ -33,10 +33,87 @@
     ]
   },
   {
-    "name": "Ствол — почти перерублен",
-    "file": "props/trunk_base_cut3.glb",
-    "tris": 2560,
-    "size_kb": 286.2,
+    "name": "Ствол — надруб 3/10",
+    "file": "props/trunk_base_cut03.glb",
+    "tris": 2784,
+    "size_kb": 311.1,
+    "dims_m": [
+      10.29,
+      8.0,
+      10.06
+    ]
+  },
+  {
+    "name": "Ствол — надруб 4/10",
+    "file": "props/trunk_base_cut04.glb",
+    "tris": 2752,
+    "size_kb": 307.5,
+    "dims_m": [
+      10.29,
+      8.0,
+      10.06
+    ]
+  },
+  {
+    "name": "Ствол — надруб 5/10",
+    "file": "props/trunk_base_cut05.glb",
+    "tris": 2752,
+    "size_kb": 307.5,
+    "dims_m": [
+      10.29,
+      8.0,
+      10.06
+    ]
+  },
+  {
+    "name": "Ствол — надруб 6/10",
+    "file": "props/trunk_base_cut06.glb",
+    "tris": 2752,
+    "size_kb": 307.5,
+    "dims_m": [
+      10.29,
+      8.0,
+      10.06
+    ]
+  },
+  {
+    "name": "Ствол — надруб 7/10",
+    "file": "props/trunk_base_cut07.glb",
+    "tris": 2752,
+    "size_kb": 307.5,
+    "dims_m": [
+      10.29,
+      8.0,
+      10.06
+    ]
+  },
+  {
+    "name": "Ствол — надруб 8/10",
+    "file": "props/trunk_base_cut08.glb",
+    "tris": 2752,
+    "size_kb": 307.5,
+    "dims_m": [
+      10.29,
+      8.0,
+      10.06
+    ]
+  },
+  {
+    "name": "Ствол — надруб 9/10",
+    "file": "props/trunk_base_cut09.glb",
+    "tris": 2752,
+    "size_kb": 307.5,
+    "dims_m": [
+      10.29,
+      8.0,
+      10.06
+    ]
+  },
+  {
+    "name": "Ствол — надруб 10/10",
+    "file": "props/trunk_base_cut10.glb",
+    "tris": 2720,
+    "size_kb": 304.0,
     "dims_m": [
       10.29,
       8.0,

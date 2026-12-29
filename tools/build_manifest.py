@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import struct
 import sys
 from pathlib import Path
@@ -12,12 +13,10 @@ from typing import Any, Dict, List, Sequence
 
 GLB_MAGIC = b"glTF"
 GLB_CHUNK_JSON = b"JSON"
+TRUNK_CUT_RE = re.compile(r"^trunk_base_cut(\d+)$")
 
 PROP_NAMES: Dict[str, str] = {
     "trunk_base": "Основание ствола",
-    "trunk_base_cut1": "Ствол — надруб 1",
-    "trunk_base_cut2": "Ствол — надруб 2",
-    "trunk_base_cut3": "Ствол — почти перерублен",
     "trunk_mid": "Секция ствола",
     "trunk_top": "Верхушка",
     "tree_stump": "Пень",
@@ -122,18 +121,36 @@ def extract_gltf_metrics(gltf: Dict[str, Any]) -> tuple[int, List[float]]:
     return tris, dims_m
 
 
-def human_name(stem: str) -> str:
+def human_name(stem: str, total_cuts: int = 10) -> str:
     key = stem.lower()
     if key in PROP_NAMES:
         return PROP_NAMES[key]
+    m = TRUNK_CUT_RE.match(key)
+    if m:
+        stage_num = int(m.group(1))
+        return f"Ствол — надруб {stage_num}/{total_cuts}"
     return stem.replace("_", " ").replace("-", " ").strip().title()
 
 
+def _prop_sort_key(path: Path) -> tuple[int, int, str]:
+    key = path.stem.lower()
+    m = TRUNK_CUT_RE.match(key)
+    if m:
+        # Place cut stages immediately after trunk_base (order 0) and before trunk_mid (order 1)
+        return (PROP_ORDER["trunk_base"], int(m.group(1)), key)
+    return (PROP_ORDER.get(key, len(PROP_ORDER)), 0, key)
+
+
 def build_manifest(project_root: Path, props_dir: Path) -> List[Dict[str, Any]]:
-    glb_files = sorted(
-        props_dir.glob("*.glb"),
-        key=lambda p: (PROP_ORDER.get(p.stem.lower(), len(PROP_ORDER)), p.stem.lower()),
-    )
+    raw_glbs = list(props_dir.glob("*.glb"))
+    cut_nums = [
+        int(m.group(1))
+        for p in raw_glbs
+        if (m := TRUNK_CUT_RE.match(p.stem.lower())) is not None
+    ]
+    total_cuts = max(cut_nums) if cut_nums else 10
+
+    glb_files = sorted(raw_glbs, key=_prop_sort_key)
 
     entries: List[Dict[str, Any]] = []
     root_resolved = project_root.resolve()
@@ -146,7 +163,7 @@ def build_manifest(project_root: Path, props_dir: Path) -> List[Dict[str, Any]]:
 
         entries.append(
             {
-                "name": human_name(glb_path.stem),
+                "name": human_name(glb_path.stem, total_cuts=total_cuts),
                 "file": rel_file,
                 "tris": tris,
                 "size_kb": size_kb,

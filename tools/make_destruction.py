@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """Procedural low-poly giant fantasy tree destruction states (Batch A2).
 
-Generates 6 watertight, flat-shaded .glb models with COLOR_0 vertex colors
+Generates watertight, flat-shaded .glb models with COLOR_0 vertex colors
 (no textures, no UVs) in meters, Y up, facing +Z, base at y = 0:
 
-  1) trunk_base_cut1  — Trunk base with shallow +Z axe wedge (1.60 x 0.90 x 0.45 m)
-  2) trunk_base_cut2  — Trunk base with deeper +Z axe wedge (1.80 x 1.00 x 1.10 m)
-  3) trunk_base_cut3  — Trunk base almost felled (~0.30 m -Z hinge + stress cracks)
-  4) debris_chips     — Pile of 16 flat wood chips (Ø1.30 m x 0.30 m)
-  5) log_piece_short  — Short sawing log round (Ø2.00 m x 0.80 m, ringed ends)
-  6) fall_debris      — Fallen snapped trunk piece (Ø1.80 m x 3.00 m, 1 ringed / 1 fibrous end)
+  1) trunk_base_cut01 .. trunk_base_cutNN (--cuts N, default 10)
+     — Parametric progressive +Z axe notch stages on trunk_base, from a shallow
+       0.25 m chop up to an almost-felled trunk with a 0.30 m -Z hinge
+  2) debris_chips     — Pile of 16 flat wood chips (Ø1.30 m x 0.30 m)
+  3) log_piece_short  — Short sawing log round (Ø2.00 m x 0.80 m, ringed ends)
+  4) fall_debris      — Fallen snapped trunk piece (Ø1.80 m x 3.00 m, 1 ringed / 1 fibrous end)
 
 Reuses MeshBuilder, glTF 2.0 binary exporter, and giant tree helpers from
 make_prop.py and make_tree.py.
@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import math
+import re
 import sys
 from pathlib import Path
 from typing import Callable, Dict, List, Sequence, Tuple
@@ -352,7 +353,9 @@ def _wood_grain_color(band_idx: int, seg_idx: int, seed: float) -> ColorRGB:
 def _add_trunk_base_shared_details(
     m: MeshBuilder,
     chopped_roots: Dict[int, float],
-    root_stations_chopped: int = 7,
+    root_stations_chopped: int = 9,
+    cut_phi_rad: float = 0.0,
+    cut_y_top: float = 0.0,
 ) -> None:
     """Add the exact 8 buttress roots & moss cushions from trunk_base (chopping specified roots)."""
     height = 8.00
@@ -411,15 +414,20 @@ def _add_trunk_base_shared_details(
             clamp_min_y=0.0,
         )
 
-    # Extra upper moss patches clinging to bark ribs (identical to trunk_base)
+    # Extra upper moss patches clinging to bark ribs (skip any patch overlapping the cut lip)
     for k in range(5):
         ang = (2.0 * math.pi * k) / 5.0 + 0.4
         ym = 2.6 + 1.4 * (k % 3) * 0.5
         t = ym / height
         r_at = _lerp(DIAM_BASE_BOTTOM, DIAM_BASE_TOP, t ** 0.85) * 0.49
+        mx = r_at * math.cos(ang)
+        mz = r_at * math.sin(ang)
+        phi_moss = abs(math.atan2(mx, mz))
+        if phi_moss <= cut_phi_rad + 0.18 and (ym - 0.42) < cut_y_top + 0.08:
+            continue
         add_moss_cushion(
             m,
-            center=(r_at * math.cos(ang), ym, r_at * math.sin(ang)),
+            center=(mx, ym, mz),
             radii=(0.45, 0.38, 0.24),
             yaw=ang + math.pi * 0.5,
             segments=8,
@@ -428,11 +436,14 @@ def _add_trunk_base_shared_details(
             clamp_min_y=0.0,
         )
 
-    # Mid-trunk moss cushion (omit on cut3 where it sits inside the deep cut zone at y=1.85)
-    if len(chopped_roots) < 4:
+    # Mid-trunk moss cushion at y=1.85 (omit if it falls within the cut arc)
+    mid_mx = -DIAM_BASE_TOP * 0.44
+    mid_mz = 0.42
+    mid_phi = abs(math.atan2(mid_mx, mid_mz))
+    if mid_phi > cut_phi_rad + 0.18:
         add_moss_cushion(
             m,
-            center=(-DIAM_BASE_TOP * 0.44, 1.85, 0.42),
+            center=(mid_mx, 1.85, mid_mz),
             radii=(0.34, 0.24, 0.22),
             yaw=0.6,
             segments=8,
@@ -443,347 +454,220 @@ def _add_trunk_base_shared_details(
 
 
 # ---------------------------------------------------------------------------
-# 1) trunk_base_cut1 & 2) trunk_base_cut2 — Localized +Z Axe Wedge Cuts
+# 1) Parametric Trunk Base Cut Stages — build_trunk_base_cut(depth, spread, tooth)
 # ---------------------------------------------------------------------------
 
-def _make_trunk_base_wedge_cut(
-    mesh_name: str,
-    wedge_width: float,
-    wedge_height: float,
-    wedge_depth: float,
-    y_bot: float,
-    jagged_amp: float,
-    seed: float,
-    add_rim_splinters: bool = False,
+DEFAULT_CUTS = 10
+CUT_DEPTH_MIN = 0.25
+CUT_HINGE_MIN = 0.30
+CUT_WIDTH_MIN = 1.60
+CUT_WIDTH_MAX = 2.40
+CUT_HEIGHT_MIN = 0.90
+CUT_HEIGHT_MAX = 1.60
+CUT_TOOTH_MIN = 0.02
+CUT_TOOTH_MAX = 0.08
+_HINGE_KEEP = {4, 5, 6, 7}
+
+
+def get_trunk_cut_span(y: float = 1.23, height: float = 8.0) -> Tuple[float, float, float]:
+    """Measure canonical trunk_base front (+Z), back (-Z), and front-to-back span at height y."""
+    subdiv_indices = [j for j in range(TRUNK_SEGMENTS) if j not in _HINGE_KEEP]
+    j_vals, _ = _build_subdivided_j_list(subdiv_indices)
+    w_seed = 1.1 + (y / height) * 4.5
+    zs = [_trunk_ring_sample(y, jf, height, wobble_seed=w_seed)[2] for jf in j_vals]
+    z_front = max(zs)
+    z_back = min(zs)
+    return z_front, z_back, z_front - z_back
+
+
+def compute_cut_stage_params(stage_idx: int, total_cuts: int = DEFAULT_CUTS) -> Dict[str, float]:
+    """Compute uniform stage parameters for stage `stage_idx` in 1..`total_cuts`.
+
+    On stage 1: depth=0.25 m, width=1.60 m, height=0.90 m, tooth=0.02 m.
+    On stage N: depth leaves an exact 0.30 m -Z hinge across the ~4.83 m trunk,
+                width=2.40 m (matching the ~2.40 m hinge chord), height=1.60 m, tooth=0.08 m.
+    """
+    if total_cuts < 1:
+        raise ValueError(f"total_cuts must be >= 1, got {total_cuts}")
+    if not (1 <= stage_idx <= total_cuts):
+        raise ValueError(f"stage_idx must be in 1..{total_cuts}, got {stage_idx}")
+
+    t = 1.0 if total_cuts == 1 else (stage_idx - 1) / (total_cuts - 1)
+    _, _, span = get_trunk_cut_span(1.23)
+    depth_max = span - CUT_HINGE_MIN
+
+    return {
+        "stage": float(stage_idx),
+        "total": float(total_cuts),
+        "t": t,
+        "depth": _lerp(CUT_DEPTH_MIN, depth_max, t),
+        "width": _lerp(CUT_WIDTH_MIN, CUT_WIDTH_MAX, t),
+        "height": _lerp(CUT_HEIGHT_MIN, CUT_HEIGHT_MAX, t),
+        "tooth": _lerp(CUT_TOOTH_MIN, CUT_TOOTH_MAX, t),
+    }
+
+
+def build_trunk_base_cut(
+    depth: float,
+    spread: float | Tuple[float, float],
+    tooth: float,
+    *,
+    height: float | None = None,
+    mesh_name: str = "TrunkBaseCut",
+    seed: float = 11.3,
 ) -> MeshBuilder:
-    """Build trunk_base with a watertight axe-hewn V-wedge carved into the +Z face."""
-    m = MeshBuilder(mesh_name)
-    height = 8.00
+    """Build trunk_base with a parametric watertight +Z axe notch.
+
+    Args:
+      depth:  Cut depth in meters measured inward from the +Z bark face
+              (clamped to preserve at least a 0.30 m -Z hinge).
+      spread: Cut mouth/chord width in meters (1.60..2.40 m), or a `(width, height)`
+              tuple. When passed as a scalar and `height` is None, cut height is
+              interpolated linearly across 0.90..1.60 m from `spread`.
+      tooth:  Amplitude of jagged chipped-rim teeth in meters (0.02..0.08 m).
+    """
+    if isinstance(spread, (tuple, list)):
+        if len(spread) != 2:
+            raise ValueError("spread tuple must be (width, height)")
+        wedge_width = float(spread[0])
+        wedge_height = float(spread[1]) if height is None else float(height)
+    else:
+        wedge_width = float(spread)
+        if height is not None:
+            wedge_height = float(height)
+        else:
+            u_w = max(0.0, min(1.0, (wedge_width - CUT_WIDTH_MIN) / (CUT_WIDTH_MAX - CUT_WIDTH_MIN)))
+            wedge_height = _lerp(CUT_HEIGHT_MIN, CUT_HEIGHT_MAX, u_w)
+
+    tooth_amp = max(0.0, float(tooth))
+    trunk_h = 8.00
+
+    # Keep the deepest V-apex steadily around y ≈ 1.22–1.23 m across all cut heights
+    u_h = max(0.0, min(1.0, (wedge_height - CUT_HEIGHT_MIN) / (CUT_HEIGHT_MAX - CUT_HEIGHT_MIN)))
+    y_bot = _lerp(0.95, 0.75, u_h)
     y_top = y_bot + wedge_height
     y_apex = y_bot + wedge_height * 0.30
-    half_w = wedge_width * 0.5
 
-    # Subdivide the front +Z half (j = 12..23 -> 24 front segments + 12 back = 36 total)
-    subdiv_indices = list(range(12, 24))
+    # Subdivide 20 segments (all except the uncut -Z hinge j=4,5,6,7) -> 44 ring vertices
+    subdiv_indices = [j for j in range(TRUNK_SEGMENTS) if j not in _HINGE_KEEP]
     j_vals, base_to_sub = _build_subdivided_j_list(subdiv_indices)
     n_sub = len(j_vals)
 
-    # Base 24-vert rings below the cut
-    y_low_0 = 0.0
-    y_low_1 = y_bot - 0.32
-    ring_0 = make_trunk_ring(y=y_low_0, diameter=DIAM_BASE_BOTTOM, segments=TRUNK_SEGMENTS, rib_depth=TRUNK_RIB_DEPTH)
-    ring_low = [
-        _trunk_ring_sample(y_low_1, float(j), height, wobble_seed=1.1 + 0.35)
-        for j in range(TRUNK_SEGMENTS)
-    ]
+    idx_hinge_left = next(i for i, jf in enumerate(j_vals) if abs(jf - 8.0) < 1e-6)
+    idx_hinge_right = next(i for i, jf in enumerate(j_vals) if abs(jf - 4.0) < 1e-6)
 
-    # Build cut-zone 36-vert rings:
-    #   0: y_bot (jagged bottom lip)
-    #   1: lower floor mid (y_bot -> y_apex)
-    #   2: y_apex (deepest V-wedge crease)
-    #   3: upper slope mid (y_apex -> y_top)
-    #   4: y_top (jagged upper lip)
-    cut_levels = [
-        (y_bot, 0.00, True),
-        (_lerp(y_bot, y_apex, 0.55), 0.58, False),
-        (y_apex, 1.00, False),
-        (_lerp(y_apex, y_top, 0.52), 0.48, False),
-        (y_top, 0.00, True),
-    ]
+    # Determine the canonical cut arc once at y_apex so vertical quads align cleanly
+    w_seed_apex = 1.1 + (y_apex / trunk_h) * 4.5
+    apex_bark = [_trunk_ring_sample(y_apex, jf, trunk_h, wobble_seed=w_seed_apex) for jf in j_vals]
+    z_front_ref = max(p[2] for p in apex_bark)
+    z_back_ref = min(p[2] for p in apex_bark)
+    span_ref = z_front_ref - z_back_ref
+    eff_depth = max(0.05, min(float(depth), span_ref - CUT_HINGE_MIN))
+    z_cut_ref = max(z_back_ref + CUT_HINGE_MIN, z_front_ref - eff_depth)
+    r_ref = 0.5 * span_ref
 
-    cut_rings: List[List[Vec3]] = []
-    cut_inside_mask: List[List[bool]] = []
+    # Smooth angular opening from localized +Z wedge (width) to full chord slice across trunk
+    phi_chord = math.acos(max(-0.995, min(0.995, z_cut_ref / r_ref)))
+    phi_width = math.asin(min(0.98, (wedge_width * 0.5) / r_ref))
+    wrap_t = _smoothstep((eff_depth - 0.80) / (2.00 - 0.80))
+    phi_cut = _lerp(min(phi_width, phi_chord), phi_chord, wrap_t)
+    phi_cut = min(phi_cut, math.radians(146.0))
 
-    for lvl_idx, (yl, v_env, is_rim) in enumerate(cut_levels):
-        ring_pts: List[Vec3] = []
-        in_mask: List[bool] = []
-        w_seed = 1.1 + (yl / height) * 4.5
-        r_front = _trunk_diam_at(yl, height) * 0.5
-        z_floor_max = r_front - wedge_depth
+    # Find frontmost vertex (+Z) and expand left/right along ring order within |phi| < phi_cut
+    phis_apex = [math.atan2(p[0], p[2]) for p in apex_bark]
+    s_front = min(range(n_sub), key=lambda idx: abs(phis_apex[idx]))
 
-        for s_idx, jf in enumerate(j_vals):
-            p_bark = _trunk_ring_sample(yl, jf, height, wobble_seed=w_seed)
-            px, py, pz = p_bark
-            in_wedge = (pz > 0.5) and (abs(px) <= half_w)
+    idx_left = (s_front - 1) % n_sub
+    while idx_left != idx_hinge_left and abs(phis_apex[idx_left]) < phi_cut:
+        idx_left = (idx_left - 1) % n_sub
 
-            if in_wedge:
-                u = min(1.0, abs(px) / max(0.01, half_w))
-                # Flat-centered axe-cut profile across exact width +/- half_w
-                h_env = max(0.0, 1.0 - (u ** 3.0))
-                z_target = max(z_floor_max, pz - wedge_depth * h_env * v_env)
-                # Ensure center reaches exact z_floor_max at v_env == 1.0
-                if u < 0.15:
-                    z_target = _lerp(pz, z_floor_max, v_env)
+    idx_right = (s_front + 1) % n_sub
+    while idx_right != idx_hinge_right and abs(phis_apex[idx_right]) < phi_cut:
+        idx_right = (idx_right + 1) % n_sub
 
-                if is_rim:
-                    # Jagged chipped bark rim within +/- jagged_amp
-                    edge_fade = 1.0 - 0.35 * u
-                    jy = jagged_amp * edge_fade * _hash(s_idx * 2.3 + lvl_idx * 11.0, seed)
-                    jz = -jagged_amp * 0.65 * edge_fade * (0.5 + 0.5 * _hash(s_idx * 4.1 + lvl_idx * 5.0, seed + 2.0))
-                    pt = (px, py + jy, pz + jz)
-                    in_mask.append(True)
-                else:
-                    # Interior cut face with subtle fibrous wood relief
-                    fiber_z = 0.012 * _hash(s_idx * 3.7 + lvl_idx * 9.0, seed + 4.0) * h_env
-                    fiber_y = 0.012 * _hash(s_idx * 5.3 + lvl_idx * 3.0, seed + 6.0) * h_env
-                    pt = (px, py + fiber_y, max(z_floor_max - 0.01, z_target + fiber_z))
-                    in_mask.append(True)
-            else:
-                pt = p_bark
-                in_mask.append(False)
-
-            ring_pts.append(pt)
-        cut_rings.append(ring_pts)
-        cut_inside_mask.append(in_mask)
-
-    # Base 24-vert rings above the cut up to exact y = 8.00 m (exact docking with trunk_mid!)
-    upper_ys = [y_top + 0.45, 3.40, 4.55, 5.70, 6.85, 8.00]
-    upper_rings: List[List[Vec3]] = []
-    for u_i, yu in enumerate(upper_ys):
-        if u_i == len(upper_ys) - 1:
-            # Exact canonical top ring matching trunk_base & trunk_mid vertex-for-vertex
-            ring_u = make_trunk_ring(
-                y=height,
-                diameter=DIAM_BASE_TOP,
-                segments=TRUNK_SEGMENTS,
-                rib_depth=TRUNK_RIB_DEPTH,
-                twist_rad=0.0,
-                wobble_amp=0.0,
-            )
-        else:
-            ring_u = [
-                _trunk_ring_sample(yu, float(j), height, wobble_seed=1.1 + (yu / height) * 4.5)
-                for j in range(TRUNK_SEGMENTS)
-            ]
-        upper_rings.append(ring_u)
-
-    # 1) Bottom band (y = 0 -> y_low_1) + bottom cap
-    moss_b0 = [(j % 4 == 1 or j % 6 == 3) for j in range(TRUNK_SEGMENTS)]
-    m.add_loft_rings(
-        [ring_0, ring_low],
-        [TREE_PALETTE["bark_dark"]],
-        cap_start=True,
-        cap_end=False,
-        cap_start_color=TREE_PALETTE["bark_deep"],
-        per_segment_colors=[bark_rib_band_colors(TRUNK_SEGMENTS, 0, moss_mask=moss_b0)],
-    )
-
-    # 2) Transition 24 -> 36 (y_low_1 -> y_bot)
-    moss_b1 = [(j % 4 == 1 or j % 6 == 3) for j in range(TRUNK_SEGMENTS)]
-    _add_transition_24_to_sub(
-        m,
-        ring_low,
-        cut_rings[0],
-        subdiv_indices,
-        base_to_sub,
-        bark_rib_band_colors(TRUNK_SEGMENTS, 1, moss_mask=moss_b1),
-    )
-
-    # 3) 4 cut-zone bands (36 segments each)
-    cut_per_seg: List[List[ColorRGB]] = []
-    for b in range(len(cut_rings) - 1):
-        row: List[ColorRGB] = []
-        m0 = cut_inside_mask[b]
-        m1 = cut_inside_mask[b + 1]
-        r0 = cut_rings[b]
-        r1 = cut_rings[b + 1]
-        for s in range(n_sub):
-            sn = (s + 1) % n_sub
-            # Color quad as cut wood if both endpoints are inside the wedge OR its horizontal midpoint is inside
-            x_mid = 0.25 * (r0[s][0] + r0[sn][0] + r1[s][0] + r1[sn][0])
-            z_mid = 0.25 * (r0[s][2] + r0[sn][2] + r1[s][2] + r1[sn][2])
-            if (m0[s] or m0[sn]) and (m1[s] or m1[sn]) and (abs(x_mid) <= half_w) and (z_mid > 0.4):
-                row.append(_wood_grain_color(b, s, seed))
-            else:
-                jf = j_vals[s]
-                j_int = int(math.floor(jf))
-                if j_int % 2 == 0:
-                    c = TREE_PALETTE["bark_light"] if (j_int // 2 + b) % 3 != 0 else TREE_PALETTE["bark_mid"]
-                else:
-                    c = TREE_PALETTE["bark_dark"] if (j_int // 2 + b) % 2 == 0 else TREE_PALETTE["bark_deep"]
-                row.append(c)
-        cut_per_seg.append(row)
-
-    m.add_loft_rings(
-        cut_rings,
-        [TREE_PALETTE["bark_dark"]],
-        cap_start=False,
-        cap_end=False,
-        per_segment_colors=cut_per_seg,
-    )
-
-    # 4) Transition 36 -> 24 (y_top -> upper_ys[0])
-    _add_transition_sub_to_24(
-        m,
-        cut_rings[-1],
-        upper_rings[0],
-        subdiv_indices,
-        base_to_sub,
-        bark_rib_band_colors(TRUNK_SEGMENTS, 3),
-    )
-
-    # 5) Upper bands up to y = 8.00 + top cap
-    upper_cols = [
-        bark_rib_band_colors(TRUNK_SEGMENTS, 4 + b)
-        for b in range(len(upper_rings) - 1)
-    ]
-    m.add_loft_rings(
-        upper_rings,
-        [TREE_PALETTE["bark_dark"]],
-        cap_start=False,
-        cap_end=True,
-        cap_end_color=TREE_PALETTE["wood_cut"],
-        per_segment_colors=upper_cols,
-    )
-
-    # Optional chipped bark/wood splinters hanging along the cut2 rim
-    if add_rim_splinters:
-        splinter_specs = [
-            # (x, y_base, z_base, dx, dy, dz, rx, rz)
-            (-0.56, y_top + 0.08, 2.26, 0.04, -0.24, 0.05, 0.075, 0.045),
-            (0.42, y_top + 0.06, 2.30, -0.03, -0.20, 0.06, 0.065, 0.040),
-            (-0.30, y_bot - 0.06, 2.32, 0.03, 0.16, 0.05, 0.065, 0.040),
-            (0.64, y_bot - 0.05, 2.24, -0.05, 0.15, 0.04, 0.060, 0.038),
-        ]
-        for idx, (sx, sy, sz, dx, dy, dz, rx, rz) in enumerate(splinter_specs):
-            add_splinter_shard(
-                m,
-                (sx, sy, sz),
-                (sx + dx, sy + dy, sz + dz),
-                radius_x=rx,
-                radius_z=rz,
-                color_bark=TREE_PALETTE["bark_dark"],
-                color_wood=TREE_PALETTE["wood_cut"] if idx % 2 == 0 else TREE_PALETTE["wood_splinter"],
-                sides=4,
-            )
-
-    # Add 8 buttress roots (root 2 on +Z cleanly chopped below y_bot so the wedge is unobstructed)
-    chopped = {2: y_bot - 0.04}
-    _add_trunk_base_shared_details(m, chopped_roots=chopped, root_stations_chopped=8)
-
-    m.ground_to_zero(center_xz=False)
-    return m
-
-
-def make_trunk_base_cut1() -> MeshBuilder:
-    """1) trunk_base_cut1 — Shallow +Z wedge cut (1.60 m wide x 0.90 m high x 0.45 m deep)."""
-    return _make_trunk_base_wedge_cut(
-        mesh_name="TrunkBaseCut1",
-        wedge_width=1.60,
-        wedge_height=0.90,
-        wedge_depth=0.45,
-        y_bot=0.95,
-        jagged_amp=0.045,
-        seed=11.3,
-        add_rim_splinters=False,
-    )
-
-
-def make_trunk_base_cut2() -> MeshBuilder:
-    """2) trunk_base_cut2 — Deeper +Z wedge cut (1.80 m wide x 1.00 m high x 1.10 m deep)."""
-    return _make_trunk_base_wedge_cut(
-        mesh_name="TrunkBaseCut2",
-        wedge_width=1.80,
-        wedge_height=1.00,
-        wedge_depth=1.10,
-        y_bot=0.90,
-        jagged_amp=0.075,
-        seed=23.7,
-        add_rim_splinters=True,
-    )
-
-
-# ---------------------------------------------------------------------------
-# 3) trunk_base_cut3 — Almost Felled (~0.30 m -Z Hinge + 3 Stress Cracks)
-# ---------------------------------------------------------------------------
-
-def make_trunk_base_cut3() -> MeshBuilder:
-    """3) trunk_base_cut3 — Almost cut through: deep wedge leaving ~0.32 m -Z hinge + 3 cracks."""
-    m = MeshBuilder("TrunkBaseCut3")
-    height = 8.00
-    y_bot = 0.85
-    y_apex = 1.24
-    y_top = 2.15
-
-    # Subdivide all segments except the uncut -Z hinge back arc (j = 4, 5, 6, 7)
-    # 20 subdivided + 4 uncut = 44 verts in the cut zone
-    hinge_keep = {4, 5, 6, 7}
-    subdiv_indices = [j for j in range(TRUNK_SEGMENTS) if j not in hinge_keep]
-    j_vals, base_to_sub = _build_subdivided_j_list(subdiv_indices)
-    n_sub = len(j_vals)
-
-    # Identify the hinge vertices (j in [4.0, 8.0], centered on j = 6 -> -Z)
-    # At j = 4 and j = 8: x ≈ +/-1.20 m, z ≈ -2.08 m; back bark at j = 6 is z ≈ -2.41 m -> 0.33 m hinge!
-    # The cut arc runs monotonically in ring order from j = 8.5 -> ... -> 23.5 -> 0.0 -> ... -> 3.5.
+    # Ensure at least 3 interior cut vertices for even the shallowest chop
     cut_arc_indices: List[int] = []
-    idx_hinge_left = -1   # j == 8.0 (x < 0, z ≈ -2.08)
-    idx_hinge_right = -1  # j == 4.0 (x > 0, z ≈ -2.08)
-    for s_idx, jf in enumerate(j_vals):
-        if abs(jf - 8.0) < 1e-6:
-            idx_hinge_left = s_idx
-        elif abs(jf - 4.0) < 1e-6:
-            idx_hinge_right = s_idx
-
-    # Walk around the ring from idx_hinge_left+1 through wrap-around to idx_hinge_right-1
-    cur = (idx_hinge_left + 1) % n_sub
-    while cur != idx_hinge_right:
+    cur = (idx_left + 1) % n_sub
+    while cur != idx_right:
         cut_arc_indices.append(cur)
         cur = (cur + 1) % n_sub
-    cut_arc_pos = {s_idx: (pos + 1) / (len(cut_arc_indices) + 1) for pos, s_idx in enumerate(cut_arc_indices)}
+    if len(cut_arc_indices) < 3:
+        if idx_left != idx_hinge_left:
+            idx_left = (idx_left - 1) % n_sub
+        if idx_right != idx_hinge_right:
+            idx_right = (idx_right + 1) % n_sub
+        cut_arc_indices = []
+        cur = (idx_left + 1) % n_sub
+        while cur != idx_right:
+            cut_arc_indices.append(cur)
+            cur = (cur + 1) % n_sub
 
-    # 3 vertical stress crack positions (s_idx on upper & lower bark near the cut)
-    # Crack 1: upper-left near j = 10.5 (fracture splitting upward from left hinge corner)
-    # Crack 2: upper-right near j = 1.5 (fracture splitting upward from right hinge corner)
-    # Crack 3: upper-front near j = 17.5 (vertical split radiating upward from front cut lip)
-    crack_targets = [
-        (10.5, 0.24, True),   # Left side stress crack (upper & lower)
-        (1.5, 0.22, True),    # Right side stress crack (upper & lower)
-        (17.5, 0.18, False),  # Front upper stress crack
-    ]
+    cut_arc_pos = {
+        s_idx: (pos + 1) / (len(cut_arc_indices) + 1)
+        for pos, s_idx in enumerate(cut_arc_indices)
+    }
+    actual_phi_cut = max(
+        abs(phis_apex[idx_left]),
+        abs(phis_apex[idx_right]),
+        phi_cut,
+    )
+
+    # Progressive vertical stress cracks on deep stages (depth > 2.6 m)
+    crack_t = _smoothstep((eff_depth - 2.60) / max(0.20, (span_ref - CUT_HINGE_MIN) - 2.60))
     crack_s_map: Dict[int, Tuple[float, bool]] = {}
-    for target_j, depth_c, both_ends in crack_targets:
-        best_s = min(range(n_sub), key=lambda idx: abs(j_vals[idx] - target_j))
-        crack_s_map[best_s] = (depth_c, both_ends)
+    if crack_t > 0.05:
+        crack_targets = [
+            (10.5, 0.22 * crack_t, True),   # Left side stress crack
+            (1.5, 0.20 * crack_t, True),    # Right side stress crack
+            (17.5, 0.16 * crack_t, False),  # Front upper stress crack
+        ]
+        for target_j, depth_c, both_ends in crack_targets:
+            best_s = min(range(n_sub), key=lambda idx: abs(j_vals[idx] - target_j))
+            if best_s in cut_arc_pos:
+                crack_s_map[best_s] = (depth_c, both_ends)
+
+    m = MeshBuilder(mesh_name)
 
     # Bottom canonical 24-vert rings
     y_low_0 = 0.0
-    y_low_1 = 0.45
-    ring_0 = make_trunk_ring(y=y_low_0, diameter=DIAM_BASE_BOTTOM, segments=TRUNK_SEGMENTS, rib_depth=TRUNK_RIB_DEPTH)
+    y_low_1 = max(0.32, y_bot - 0.32)
+    ring_0 = make_trunk_ring(
+        y=y_low_0,
+        diameter=DIAM_BASE_BOTTOM,
+        segments=TRUNK_SEGMENTS,
+        rib_depth=TRUNK_RIB_DEPTH,
+    )
     ring_low = [
-        _trunk_ring_sample(y_low_1, float(j), height, wobble_seed=1.1 + 0.25)
+        _trunk_ring_sample(y_low_1, float(j), trunk_h, wobble_seed=1.1 + (y_low_1 / trunk_h) * 4.5)
         for j in range(TRUNK_SEGMENTS)
     ]
 
-    # Cut-zone rings (including an upper crack-fade ring at y = 2.65 so cracks fade cleanly into bark)
-    #   0: y_bot (jagged bottom lip + lower cracks)
-    #   1: lower floor mid
-    #   2: y_apex (deepest slice leaving ~0.32 m -Z bridge)
-    #   3: upper ceiling mid
-    #   4: y_top (jagged upper lip + deep cracks)
-    #   5: y_top + 0.50 (cracks tapering out into bark)
+    # 6 cut-zone rings (consistent smooth topology across all stages)
+    y_fade = y_top + 0.45
     cut_levels = [
         (y_bot, 0.00, "rim_bot"),
         (_lerp(y_bot, y_apex, 0.56), 0.60, "floor"),
         (y_apex, 1.00, "apex"),
         (_lerp(y_apex, y_top, 0.50), 0.48, "ceil"),
         (y_top, 0.00, "rim_top"),
-        (y_top + 0.52, 0.00, "crack_fade"),
+        (y_fade, 0.00, "crack_fade"),
     ]
 
     cut_rings: List[List[Vec3]] = []
-    cut_role_mask: List[List[str]] = []  # "bark", "wood", "crack"
-    seed = 41.9
+    cut_role_mask: List[List[str]] = []
 
     for lvl_idx, (yl, v_env, role) in enumerate(cut_levels):
-        w_seed = 1.1 + (yl / height) * 4.5
-        bark_pts = [_trunk_ring_sample(yl, jf, height, wobble_seed=w_seed) for jf in j_vals]
-        p_left = bark_pts[idx_hinge_left]
-        p_right = bark_pts[idx_hinge_right]
+        w_seed = 1.1 + (yl / trunk_h) * 4.5
+        bark_pts = [_trunk_ring_sample(yl, jf, trunk_h, wobble_seed=w_seed) for jf in j_vals]
+        z_front_l = max(p[2] for p in bark_pts)
+        z_back_l = min(p[2] for p in bark_pts)
+        z_cut_l = max(z_back_l + CUT_HINGE_MIN, z_front_l - eff_depth)
 
-        # Ensure the chord stays strictly at z >= -2.07 so back hinge thickness is ~0.32-0.35 m
-        z_chord = max(-2.06, 0.5 * (p_left[2] + p_right[2]) + 0.04)
-        p_chord_l = (p_left[0], yl, z_chord)
-        p_chord_r = (p_right[0], yl, z_chord)
+        p_left = bark_pts[idx_left]
+        p_right = bark_pts[idx_right]
+        z_edge = 0.5 * (p_left[2] + p_right[2])
+        # Push depth past the chord line when the wedge is narrower than the full chord
+        extra_push = max(0.0, z_edge - z_cut_l)
 
         ring_pts: List[Vec3] = []
         roles: List[str] = []
@@ -792,7 +676,6 @@ def make_trunk_base_cut3() -> MeshBuilder:
             px, py, pz = p_bark
 
             if role == "crack_fade":
-                # Cracks taper to 55% depth before merging into the 24-vert upper ring
                 if s_idx in crack_s_map:
                     c_depth, _ = crack_s_map[s_idx]
                     r_xy = math.hypot(px, pz)
@@ -806,51 +689,71 @@ def make_trunk_base_cut3() -> MeshBuilder:
                 continue
 
             if s_idx in cut_arc_pos:
-                s_param = cut_arc_pos[s_idx]
-                p_chord = _v_lerp(p_chord_l, p_chord_r, s_param)
+                u_arc = cut_arc_pos[s_idx]
+                u_sym = abs(2.0 * u_arc - 1.0)  # 0 at +Z center, 1 at boundary
+                edge_fade = math.sin(math.pi * u_arc) ** 0.5
+                arch = math.sin(math.pi * u_arc)
+
                 if role in ("rim_bot", "rim_top"):
-                    # Check stress crack fracture right on the rim!
                     if s_idx in crack_s_map:
                         c_depth, both_ends = crack_s_map[s_idx]
                         if role == "rim_top" or both_ends:
                             r_xy = math.hypot(px, pz)
                             sc = (r_xy - c_depth) / max(1e-5, r_xy)
-                            dy_c = 0.16 if role == "rim_top" else -0.14
+                            dy_c = (0.14 if role == "rim_top" else -0.12) * crack_t
                             ring_pts.append((px * sc, py + dy_c, pz * sc))
                             roles.append("crack")
                             continue
 
-                    # Jagged chipped rim (+/- 0.065 m)
-                    jy = 0.065 * _hash(s_idx * 2.9 + lvl_idx * 7.0, seed)
-                    jr = -0.05 * (0.5 + 0.5 * _hash(s_idx * 4.3 + lvl_idx * 5.0, seed + 2.0))
+                    # Jagged chipped bark rim scaled directly by `tooth`
+                    jy = tooth_amp * edge_fade * _hash(s_idx * 2.9 + lvl_idx * 7.0, seed)
+                    jr = -tooth_amp * 0.65 * edge_fade * (
+                        0.5 + 0.5 * _hash(s_idx * 4.3 + lvl_idx * 5.0, seed + 2.0)
+                    )
                     r_xy = math.hypot(px, pz)
                     sc = (r_xy + jr) / max(1e-5, r_xy)
                     ring_pts.append((px * sc, py + jy, pz * sc))
                     roles.append("wood")
                 else:
-                    # Smooth convex-arc-to-chord interpolation -> guaranteed simple non-crossing ring!
-                    pt = _v_lerp(p_bark, p_chord, v_env)
-                    # Subtle fibrous wood relief (strictly pushing toward +Z near apex so hinge stays solid)
-                    arch = math.sin(math.pi * s_param)
-                    z_rip = 0.035 * arch * (0.5 + 0.5 * _hash(s_idx * 3.1 + lvl_idx * 9.0, seed + 5.0))
-                    y_rip = 0.025 * arch * _hash(s_idx * 5.1 + lvl_idx * 4.0, seed + 8.0)
-                    ring_pts.append((pt[0], pt[1] + y_rip, pt[2] + z_rip))
+                    # Smooth convex-arc-to-target interpolation -> guaranteed non-crossing ring
+                    p_chord = _v_lerp(p_left, p_right, u_arc)
+                    h_env = max(0.0, 1.0 - (u_sym ** 3.0))
+                    z_tgt = max(z_cut_l, p_chord[2] - extra_push * h_env)
+                    # Guarantee exact target depth at the +Z center of the cut
+                    if u_sym < 0.15 and z_edge > z_cut_l:
+                        z_tgt = z_cut_l
+                    p_target = (p_chord[0], yl, min(pz, z_tgt))
+                    pt = _v_lerp(p_bark, p_target, v_env)
+
+                    # Subtle fibrous wood relief (+Z biased near apex so hinge stays >= 0.30 m)
+                    y_rip = min(0.025, tooth_amp * 0.32) * arch * _hash(
+                        s_idx * 5.1 + lvl_idx * 4.0, seed + 8.0
+                    )
+                    z_rip_amp = min(0.030, tooth_amp * 0.38)
+                    # Keep center apex vertex strictly at z_cut_l for exact measured depth/hinge
+                    if role == "apex" and s_idx == s_front:
+                        z_rip = 0.0
+                    else:
+                        z_rip = z_rip_amp * arch * (
+                            0.5 + 0.5 * _hash(s_idx * 3.1 + lvl_idx * 9.0, seed + 5.0)
+                        )
+                    ring_pts.append((pt[0], pt[1] + y_rip, max(z_cut_l, pt[2] + z_rip)))
                     roles.append("wood")
             else:
-                # Uncut -Z hinge back bark
                 ring_pts.append(p_bark)
                 roles.append("bark")
 
         cut_rings.append(ring_pts)
         cut_role_mask.append(roles)
 
-    # Upper canonical 24-vert rings up to exact y = 8.00 m
-    upper_ys = [3.25, 4.45, 5.65, 6.82, 8.00]
+    # Upper canonical 24-vert rings up to exact y = 8.00 m (vertex-for-vertex docking with trunk_mid)
+    y_upper_0 = max(3.15, y_fade + 0.50)
+    upper_ys = [_lerp(y_upper_0, trunk_h, i / 4.0) for i in range(5)]
     upper_rings: List[List[Vec3]] = []
     for u_i, yu in enumerate(upper_ys):
         if u_i == len(upper_ys) - 1:
             ring_u = make_trunk_ring(
-                y=height,
+                y=trunk_h,
                 diameter=DIAM_BASE_TOP,
                 segments=TRUNK_SEGMENTS,
                 rib_depth=TRUNK_RIB_DEPTH,
@@ -859,7 +762,7 @@ def make_trunk_base_cut3() -> MeshBuilder:
             )
         else:
             ring_u = [
-                _trunk_ring_sample(yu, float(j), height, wobble_seed=1.1 + (yu / height) * 4.5)
+                _trunk_ring_sample(yu, float(j), trunk_h, wobble_seed=1.1 + (yu / trunk_h) * 4.5)
                 for j in range(TRUNK_SEGMENTS)
             ]
         upper_rings.append(ring_u)
@@ -876,13 +779,14 @@ def make_trunk_base_cut3() -> MeshBuilder:
     )
 
     # 2) Transition 24 -> 44
+    moss_b1 = [(j % 4 == 1 or j % 6 == 3) for j in range(TRUNK_SEGMENTS)]
     _add_transition_24_to_sub(
         m,
         ring_low,
         cut_rings[0],
         subdiv_indices,
         base_to_sub,
-        bark_rib_band_colors(TRUNK_SEGMENTS, 1),
+        bark_rib_band_colors(TRUNK_SEGMENTS, 1, moss_mask=moss_b1),
     )
 
     # 3) Cut-zone bands + crack-fade band
@@ -894,11 +798,9 @@ def make_trunk_base_cut3() -> MeshBuilder:
         for s in range(n_sub):
             sn = (s + 1) % n_sub
             if "crack" in (r0[s], r0[sn], r1[s], r1[sn]):
-                # Dark dramatic fracture fissure
                 row.append(TREE_PALETTE["bark_deep"] if b >= 4 else TREE_PALETTE["wood_pith"])
             elif b < 4 and ("wood" in (r0[s], r0[sn])) and ("wood" in (r1[s], r1[sn])):
-                # Exposed interior cut wood with heartwood/fiber rings
-                if b in (1, 2) and (s % 4 == 0):
+                if b in (1, 2) and (s % 4 == 0) and eff_depth > 1.80:
                     row.append(TREE_PALETTE["wood_ring"])
                 else:
                     row.append(_wood_grain_color(b, s, seed))
@@ -943,37 +845,54 @@ def make_trunk_base_cut3() -> MeshBuilder:
         per_segment_colors=upper_cols,
     )
 
-    # Torn wooden stress splinters bridging/jutting inside the deep cut chasm
-    splinters = [
-        ((-1.05, y_bot - 0.04, -1.60), (-0.98, y_apex + 0.30, -1.52), 0.11, 0.07),
-        ((1.02, y_bot - 0.04, -1.62), (0.94, y_apex + 0.26, -1.50), 0.10, 0.065),
-        ((-0.42, y_top + 0.05, 2.15), (-0.36, y_top - 0.34, 2.02), 0.09, 0.055),
-        ((0.55, y_top + 0.05, 2.08), (0.48, y_top - 0.30, 1.96), 0.085, 0.055),
-    ]
-    for idx, (bp, tp, rx, rz) in enumerate(splinters):
-        add_splinter_shard(
-            m,
-            bp,
-            tp,
-            radius_x=rx,
-            radius_z=rz,
-            color_bark=TREE_PALETTE["bark_dark"],
-            color_wood=TREE_PALETTE["wood_cut"] if idx % 2 == 0 else TREE_PALETTE["wood_splinter"],
-            sides=4,
-        )
+    # Progressive rim & stress splinters (positioned strictly inside trunk radius)
+    if eff_depth >= 1.00 and len(cut_arc_indices) >= 5:
+        splinter_fracs = (0.28, 0.72) if eff_depth < 2.60 else (0.18, 0.42, 0.62, 0.84)
+        for idx_sp, frac in enumerate(splinter_fracs):
+            s_pick = cut_arc_indices[min(len(cut_arc_indices) - 1, int(frac * len(cut_arc_indices)))]
+            on_top = (idx_sp % 2 == 0)
+            rim_pt = cut_rings[4][s_pick] if on_top else cut_rings[0][s_pick]
+            # Pull base slightly inward along radial direction so splinter never expands bounds
+            r_xy = math.hypot(rim_pt[0], rim_pt[2])
+            inset = max(0.0, (r_xy - 0.14) / max(1e-5, r_xy))
+            bx = rim_pt[0] * inset
+            bz = rim_pt[2] * inset
+            by = rim_pt[1] + (0.04 if on_top else -0.04)
+            sp_len = _lerp(0.16, 0.30, min(1.0, (eff_depth - 1.0) / 3.5))
+            ty = by + (-sp_len if on_top else sp_len)
+            tx = bx * 0.94 + (0.04 if idx_sp % 2 == 0 else -0.04)
+            tz = bz * 0.94
+            rx = _lerp(0.055, 0.085, min(1.0, tooth_amp / CUT_TOOTH_MAX))
+            rz = rx * 0.62
+            add_splinter_shard(
+                m,
+                (bx, by, bz),
+                (tx, ty, tz),
+                radius_x=rx,
+                radius_z=rz,
+                color_bark=TREE_PALETTE["bark_dark"],
+                color_wood=TREE_PALETTE["wood_cut"] if idx_sp % 2 == 0 else TREE_PALETTE["wood_splinter"],
+                sides=4,
+            )
 
-    # Sever all roots whose upper fin overlaps the giant cut chasm (0..5 and 7) below y_bot;
-    # keep root 6 (right behind the -Z hinge at 268 deg) intact at full height backing the bridge!
-    chopped = {
-        0: y_bot - 0.04,
-        1: y_bot - 0.04,
-        2: y_bot - 0.04,
-        3: y_bot - 0.04,
-        4: y_bot - 0.04,
-        5: y_bot - 0.04,
-        7: y_bot - 0.04,
-    }
-    _add_trunk_base_shared_details(m, chopped_roots=chopped, root_stations_chopped=7)
+    # Sever any buttress roots whose upper fin overlaps the cut opening (never severing root 6 on -Z hinge)
+    chopped: Dict[int, float] = {}
+    for k in range(8):
+        if k == 6:
+            continue
+        base_ang = (2.0 * math.pi * k) / 8.0
+        ang = base_ang + 0.09 * _hash(k, 3.7)
+        phi_root = abs(math.atan2(math.cos(ang), math.sin(ang)))
+        if phi_root <= actual_phi_cut + 0.22:
+            chopped[k] = y_bot - 0.04
+
+    _add_trunk_base_shared_details(
+        m,
+        chopped_roots=chopped,
+        root_stations_chopped=9,
+        cut_phi_rad=actual_phi_cut,
+        cut_y_top=y_top,
+    )
 
     m.ground_to_zero(center_xz=False)
     return m
@@ -1404,28 +1323,50 @@ def make_fall_debris() -> MeshBuilder:
 # Registry, Extended Validation & CLI
 # ---------------------------------------------------------------------------
 
-DESTRUCTION_GENERATORS: Dict[str, Callable[[], MeshBuilder]] = {
-    "trunk_base_cut1": make_trunk_base_cut1,
-    "trunk_base_cut2": make_trunk_base_cut2,
-    "trunk_base_cut3": make_trunk_base_cut3,
+STATIC_DESTRUCTION_GENERATORS: Dict[str, Callable[[], MeshBuilder]] = {
     "debris_chips": make_debris_chips,
     "log_piece_short": make_log_piece_short,
     "fall_debris": make_fall_debris,
 }
 
 TRI_LIMITS: Dict[str, Tuple[int, int]] = {
-    "trunk_base_cut1": (2000, 2800),
-    "trunk_base_cut2": (2000, 2800),
-    "trunk_base_cut3": (2000, 2800),
+    "trunk_base_cut": (2000, 3200),
     "debris_chips": (450, 750),
     "log_piece_short": (380, 620),
     "fall_debris": (750, 1050),
 }
 
 
+def get_destruction_generators(num_cuts: int = DEFAULT_CUTS) -> Dict[str, Callable[[], MeshBuilder]]:
+    """Build generator registry containing `num_cuts` parametric notch stages + static debris."""
+    gens: Dict[str, Callable[[], MeshBuilder]] = {}
+    width_digits = max(2, len(str(num_cuts)))
+    for idx in range(1, num_cuts + 1):
+        params = compute_cut_stage_params(idx, num_cuts)
+        name = f"trunk_base_cut{idx:0{width_digits}d}"
+
+        def _make_stage(p: Dict[str, float] = params, stage_num: int = idx) -> MeshBuilder:
+            return build_trunk_base_cut(
+                p["depth"],
+                (p["width"], p["height"]),
+                p["tooth"],
+                mesh_name=f"TrunkBaseCut{stage_num:0{width_digits}d}",
+                seed=11.3 + stage_num * 3.7,
+            )
+
+        gens[name] = _make_stage
+
+    gens.update(STATIC_DESTRUCTION_GENERATORS)
+    return gens
+
+
+DESTRUCTION_GENERATORS: Dict[str, Callable[[], MeshBuilder]] = get_destruction_generators(DEFAULT_CUTS)
+
+
 def validate_destruction_mesh(name: str, m: MeshBuilder) -> Dict[str, float | int | bool]:
     rep = validate_mesh(name, m)
-    lo, hi = TRI_LIMITS.get(name, (200, 2800))
+    limit_key = "trunk_base_cut" if name.startswith("trunk_base_cut") else name
+    lo, hi = TRI_LIMITS.get(limit_key, (200, 3200))
     rep["ok"] = (
         rep["signed_vol"] > 0.0
         and rep["zero_area_tris"] == 0
@@ -1437,8 +1378,13 @@ def validate_destruction_mesh(name: str, m: MeshBuilder) -> Dict[str, float | in
     return rep
 
 
-def build_and_save(model_type: str, out_path: Path) -> Tuple[MeshBuilder, int]:
-    mesh = DESTRUCTION_GENERATORS[model_type]()
+def build_and_save(
+    model_type: str,
+    out_path: Path,
+    generators: Dict[str, Callable[[], MeshBuilder]] | None = None,
+) -> Tuple[MeshBuilder, int]:
+    reg = generators if generators is not None else DESTRUCTION_GENERATORS
+    mesh = reg[model_type]()
     glb_bytes = mesh.to_glb_bytes()
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_bytes(glb_bytes)
@@ -1447,12 +1393,22 @@ def build_and_save(model_type: str, out_path: Path) -> Tuple[MeshBuilder, int]:
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Generate 6 low-poly tree destruction state .glb models (Batch A2)."
+        description="Generate parametric trunk notch stages and tree destruction .glb models (Batch A2)."
+    )
+    parser.add_argument(
+        "--cuts",
+        type=int,
+        default=DEFAULT_CUTS,
+        help=f"Number of progressive trunk notch stages to generate (default: {DEFAULT_CUTS}).",
+    )
+    parser.add_argument(
+        "--cuts-only",
+        action="store_true",
+        help="Generate only the trunk_base_cutNN stages (skip debris models).",
     )
     parser.add_argument(
         "--type",
-        choices=list(DESTRUCTION_GENERATORS.keys()),
-        help="Single destruction model type to generate.",
+        help="Single destruction model type to generate (e.g. trunk_base_cut01 or debris_chips).",
     )
     parser.add_argument(
         "--out",
@@ -1462,55 +1418,86 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--all",
         action="store_true",
-        help="Generate all 6 Batch A2 models into props/.",
+        help="Generate all N cut stages and 3 debris models into props/.",
     )
     parser.add_argument(
         "--out-dir",
         type=Path,
         default=None,
-        help="Output directory for --all (default: props/ next to tools/).",
+        help="Output directory for generated models (default: props/ next to tools/).",
     )
     args = parser.parse_args(argv)
 
-    if not args.all and not args.type:
+    if args.cuts < 1:
+        parser.error("--cuts must be >= 1")
+
+    generators = get_destruction_generators(args.cuts)
+    if args.type and args.type not in generators:
+        parser.error(f"Unknown --type {args.type!r}. Available: {', '.join(generators.keys())}")
+
+    if not args.all and not args.type and not args.cuts_only:
         args.all = True
 
     default_dir = Path(__file__).resolve().parent.parent / "props"
     out_dir = args.out_dir if args.out_dir is not None else default_dir
 
-    targets = list(DESTRUCTION_GENERATORS.keys()) if args.all else [args.type]
+    if args.type:
+        targets = [args.type]
+    elif args.cuts_only:
+        targets = [k for k in generators.keys() if k.startswith("trunk_base_cut")]
+    else:
+        targets = list(generators.keys())
+
     built: Dict[str, MeshBuilder] = {}
+    sizes: Dict[str, int] = {}
+    stage_meta: Dict[str, Dict[str, float]] = {}
+    width_digits = max(2, len(str(args.cuts)))
+    for idx in range(1, args.cuts + 1):
+        stage_meta[f"trunk_base_cut{idx:0{width_digits}d}"] = compute_cut_stage_params(idx, args.cuts)
+
     all_ok = True
 
     print(
-        f"{'Модель':<17} {'Треуг.':>6} {'Габариты (X×Y×Z), м':<22} "
-        f"{'Объём':>8} {'minY':>7} {'Дыр':>4} {'Выв.':>4} {'OK':>3}"
+        f"{'Модель':<18} {'Треуг.':>6} {'Глуб.':>6} {'Объём':>7} "
+        f"{'Размер':>8} {'minY':>7} {'Дыр':>4} {'Выв.':>4} {'Выр.':>4} {'OK':>3}"
     )
     print("-" * 79)
 
     for name in targets:
-        out_file = args.out if (not args.all and args.out is not None) else (out_dir / f"{name}.glb")
-        mesh, _ = build_and_save(name, out_file)
+        out_file = args.out if (args.type and args.out is not None) else (out_dir / f"{name}.glb")
+        mesh, size_b = build_and_save(name, out_file, generators=generators)
         built[name] = mesh
+        sizes[name] = size_b
         report = validate_destruction_mesh(name, mesh)
-        dx, dy, dz = report["dims"]  # type: ignore[misc]
-        dims_s = f"{dx:.2f} × {dy:.2f} × {dz:.2f}"
         ok_flag = "OK" if report["ok"] else "FAIL"
         if not report["ok"]:
             all_ok = False
+        depth_str = f"{stage_meta[name]['depth']:>5.2f}м" if name in stage_meta else "   —  "
         print(
-            f"{name:<17} {report['tris']:>6} {dims_s:<22} "
-            f"{report['signed_vol']:>8.2f} {report['min_y']:>7.4f} "
-            f"{report['boundary_edges']:>4} {report['bad_normal_tris']:>4} {ok_flag:>3}"
+            f"{name:<18} {report['tris']:>6} {depth_str:>6} {report['signed_vol']:>7.2f} "
+            f"{size_b / 1024.0:>6.1f}KB {report['min_y']:>7.4f} "
+            f"{report['boundary_edges']:>4} {report['bad_normal_tris']:>4} "
+            f"{report['zero_area_tris']:>4} {ok_flag:>3}"
         )
 
-    # Verify seamless swap parity with trunk_base & docking with trunk_mid
-    cut_names = [n for n in ("trunk_base_cut1", "trunk_base_cut2", "trunk_base_cut3") if n in built]
+    # Verify seamless swap parity with trunk_base & exact docking with trunk_mid
+    cut_names = [n for n in targets if n.startswith("trunk_base_cut") and n in built]
     if cut_names:
         ref_base = make_trunk_base()
         ref_mid = make_trunk_mid()
         ref_bmin, ref_bmax = ref_base.bounds()
-        print("\nSeamless swap check vs trunk_base:")
+        print("\nSeamless swap & docking check vs trunk_base / trunk_mid:")
+
+        def ring_at_y(mesh: MeshBuilder, y_target: float) -> List[Vec3]:
+            seen = {}
+            for x, y, z in mesh.positions:
+                if abs(y - y_target) < 1e-4 and math.hypot(x, z) > 0.5:
+                    seen[(round(x, 5), round(y, 5), round(z, 5))] = (x, y, z)
+            return sorted(seen.values(), key=lambda p: math.atan2(p[2], p[0]))
+
+        r_mid_bot = ring_at_y(ref_mid, 0.0)
+        z_front_ref, z_back_ref, _ = get_trunk_cut_span(1.23)
+
         for cname in cut_names:
             cm = built[cname]
             bmin, bmax = cm.bounds()
@@ -1518,25 +1505,24 @@ def main(argv: Sequence[str] | None = None) -> int:
                 max(abs(bmin[a] - ref_bmin[a]) for a in range(3)),
                 max(abs(bmax[a] - ref_bmax[a]) for a in range(3)),
             )
-            # Check exact top-ring docking with trunk_mid
-            err_bm, _ = verify_trunk_docking(cm, ref_mid, ref_mid) if False else (0.0, 0.0)
-            # Direct top-ring vertex check against ref_base y=8.0 ring
-            def top_ring(mesh: MeshBuilder) -> List[Vec3]:
-                seen = {}
-                for x, y, z in mesh.positions:
-                    if abs(y - 8.0) < 1e-4 and math.hypot(x, z) > 0.5:
-                        seen[(round(x, 5), round(y, 5), round(z, 5))] = (x, y, z)
-                return sorted(seen.values(), key=lambda p: math.atan2(p[2], p[0]))
-
-            r_ref = top_ring(ref_base)
-            r_cur = top_ring(cm)
+            r_cur_top = ring_at_y(cm, 8.0)
             top_err = (
-                max(math.hypot(a[0] - b[0], a[2] - b[2]) for a, b in zip(r_ref, r_cur))
-                if len(r_ref) == len(r_cur) == TRUNK_SEGMENTS
+                max(math.hypot(a[0] - b[0], a[2] - b[2]) for a, b in zip(r_mid_bot, r_cur_top))
+                if len(r_mid_bot) == len(r_cur_top) == TRUNK_SEGMENTS
                 else 999.0
             )
-            print(f"  {cname:<17} bounds_err = {bound_err:.6f} m, top_ring_err = {top_err:.6f} m")
-            if bound_err > 0.02 or top_err > 1e-5:
+            # Measure actual apex center z near (x ≈ 0, y ≈ 1.23)
+            center_zs = [
+                z for (x, y, z) in cm.positions
+                if abs(x) < 0.25 and 1.10 <= y <= 1.35 and z > z_back_ref + 0.05
+            ]
+            z_min_cut = min(center_zs) if center_zs else z_front_ref
+            hinge_m = z_min_cut - z_back_ref
+            print(
+                f"  {cname:<18} bounds_err={bound_err:.6f} m  "
+                f"mid_dock_err={top_err:.6f} m  hinge={hinge_m:.3f} m"
+            )
+            if bound_err >= 0.001 or top_err > 1e-5:
                 all_ok = False
 
     return 0 if all_ok else 1
