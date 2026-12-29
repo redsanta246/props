@@ -64,6 +64,13 @@ PROP_NAMES: Dict[str, str] = {
     "axe_double": "Двуручный топор",
     "chainsaw": "Бензопила",
     "chainsaw_pro": "Бензопила про",
+    # shop
+    "merchant_stand": "Прилавок торговца",
+    "tool_stand": "Стенд инструментов",
+    "upgrade_pedestal": "Пьедестал улучшения",
+    "sign_board": "Вывеска",
+    "log_pile_sale": "Штабель на продажу",
+    "coin_pile": "Куча монет",
 }
 
 PROP_ORDER: Dict[str, int] = {key: idx for idx, key in enumerate(PROP_NAMES)}

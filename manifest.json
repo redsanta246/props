@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-29T11:38:04+02:00",
+  "generated": "2026-12-29T12:21:15+02:00",
   "models": [
     {
       "name": "Основание ствола",
@@ -524,6 +524,96 @@
         0.62,
         0.54,
         2.27
+      ]
+    },
+    {
+      "name": "Прилавок торговца",
+      "file": "props/shop/merchant_stand.glb",
+      "category": "shop",
+      "category_title": "Магазин",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 1812,
+      "size_kb": 202.9,
+      "dims_m": [
+        2.5,
+        2.2,
+        1.31
+      ]
+    },
+    {
+      "name": "Стенд инструментов",
+      "file": "props/shop/tool_stand.glb",
+      "category": "shop",
+      "category_title": "Магазин",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 1480,
+      "size_kb": 165.9,
+      "dims_m": [
+        3.0,
+        2.32,
+        0.9
+      ]
+    },
+    {
+      "name": "Пьедестал улучшения",
+      "file": "props/shop/upgrade_pedestal.glb",
+      "category": "shop",
+      "category_title": "Магазин",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 896,
+      "size_kb": 100.9,
+      "dims_m": [
+        1.0,
+        0.8,
+        1.0
+      ]
+    },
+    {
+      "name": "Вывеска",
+      "file": "props/shop/sign_board.glb",
+      "category": "shop",
+      "category_title": "Магазин",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 844,
+      "size_kb": 95.1,
+      "dims_m": [
+        2.2,
+        2.4,
+        0.36
+      ]
+    },
+    {
+      "name": "Штабель на продажу",
+      "file": "props/shop/log_pile_sale.glb",
+      "category": "shop",
+      "category_title": "Магазин",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 1224,
+      "size_kb": 137.4,
+      "dims_m": [
+        3.0,
+        1.2,
+        1.5
+      ]
+    },
+    {
+      "name": "Куча монет",
+      "file": "props/shop/coin_pile.glb",
+      "category": "shop",
+      "category_title": "Магазин",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 628,
+      "size_kb": 71.1,
+      "dims_m": [
+        1.0,
+        0.17,
+        1.0
       ]
     }
   ]
