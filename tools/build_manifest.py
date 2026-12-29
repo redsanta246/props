@@ -15,6 +15,9 @@ GLB_CHUNK_JSON = b"JSON"
 
 PROP_NAMES: Dict[str, str] = {
     "trunk_base": "Основание ствола",
+    "trunk_base_cut1": "Ствол — надруб 1",
+    "trunk_base_cut2": "Ствол — надруб 2",
+    "trunk_base_cut3": "Ствол — почти перерублен",
     "trunk_mid": "Секция ствола",
     "trunk_top": "Верхушка",
     "tree_stump": "Пень",
@@ -22,6 +25,9 @@ PROP_NAMES: Dict[str, str] = {
     "log_section": "Чурбак",
     "root_arch": "Корневая арка",
     "branch_small": "Сук",
+    "debris_chips": "Щепки",
+    "log_piece_short": "Полено",
+    "fall_debris": "Обломок ствола",
     "barrel": "Бочка",
     "crate": "Ящик",
     "fence": "Забор",
