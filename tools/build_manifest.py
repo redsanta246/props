@@ -44,6 +44,7 @@ PROP_NAMES: Dict[str, str] = {
     "log_section": "Чурбак",
     "root_arch": "Корневая арка",
     "branch_small": "Сук",
+    "canopy_cluster": "Крона гиганта",
     # destruction (cut01..cutNN handled dynamically)
     "debris_chips": "Щепки",
     "log_piece_short": "Полено",
@@ -79,6 +80,12 @@ PROP_NAMES: Dict[str, str] = {
     "mushroom_cluster": "Группа грибов",
     "fern": "Папоротник",
     "bush": "Куст",
+    "grass_tuft": "Пучок травы",
+    "flower_patch": "Цветы",
+    "vine": "Лиана",
+    "dead_branch": "Коряга",
+    "leaves_pile": "Куча листьев",
+    "sapling": "Саженец",
 }
 
 PROP_ORDER: Dict[str, int] = {key: idx for idx, key in enumerate(PROP_NAMES)}

@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-29T12:31:10+02:00",
+  "generated": "2026-12-29T12:37:58+02:00",
   "models": [
     {
       "name": "Основание ствола",
@@ -119,6 +119,21 @@
         3.0,
         0.63,
         1.12
+      ]
+    },
+    {
+      "name": "Крона гиганта",
+      "file": "props/tree/canopy_cluster.glb",
+      "category": "tree",
+      "category_title": "Дерево",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 1940,
+      "size_kb": 217.1,
+      "dims_m": [
+        8.0,
+        4.0,
+        8.0
       ]
     },
     {
@@ -719,6 +734,96 @@
         1.6,
         1.2,
         1.6
+      ]
+    },
+    {
+      "name": "Пучок травы",
+      "file": "props/nature/grass_tuft.glb",
+      "category": "nature",
+      "category_title": "Природа",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 308,
+      "size_kb": 35.4,
+      "dims_m": [
+        0.6,
+        0.45,
+        0.6
+      ]
+    },
+    {
+      "name": "Цветы",
+      "file": "props/nature/flower_patch.glb",
+      "category": "nature",
+      "category_title": "Природа",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 586,
+      "size_kb": 66.4,
+      "dims_m": [
+        0.8,
+        0.5,
+        0.8
+      ]
+    },
+    {
+      "name": "Лиана",
+      "file": "props/nature/vine.glb",
+      "category": "nature",
+      "category_title": "Природа",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 584,
+      "size_kb": 66.2,
+      "dims_m": [
+        0.36,
+        3.0,
+        0.39
+      ]
+    },
+    {
+      "name": "Коряга",
+      "file": "props/nature/dead_branch.glb",
+      "category": "nature",
+      "category_title": "Природа",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 830,
+      "size_kb": 93.5,
+      "dims_m": [
+        2.0,
+        0.9,
+        1.2
+      ]
+    },
+    {
+      "name": "Куча листьев",
+      "file": "props/nature/leaves_pile.glb",
+      "category": "nature",
+      "category_title": "Природа",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 352,
+      "size_kb": 40.3,
+      "dims_m": [
+        1.6,
+        0.25,
+        1.6
+      ]
+    },
+    {
+      "name": "Саженец",
+      "file": "props/nature/sapling.glb",
+      "category": "nature",
+      "category_title": "Природа",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 724,
+      "size_kb": 81.7,
+      "dims_m": [
+        1.57,
+        3.0,
+        1.62
       ]
     }
   ]
