@@ -57,41 +57,48 @@ WIZARD_PAL: Dict[str, ColorRGB] = {
     "robe_dark": hex_to_linear("#3A3550"),
     "robe_mid": hex_to_linear("#443D5C"),
     "robe_light": hex_to_linear("#4E4568"),
-    "robe_trim": hex_to_linear("#625782"),
-    "robe_gold": hex_to_linear("#B89E68"),
-    # Hat: #2F2A44
-    "hat_deep": hex_to_linear("#231F34"),
+    "robe_trim": hex_to_linear("#5E547C"),
+    # Belt leather & bright golden buckle: #E8C15A
+    "belt_dark": hex_to_linear("#3A2A1E"),
+    "belt_main": hex_to_linear("#4E3928"),
+    "robe_gold": hex_to_linear("#E8C15A"),
+    "robe_gold_shade": hex_to_linear("#C9A142"),
+    # Hat: crown #2F2A44, brim darker #262138
+    "hat_brim_deep": hex_to_linear("#1E1A2D"),
+    "hat_brim": hex_to_linear("#262138"),
+    "hat_deep": hex_to_linear("#262138"),
     "hat_main": hex_to_linear("#2F2A44"),
     "hat_light": hex_to_linear("#3C3657"),
     "hat_band": hex_to_linear("#4E4568"),
     # Shadowed head interior under hat brim
-    "face_shadow": hex_to_linear("#191626"),
-    "face_deep": hex_to_linear("#120F1C"),
-    # Beard & mustache: #D8D2C4
-    "beard_hi": hex_to_linear("#E6E1D5"),
+    "face_shadow": hex_to_linear("#181524"),
+    "face_deep": hex_to_linear("#110E1A"),
+    # Beard & mustache: #D8D2C4, darker at roots #BDB6A6
+    "beard_hi": hex_to_linear("#E5E0D3"),
     "beard_main": hex_to_linear("#D8D2C4"),
-    "beard_shade": hex_to_linear("#C4BEB0"),
-    "beard_deep": hex_to_linear("#ADA799"),
-    # Skin (nose tip & mittens): #C99A78
-    "skin_hi": hex_to_linear("#D6A988"),
+    "beard_shade": hex_to_linear("#CBC4B5"),
+    "beard_root": hex_to_linear("#BDB6A6"),
+    "beard_deep": hex_to_linear("#ACA595"),
+    # Skin (potato nose & big mittens): #C99A78
+    "skin_hi": hex_to_linear("#D7AA89"),
     "skin_main": hex_to_linear("#C99A78"),
-    "skin_shade": hex_to_linear("#B28363"),
+    "skin_shade": hex_to_linear("#B38463"),
     # Boots
-    "boot_dark": hex_to_linear("#3D2D22"),
-    "boot_main": hex_to_linear("#523C2C"),
+    "boot_dark": hex_to_linear("#3A2B20"),
+    "boot_main": hex_to_linear("#4E3A2B"),
     # Staff wood: #6B4E32
-    "staff_deep": hex_to_linear("#4F3923"),
-    "staff_dark": hex_to_linear("#5D432A"),
+    "staff_deep": hex_to_linear("#4D3722"),
+    "staff_dark": hex_to_linear("#5C4229"),
     "staff_main": hex_to_linear("#6B4E32"),
-    "staff_light": hex_to_linear("#7E5E3E"),
+    "staff_light": hex_to_linear("#7F5E3D"),
     # Crystal (glowing bright vertex colors): #7FE3C0
-    "crystal_core": hex_to_linear("#B8F7E2"),
+    "crystal_core": hex_to_linear("#B6F6E0"),
     "crystal_hi": hex_to_linear("#96EED0"),
     "crystal_main": hex_to_linear("#7FE3C0"),
     "crystal_shade": hex_to_linear("#5CC8A4"),
     # Glowing eyes: #E8E0A0
     "eye_glow": hex_to_linear("#E8E0A0"),
-    "eye_hi": hex_to_linear("#F6F0BE"),
+    "eye_hi": hex_to_linear("#F5EFBE"),
 }
 
 BEAVER_PAL: Dict[str, ColorRGB] = {
@@ -150,6 +157,21 @@ class FeatureTracker:
         if not zs:
             return None
         return (min(zs), sum(zs) / len(zs), max(zs))
+
+    def bounds_of(self, m: MeshBuilder, tag: str) -> Optional[Tuple[Vec3, Vec3]]:
+        """Return ((min_x, min_y, min_z), (max_x, max_y, max_z)) for vertices tagged with `tag`."""
+        xs: List[float] = []
+        ys: List[float] = []
+        zs: List[float] = []
+        for s, e in self.ranges.get(tag, []):
+            for i in range(s, e):
+                x, y, z = m.positions[i]
+                xs.append(x)
+                ys.append(y)
+                zs.append(z)
+        if not xs:
+            return None
+        return ((min(xs), min(ys), min(zs)), (max(xs), max(ys), max(zs)))
 
 
 # ---------------------------------------------------------------------------
@@ -501,226 +523,343 @@ def add_crystal_octahedron(
 
 
 # ---------------------------------------------------------------------------
-# Shared Wizard Sub-Assemblies (Head, Hat, Beard, Mustache Braids, Mittens, Staff)
+# Shared Gnome/Dwarf Wizard Sub-Assemblies
+# Tiny stout gnome (body ~0.95 m, hat top 1.25 m stand / 0.85 m sit) + GIANT 1.75 m staff!
 # Facing NEGATIVE Z (-Z)! Right side is +X, Left side is -X.
 # ---------------------------------------------------------------------------
+
+def _add_belt_with_gold_buckle(
+    m: MeshBuilder,
+    belt_y: float,
+    radius_x: float,
+    radius_z: float,
+    center_z: float = 0.0,
+) -> None:
+    """Add a sturdy leather gnome belt with a crisp 3D framed golden buckle (#E8C15A) facing -Z."""
+    P = WIZARD_PAL
+    segs = 14
+    belt_h = 0.056
+    # Elliptical belt ring matching the wide gnome waist
+    rings: List[List[Vec3]] = []
+    prof = [
+        (0.95, belt_y - belt_h * 0.55),
+        (1.03, belt_y - belt_h * 0.42),
+        (1.03, belt_y + belt_h * 0.42),
+        (0.95, belt_y + belt_h * 0.55),
+    ]
+    for rf, ry in prof:
+        ring: List[Vec3] = []
+        for j in range(segs):
+            theta = -(2.0 * math.pi * j) / segs
+            ring.append((radius_x * rf * math.cos(theta), ry, center_z + radius_z * rf * math.sin(theta)))
+        rings.append(ring)
+
+    m.add_loft_rings(
+        rings,
+        [P["belt_dark"], P["belt_main"], P["belt_dark"]],
+        cap_start=True,
+        cap_end=True,
+        cap_start_color=P["belt_dark"],
+        cap_end_color=P["belt_dark"],
+    )
+
+    # 3D Golden Buckle (#E8C15A) centered on front (-Z)
+    bz = center_z - radius_z * 1.04
+    bw = 0.088
+    bh = 0.068
+    bt = 0.018
+    bar = 0.014
+    # Dark backing plate inside the buckle
+    add_tapered_box(
+        m,
+        center=(0.0, belt_y, bz + 0.004),
+        size_bot=(bw - 0.010, 0.012),
+        size_top=(bw - 0.010, 0.012),
+        height=bh - 0.010,
+        color=P["belt_dark"],
+    )
+    # 4 golden frame bars (top, bottom, left, right) + center prong
+    add_tapered_box(
+        m,
+        center=(0.0, belt_y + (bh - bar) * 0.5, bz - 0.004),
+        size_bot=(bw, bt),
+        size_top=(bw * 0.96, bt * 0.90),
+        height=bar,
+        color=P["robe_gold"],
+        top_color=P["robe_gold"],
+        bot_color=P["robe_gold_shade"],
+    )
+    add_tapered_box(
+        m,
+        center=(0.0, belt_y - (bh - bar) * 0.5, bz - 0.004),
+        size_bot=(bw * 0.96, bt * 0.90),
+        size_top=(bw, bt),
+        height=bar,
+        color=P["robe_gold"],
+        top_color=P["robe_gold"],
+        bot_color=P["robe_gold_shade"],
+    )
+    for sx in (-1.0, 1.0):
+        add_tapered_box(
+            m,
+            center=(sx * (bw - bar) * 0.5, belt_y, bz - 0.004),
+            size_bot=(bar, bt),
+            size_top=(bar, bt),
+            height=bh - bar * 1.6,
+            color=P["robe_gold"],
+            top_color=P["robe_gold"],
+            bot_color=P["robe_gold_shade"],
+        )
+    # Center horizontal buckle tongue pin
+    add_tapered_box(
+        m,
+        center=(0.006, belt_y, bz - 0.007),
+        size_bot=(bw * 0.42, 0.011),
+        size_top=(bw * 0.42, 0.011),
+        height=0.011,
+        color=P["robe_gold"],
+    )
+
 
 def _add_wizard_head_hat_beard(
     m: MeshBuilder,
     ft: FeatureTracker,
     head_y: float,
     head_z: float = 0.0,
-    hat_tip_y: float = 1.55,
-    beard_bottom_y: float = 0.56,
-    beard_forward_z: float = -0.05,
+    brim_y: float = 0.800,
+    hat_top_y: float = 1.250,
+    beard_bottom_y: float = 0.375,
+    head_scale: float = 1.0,
+    beard_protrude_z: float = -0.305,
 ) -> None:
-    """Build the iconic wizard head, shadowed face, nose, glowing eyes, lush beard,
-    two braided mustache pigtails, and wide Ø0.55 m crooked hat — all facing -Z."""
+    """Build the gnome/dwarf wizard's oversized hat (Ø0.62 m wavy brim #262138,
+    0.45 m crown #2F2A44 with bent-DOWN tip), shadowed face with BIG Ø0.10 m potato nose,
+    two flat glowing Ø0.03 m eye spots (#E8E0A0) hidden in shadow, lush 3D volumetric forked
+    beard protruding 0.10-0.12 m in -Z (#D8D2C4 / roots #BDB6A6), and short downward mustache."""
     P = WIZARD_PAL
 
-    # 1) Shadowed Head Sphere (deep shadow so only nose & glowing eyes pop out!)
-    head_r = 0.145
+    # 1) Shadowed Head Sphere tucked deep under the low hat brim
+    head_r = 0.134 * head_scale
     add_ellipsoid(
         m,
         center=(0.0, head_y, head_z),
-        radii=(head_r, head_r * 1.04, head_r * 0.98),
+        radii=(head_r * 1.03, head_r * 0.96, head_r * 0.96),
         seg_u=12,
-        seg_v=6,
-        color=lambda nx, ny, nz, iv, iu: P["face_deep"] if nz < -0.15 else P["face_shadow"],
+        seg_v=7,
+        color=lambda nx, ny, nz, iv, iu: P["face_deep"] if nz < -0.05 else P["face_shadow"],
     )
 
-    # 2) Nose tip (#C99A78) peeking clearly out from under the brim in -Z
+    # Subtle cozy dwarf hair tufts tucked neatly at the back under the hat brim
+    for ang_deg in (-142.0, -168.0, 168.0, 142.0):
+        ang = math.radians(ang_deg)
+        hx = math.sin(ang) * (head_r * 0.82)
+        hz = head_z - math.cos(ang) * (head_r * 0.80)
+        add_ellipsoid(
+            m,
+            center=(hx, head_y - 0.036 * head_scale, hz),
+            radii=(0.046 * head_scale, 0.048 * head_scale, 0.042 * head_scale),
+            seg_u=8,
+            seg_v=5,
+            color=lambda nx, ny, nz, iv, iu: P["beard_root"] if ny > 0.05 else P["beard_shade"],
+        )
+
+    # 2) BIG Potato Nose (Ø0.10 m = radius 0.050 m, #C99A78) peeking BOLDLY out in -Z under the brim!
     s_nose = len(m.positions)
-    nose_y = head_y - 0.018
-    nose_z = head_z - head_r * 1.18
+    nose_y = head_y - 0.042 * head_scale
+    nose_z = head_z - head_r * 1.40
+
+    def potato_deform(x: float, y: float, z: float) -> Vec3:
+        # Plump bulbous potato-nose silhouette: wider & fuller at the front tip (-Z) and lower lobe
+        zn = _clamp(-z / 0.054, -1.0, 1.0)
+        yn = _clamp(y / 0.044, -1.0, 1.0)
+        bulb = 1.0 + 0.12 * max(0.0, zn) - 0.18 * max(0.0, -zn)
+        droop_y = y - 0.007 * max(0.0, zn) - 0.004 * (1.0 - yn * yn)
+        return (x * bulb, droop_y, z)
+
     add_ellipsoid(
         m,
         center=(0.0, nose_y, nose_z),
-        radii=(0.034, 0.030, 0.048),
-        seg_u=10,
-        seg_v=6,
+        radii=(0.051, 0.043, 0.055),
+        seg_u=12,
+        seg_v=7,
         color=lambda nx, ny, nz, iv, iu: (
-            P["skin_hi"] if ny > 0.20 else (P["skin_shade"] if ny < -0.35 else P["skin_main"])
+            P["skin_hi"] if ny > 0.25 else (P["skin_shade"] if ny < -0.35 else P["skin_main"])
         ),
-        rx=-0.16,  # slightly hooked/bulbous wizard nose tip
+        deform=potato_deform,
     )
     ft.mark(m, "nose", s_nose)
 
-    # 3) Two Glowing Eyes (#E8E0A0) tucked in the shadow right under the brim (z < 0)
+    # 3) Two Glowing Eye Spots (#E8E0A0, Ø0.03 m) — flat glowing patches nestled in shadow under brim!
     s_eyes = len(m.positions)
-    eye_y = head_y + 0.010
-    eye_z = head_z - head_r * 1.00
+    eye_y = head_y - 0.004 * head_scale
+    eye_z = head_z - head_r * 0.995
     for sx in (-1.0, 1.0):
         add_ellipsoid(
             m,
-            center=(sx * 0.054, eye_y, eye_z),
-            radii=(0.022, 0.020, 0.018),
+            center=(sx * 0.056 * head_scale, eye_y, eye_z),
+            radii=(0.0155, 0.0120, 0.0055),  # Ø0.031 m wide, flat glowing spot (NOT round beads!)
             seg_u=8,
-            seg_v=5,
-            color=lambda nx, ny, nz, iv, iu: P["eye_hi"] if nz < -0.25 else P["eye_glow"],
-            ry=sx * 0.18,
+            seg_v=4,
+            color=lambda nx, ny, nz, iv, iu: P["eye_hi"] if nz < -0.20 else P["eye_glow"],
+            ry=sx * 0.26,
         )
     ft.mark(m, "eyes", s_eyes)
 
-    # 4) Lush Beard Cone (from chin down to waist, curving gently forward in -Z)
-    beard_top_y = head_y - 0.058
-    beard_h = max(0.24, beard_top_y - beard_bottom_y)
-    # Central beard body (curved cone down to tip)
-    b_pts: List[Vec3] = []
-    b_radii: List[Tuple[float, float]] = []
-    n_b = 6
-    for i in range(n_b):
-        t = i / (n_b - 1)  # 0 at chin -> 1 near bottom tip
-        by = _lerp(beard_top_y, beard_bottom_y + 0.03, t)
-        bz = head_z - 0.095 + beard_forward_z * math.sin(t * math.pi * 0.85) - 0.032 * math.sin(t * math.pi)
-        # Wide at jaw/upper chest, tapering to a classic wizard point
-        ru = _lerp(0.132, 0.024, t ** 1.15) * (1.0 + 0.10 * math.sin(t * math.pi))
-        rv = _lerp(0.082, 0.020, t ** 1.15)
-        b_pts.append((0.0, by, bz))
-        b_radii.append((ru, rv))
+    # 4) VOLUMETRIC Sculpted Dwarf Beard (5 overlapping 3D spheres/wedges, cleanly forked twin tip!)
+    # Protrudes 0.10-0.12 m forward (-Z) from the chest; roots darker #BDB6A6, body #D8D2C4.
+    s_beard = len(m.positions)
+    cheek_y = head_y - 0.072 * head_scale
+    beard_span = max(0.18, cheek_y - beard_bottom_y)
+    belly_front_z = beard_protrude_z
 
-    b_tip = (0.0, beard_bottom_y, b_pts[-1][2] - 0.012)
-    b_seg_cols: List[List[ColorRGB]] = []
-    for band in range(n_b - 1):
-        row = []
-        for j in range(10):
-            if (j + band) % 3 == 0:
-                row.append(P["beard_hi"])
-            elif (j + band) % 3 == 1:
-                row.append(P["beard_main"])
-            else:
-                row.append(P["beard_shade"])
-        b_seg_cols.append(row)
-
-    add_curved_tube(
-        m,
-        b_pts,
-        b_radii,
-        segments=10,
-        band_colors=[P["beard_main"]],
-        per_segment_colors=b_seg_cols,
-        cap_start=True,
-        cap_end=False,
-        apex_end=b_tip,
-        cap_start_color=P["beard_shade"],
-        cap_end_color=P["beard_hi"],
-        up_hint=(0.0, 0.0, -1.0),
-    )
-
-    # 4 layered sculpting beard locks (fluffy side & front beard tufts)
-    lock_specs = [
-        # (x_start, x_end, z_extra, len_frac, r_start, col_main, col_hi)
-        (-0.082, -0.052, -0.018, 0.78, 0.048, P["beard_main"], P["beard_hi"]),
-        (+0.082, +0.052, -0.018, 0.78, 0.048, P["beard_main"], P["beard_hi"]),
-        (-0.038, -0.020, -0.042, 0.88, 0.050, P["beard_hi"], P["beard_main"]),
-        (+0.038, +0.020, -0.042, 0.88, 0.050, P["beard_hi"], P["beard_main"]),
-    ]
-    for xs, xe, z_ex, l_frac, r0, cm, ch in lock_specs:
-        l_pts: List[Vec3] = []
-        l_rads: List[Tuple[float, float]] = []
-        l_bot = beard_top_y - beard_h * l_frac
-        for i in range(4):
-            t = i / 3.0
-            lx = _lerp(xs, xe, t) + (0.012 if xs > 0 else -0.012) * math.sin(t * math.pi)
-            ly = _lerp(beard_top_y - 0.01, l_bot + 0.025, t)
-            lz = head_z - 0.105 + z_ex - 0.025 * math.sin(t * math.pi) + beard_forward_z * t * 0.7
-            rr = _lerp(r0, 0.014, t)
-            l_pts.append((lx, ly, lz))
-            l_rads.append((rr, rr * 0.78))
-        l_tip = (xe, l_bot, l_pts[-1][2] - 0.006)
-        add_curved_tube(
+    # 4a) Two lush side-cheek beard bolsters wrapping around cheeks/jaw under hat brim (roots #BDB6A6)
+    for sx in (-1.0, 1.0):
+        add_ellipsoid(
             m,
-            l_pts,
-            l_rads,
-            segments=6,
-            band_colors=[ch, cm, P["beard_shade"]],
-            cap_start=True,
-            cap_end=False,
-            apex_end=l_tip,
-            cap_start_color=P["beard_shade"],
-            cap_end_color=ch,
-            up_hint=(0.0, 0.0, -1.0),
+            center=(sx * 0.100 * head_scale, cheek_y - 0.014, head_z - 0.128),
+            radii=(0.074 * head_scale, 0.068 * head_scale, 0.076),
+            seg_u=10,
+            seg_v=6,
+            color=lambda nx, ny, nz, iv, iu: (
+                P["beard_root"] if ny > 0.05 else (P["beard_hi"] if nz < -0.35 else P["beard_main"])
+            ),
+            ry=sx * -0.25,
+            rz=sx * 0.18,
         )
 
-    # 5) Mustache with TWO BRAIDED PIGTAILS (усы двумя косичками) sweeping clearly outward from under nose!
+    # 4b) Big volumetric central upper-mid beard cushion protruding far forward in -Z!
+    core_cy = cheek_y - beard_span * 0.28
+    core_rz = 0.092
+    core_cz = belly_front_z + core_rz + 0.014  # sits smoothly behind front mustache while bulging 0.11 m from chest
+
+    def beard_core_deform(x: float, y: float, z: float) -> Vec3:
+        yn = _clamp(y / 0.085, -1.0, 1.0)
+        # Wide at cheeks, tapering cleanly downward into the fork; rich round 3D volume in -Z
+        taper_x = 1.0 + 0.14 * yn - 0.22 * max(0.0, -yn)
+        bulge_z = 1.0 + 0.08 * (1.0 - yn * yn) if z < 0 else 0.90
+        return (x * taper_x, y, z * bulge_z)
+
+    add_ellipsoid(
+        m,
+        center=(0.0, core_cy, core_cz),
+        radii=(0.124 * head_scale, max(0.072, beard_span * 0.34), core_rz),
+        seg_u=12,
+        seg_v=7,
+        color=lambda nx, ny, nz, iv, iu: (
+            P["beard_root"]
+            if ny > 0.30
+            else (P["beard_hi"] if (nz < -0.45 and ny > -0.20) else (P["beard_shade"] if ny < -0.35 else P["beard_main"]))
+        ),
+        deform=beard_core_deform,
+    )
+
+    # 4c) Two soft sculpted side-taper cheek swells (blend smoothly INTO the two main prongs — no extra spikes!)
     for sx in (-1.0, 1.0):
-        # Upper sweeping mustache wing sitting just beneath the exposed nose tip
-        wing_pts = [
-            (sx * 0.010, nose_y - 0.028, nose_z + 0.014),
-            (sx * 0.068, nose_y - 0.032, nose_z + 0.012),
-            (sx * 0.125, nose_y - 0.052, nose_z + 0.022),
-            (sx * 0.155, nose_y - 0.088, nose_z + 0.035),
+        add_ellipsoid(
+            m,
+            center=(sx * 0.092 * head_scale, cheek_y - beard_span * 0.42, belly_front_z + 0.096),
+            radii=(0.060 * head_scale, max(0.064, beard_span * 0.32), 0.064),
+            seg_u=9,
+            seg_v=6,
+            color=lambda nx, ny, nz, iv, iu: (
+                P["beard_root"] if ny > 0.35 else (P["beard_main"] if nz < -0.2 else P["beard_shade"])
+            ),
+            rz=sx * -0.22,
+        )
+
+    # 4d) Two MAIN FORKED lower beard strands (кончик раздвоен на две пряди!)
+    # Thick lush volumetric wedges flowing seamlessly from cheeks/mid-beard into TWO crisp forked prongs!
+    for sx in (-1.0, 1.0):
+        fork_pts: List[Vec3] = [
+            (sx * 0.056 * head_scale, cheek_y - beard_span * 0.14, belly_front_z + 0.088),
+            (sx * 0.062 * head_scale, cheek_y - beard_span * 0.44, belly_front_z + 0.056),
+            (sx * 0.066 * head_scale, cheek_y - beard_span * 0.74, belly_front_z + 0.052),
+            (sx * 0.070 * head_scale, beard_bottom_y + 0.032, belly_front_z + 0.058),
+        ]
+        fork_rads: List[Tuple[float, float]] = [
+            (0.074, 0.068),
+            (0.064, 0.062),
+            (0.044, 0.046),
+            (0.022, 0.024),
+        ]
+        fork_tip = (sx * 0.074 * head_scale, beard_bottom_y, belly_front_z + 0.062)
+        f_seg_cols = [
+            [P["beard_root"] if j in (0, 1, 8, 9) else P["beard_main"] for j in range(10)],
+            [P["beard_hi"] if j in (2, 3, 4, 5) else P["beard_main"] for j in range(10)],
+            [P["beard_hi"] if j in (2, 3, 4, 5) else P["beard_shade"] for j in range(10)],
         ]
         add_curved_tube(
             m,
-            wing_pts,
-            [(0.024, 0.020), (0.029, 0.023), (0.025, 0.021), (0.020, 0.018)],
-            segments=6,
-            band_colors=[P["beard_hi"], P["beard_main"], P["beard_hi"]],
-            cap_start=True,
-            cap_end=True,
-            cap_start_color=P["beard_hi"],
-            cap_end_color=P["beard_shade"],
-            up_hint=(0.0, 1.0, 0.0),
-        )
-        # Braided pigtail hanging outside beard silhouette (4 angled braid beads + ribbon tie + tassel)
-        bx0 = sx * 0.158
-        by0 = nose_y - 0.106
-        bz0 = nose_z + 0.034
-        for k in range(4):
-            ky = by0 - k * 0.036
-            kx = bx0 + sx * (0.008 * k * 0.35 + 0.005 * math.sin(k * 1.6))
-            kz = bz0 - 0.008 * k
-            rb = _lerp(0.024, 0.018, k / 3.0)
-            add_ellipsoid(
-                m,
-                center=(kx, ky, kz),
-                radii=(rb * 1.18, rb * 0.92, rb * 0.95),
-                seg_u=6,
-                seg_v=4,
-                color=P["beard_hi"] if k % 2 == 0 else P["beard_shade"],
-                rz=sx * (0.38 if k % 2 == 0 else -0.38),
-            )
-        # Distinct indigo-gold tie band near end of each mustache braid
-        tie_x = bx0 + sx * 0.012
-        tie_y = by0 - 4 * 0.036 + 0.004
-        tie_z = bz0 - 0.028
-        m.add_lathe_y(
-            [(0.019, tie_y - 0.011), (0.024, tie_y), (0.019, tie_y + 0.011)],
-            segments=7,
-            band_colors=[P["robe_gold"], P["robe_trim"]],
-            center_xz=(tie_x, tie_z),
-            cap_bottom=True,
-            cap_top=True,
-        )
-        # Flared little hair tassel at bottom of braid
-        add_curved_tube(
-            m,
-            [(tie_x, tie_y - 0.007, tie_z), (tie_x + sx * 0.010, tie_y - 0.036, tie_z - 0.006)],
-            [(0.012, 0.012), (0.021, 0.018)],
-            segments=6,
-            band_colors=[P["beard_hi"]],
+            fork_pts,
+            fork_rads,
+            segments=10,
+            band_colors=[P["beard_main"]],
+            per_segment_colors=f_seg_cols,
             cap_start=True,
             cap_end=False,
-            apex_end=(tie_x + sx * 0.016, tie_y - 0.064, tie_z - 0.010),
+            apex_end=fork_tip,
+            cap_start_color=P["beard_root"],
+            cap_end_color=P["beard_hi"],
+            up_hint=(0.0, 0.0, -1.0),
+        )
+    ft.mark(m, "beard", s_beard)
+
+    # 5) Short Soft Downward Mustache (две короткие пряди вниз — clearly layered ON TOP of upper beard!)
+    # Sweeps cleanly downward & outward from beneath the big potato nose with soft rounded tips!
+    for sx in (-1.0, 1.0):
+        # Positioned proudly IN FRONT of the upper beard surface (-Z) so both locks read crisply
+        mz0 = min(nose_z - 0.005, belly_front_z + 0.045)
+        mz1 = belly_front_z + 0.012
+        mz2 = belly_front_z + 0.002
+        mz3 = belly_front_z + 0.014
+        m_pts: List[Vec3] = [
+            (sx * 0.012, nose_y - 0.032, mz0),
+            (sx * 0.052, nose_y - 0.046, mz1),
+            (sx * 0.086, nose_y - 0.078, mz2),
+            (sx * 0.098, nose_y - 0.112, mz3),
+        ]
+        m_rads: List[Tuple[float, float]] = [
+            (0.024, 0.020),
+            (0.030, 0.025),
+            (0.027, 0.023),
+            (0.020, 0.018),
+        ]
+        add_curved_tube(
+            m,
+            m_pts,
+            m_rads,
+            segments=8,
+            band_colors=[P["beard_hi"], P["beard_hi"], P["beard_main"]],
+            cap_start=True,
+            cap_end=True,
+            cap_start_color=P["beard_root"],
             cap_end_color=P["beard_main"],
             up_hint=(0.0, 0.0, -1.0),
         )
+        # Soft rounded blunt mustache tip (never looks like fangs!)
+        add_ellipsoid(
+            m,
+            center=(sx * 0.099, nose_y - 0.118, mz3 + 0.002),
+            radii=(0.021, 0.019, 0.018),
+            seg_u=7,
+            seg_v=4,
+            color=P["beard_hi"],
+        )
 
-    # 6) Wide-Brimmed Wizard Hat (Ø0.55 m brim, pulled low over forehead/eyes, tall crooked crown)
-    brim_y = head_y + 0.058
-    brim_r = 0.275  # Exact Ø0.55 m!
-    brim_segs = 16
+    # 6) Giant Oversized Gnome Hat (Ø0.62 m wavy brim #262138 + 0.45 m crown #2F2A44 bent DOWN!)
+    s_hat = len(m.positions)
+    brim_r = 0.310  # Exact Ø0.62 m!
+    brim_segs = 20
 
-    # Build thick wavy brim as closed loft of 5 rings around hat base -> outer top -> rim -> outer bot -> inner bot
+    s_brim = len(m.positions)
     brim_rings: List[List[Vec3]] = []
     # (r_frac, y_off_base, front_droop, wave_amp)
     brim_profile = [
-        (0.46, -0.022, -0.015, 0.004),  # inner underside (tucked onto head)
-        (0.84, -0.028, -0.032, 0.012),  # mid underside
-        (1.00, -0.012, -0.044, 0.016),  # outer sharp edge (exact r = 0.275 -> Ø0.55 m)
-        (0.97, +0.008, -0.038, 0.015),  # outer upper bevel
-        (0.50, +0.022, -0.012, 0.005),  # inner crown junction
+        (0.45, -0.022, -0.012, 0.004),  # inner underside tucked cleanly onto head
+        (0.82, -0.028, -0.030, 0.014),  # mid underside
+        (1.00, -0.010, -0.038, 0.018),  # outer wavy edge (exact r = 0.310 -> Ø0.62 m!)
+        (0.96, +0.010, -0.032, 0.016),  # outer upper bevel
+        (0.50, +0.024, -0.010, 0.005),  # inner crown base junction
     ]
     for r_f, y_o, f_drp, w_amp in brim_profile:
         ring: List[Vec3] = []
@@ -730,130 +869,150 @@ def _add_wizard_head_hat_beard(
             ct, st = math.cos(theta), math.sin(theta)
             x = rr * ct
             z = head_z + rr * st
-            # st == -1 is FRONT (-Z): brim pulls low in front over eyes!
+            # st == -1 is FRONT (-Z): brim pulls low over forehead/eyes to shadow them while letting nose & eyes peek!
             front_w = max(0.0, -st)
             back_w = max(0.0, st)
-            wave = w_amp * math.sin(3.0 * theta + 0.4)
-            y = brim_y + y_o + f_drp * (front_w ** 1.2) + 0.016 * back_w + wave
+            # Gentle organic waviness along the outer edge
+            wave = w_amp * (0.65 * math.sin(3.0 * theta + 0.45) + 0.35 * math.cos(5.0 * theta - 0.3))
+            y = brim_y + y_o + f_drp * (front_w ** 1.15) - 0.008 * back_w + wave
             ring.append((x, y, z))
         brim_rings.append(ring)
 
-    # Close brim solidly by capping inner underside & inner top inside head/crown
     m.add_loft_rings(
         brim_rings,
-        [P["hat_deep"], P["hat_deep"], P["hat_main"], P["hat_light"]],
+        [P["hat_brim_deep"], P["hat_brim_deep"], P["hat_brim"], P["hat_brim"]],
         cap_start=True,
         cap_end=True,
-        cap_start_color=P["hat_deep"],
-        cap_end_color=P["hat_main"],
+        cap_start_color=P["hat_brim_deep"],
+        cap_end_color=P["hat_brim"],
     )
+    ft.mark(m, "hat_brim", s_brim)
 
-    # Hatband (#4E4568) around base of crown + small golden/trim buckle facing -Z
-    band_y0 = brim_y + 0.005
+    # Hatband around base of crown (#4E4568) + subtle golden clasp (#E8C15A)
+    band_y0 = brim_y + 0.006
     band_y1 = brim_y + 0.056
     m.add_lathe_y(
-        [(0.145, band_y0), (0.148, band_y0 + 0.025), (0.136, band_y1)],
-        segments=12,
-        band_colors=[P["hat_band"], P["robe_trim"]],
-        center_xz=(0.0, head_z + 0.005),
+        [(0.166, band_y0), (0.170, band_y0 + 0.025), (0.156, band_y1)],
+        segments=14,
+        band_colors=[P["hat_band"], P["robe_dark"]],
+        center_xz=(0.0, head_z + 0.006),
         cap_bottom=True,
         cap_top=True,
-        cap_bottom_color=P["hat_deep"],
-        cap_top_color=P["hat_band"],
+        cap_bottom_color=P["hat_brim_deep"],
+        cap_top_color=P["hat_main"],
     )
-    # Front hat buckle (-Z)
     add_tapered_box(
         m,
-        center=(0.0, band_y0 + 0.026, head_z - 0.146),
-        size_bot=(0.060, 0.018),
-        size_top=(0.056, 0.018),
-        height=0.048,
+        center=(0.0, band_y0 + 0.026, head_z - 0.164),
+        size_bot=(0.054, 0.016),
+        size_top=(0.050, 0.016),
+        height=0.042,
         color=P["robe_gold"],
         rx=0.14,
     )
     add_tapered_box(
         m,
-        center=(0.0, band_y0 + 0.026, head_z - 0.152),
-        size_bot=(0.030, 0.010),
-        size_top=(0.028, 0.010),
-        height=0.024,
-        color=P["hat_deep"],
+        center=(0.0, band_y0 + 0.026, head_z - 0.170),
+        size_bot=(0.026, 0.009),
+        size_top=(0.024, 0.009),
+        height=0.022,
+        color=P["hat_brim_deep"],
         rx=0.14,
     )
 
-    # High crooked pointed wizard hat crown rising to exact `hat_tip_y`
-    c_pts: List[Vec3] = []
-    c_rads: List[Tuple[float, float]] = []
-    n_c = 7
-    # Classic fairy-tale bend: rises slightly back, then crooks stylishly to the left-back
-    for i in range(n_c):
-        t = i / (n_c - 1)  # 0 at brim -> 1 near tip
-        cy = _lerp(brim_y + 0.01, hat_tip_y - 0.022, t)
-        # Gentle S-curve / storybook crook
-        cx = -0.020 * (t ** 2) - 0.058 * max(0.0, t - 0.42) ** 1.4
-        cz = head_z + 0.008 + 0.062 * (t ** 1.5) + 0.045 * max(0.0, t - 0.55) ** 1.5
-        # Subtle mid-crown crease/pinch
-        pinch = 1.0 - 0.08 * math.exp(-((t - 0.52) / 0.12) ** 2)
-        rr = _lerp(0.142, 0.016, t ** 0.92) * pinch
-        c_pts.append((cx, cy, cz))
-        c_rads.append((rr, rr * 0.96))
+    # Tall Crown (0.45 m high on stand) rising to exact `hat_top_y` with BENT-DOWN floppy tip!
+    crown_h = max(0.28, hat_top_y - brim_y)
+    hs = crown_h / 0.450  # 1.0 for standing gnome (0.45 m crown), scaled slightly for seated
+    raw_curve = [
+        # (x_off, y_rel_at_045, z_off, radius)
+        (0.000, 0.004, 0.006, 0.164),
+        (-0.008, 0.092, 0.016, 0.148),
+        (-0.022, 0.184, 0.032, 0.128),
+        (-0.042, 0.276, 0.056, 0.106),
+        (-0.070, 0.352, 0.088, 0.084),
+        (-0.108, 0.396, 0.128, 0.064),  # arch crest: upper rim reaches exact crown_h above brim!
+        (-0.150, 0.388, 0.170, 0.048),  # bending clearly DOWNWARD!
+        (-0.188, 0.346, 0.208, 0.034),  # drooping downward
+        (-0.218, 0.292, 0.238, 0.021),
+        (-0.238, 0.246, 0.258, 0.011),
+    ]
+    c_pts: List[Vec3] = [
+        (xo, brim_y + yr * hs, head_z + zo) for xo, yr, zo, _ in raw_curve
+    ]
+    c_rads: List[Tuple[float, float]] = [(rr, rr * 0.96) for _, _, _, rr in raw_curve]
+    crown_tip = (-0.252, brim_y + 0.210 * hs, head_z + 0.272)
 
-    crown_tip = (c_pts[-1][0] - 0.024, hat_tip_y, c_pts[-1][2] + 0.018)
-    c_seg_cols: List[List[ColorRGB]] = []
-    for band in range(n_c - 1):
-        row = []
-        for j in range(12):
-            row.append(P["hat_main"] if (j + band) % 2 == 0 else P["hat_light"] if band > 3 else P["hat_deep"])
-        c_seg_cols.append(row)
+    crown_segs = 14
+    # Smooth clean fabric shading by height band (NO checkerboard!)
+    c_band_cols = [
+        P["hat_deep"],   # base crease above hatband
+        P["hat_main"],
+        P["hat_main"],
+        P["hat_main"],
+        P["hat_light"],  # upper crest catchlight
+        P["hat_main"],   # arch bend
+        P["hat_main"],   # drooping tip
+        P["hat_deep"],
+        P["hat_deep"],
+    ]
 
+    s_crown = len(m.positions)
     add_curved_tube(
         m,
         c_pts,
         c_rads,
-        segments=12,
-        band_colors=[P["hat_main"]],
-        per_segment_colors=c_seg_cols,
+        segments=crown_segs,
+        band_colors=c_band_cols,
         cap_start=True,
         cap_end=False,
         apex_end=crown_tip,
         cap_start_color=P["hat_deep"],
-        cap_end_color=P["hat_light"],
+        cap_end_color=P["hat_deep"],
         up_hint=(0.0, 0.0, -1.0),
     )
+    # Fine-tune exact crown crest height to hit `hat_top_y` within 1 mm
+    crown_max_y = max(m.positions[i][1] for i in range(s_crown, len(m.positions)))
+    if crown_max_y > brim_y + 0.05:
+        y_scale = (hat_top_y - brim_y) / (crown_max_y - brim_y)
+        for i in range(s_crown, len(m.positions)):
+            px, py, pz = m.positions[i]
+            m.positions[i] = (px, brim_y + (py - brim_y) * y_scale, pz)
+
+    ft.mark(m, "hat", s_hat)
 
 
 def _add_wizard_mitten(
     m: MeshBuilder,
     center: Vec3,
-    scale: float = 1.0,
+    scale: float = 1.32,
     rx: float = 0.0,
     ry: float = 0.0,
     rz: float = 0.0,
     side: float = 1.0,  # +1 for right hand (+X), -1 for left hand (-X)
 ) -> None:
-    """Add a cute low-poly mitten hand («варежка») in warm skin tone #C99A78."""
+    """Add a LARGE chunky gnome mitten hand («крупная варежка») in warm skin tone #C99A78."""
     P = WIZARD_PAL
-    # Main rounded palm/fingers lobe
+    # Big plump rounded palm/fingers lobe
     add_ellipsoid(
         m,
         center=center,
-        radii=(0.042 * scale, 0.036 * scale, 0.056 * scale),
-        seg_u=8,
-        seg_v=5,
-        color=lambda nx, ny, nz, iv, iu: P["skin_hi"] if ny > 0.2 else P["skin_main"],
+        radii=(0.045 * scale, 0.039 * scale, 0.058 * scale),
+        seg_u=10,
+        seg_v=6,
+        color=lambda nx, ny, nz, iv, iu: P["skin_hi"] if ny > 0.25 else P["skin_main"],
         rx=rx,
         ry=ry,
         rz=rz,
     )
-    # Thumb lobe tucked on the inner side (-side in X)
-    thumb_local = (-side * 0.034 * scale, 0.008 * scale, -0.012 * scale)
+    # Chunky thumb lobe tucked on the inner side (-side in X)
+    thumb_local = (-side * 0.036 * scale, 0.010 * scale, -0.014 * scale)
     thumb_pos = _xform_local(thumb_local, center, rx=rx, ry=ry, rz=rz)
     add_ellipsoid(
         m,
         center=thumb_pos,
-        radii=(0.020 * scale, 0.019 * scale, 0.030 * scale),
-        seg_u=6,
-        seg_v=4,
+        radii=(0.023 * scale, 0.022 * scale, 0.032 * scale),
+        seg_u=8,
+        seg_v=5,
         color=P["skin_shade"],
         rx=rx,
         ry=ry + side * 0.45,
@@ -861,148 +1020,229 @@ def _add_wizard_mitten(
     )
 
 
+def _gnome_staff_center_at_y(
+    base_x: float,
+    base_z: float,
+    y: float,
+    shaft_top_y: float = 1.440,
+) -> Vec3:
+    """Return the exact 3D centerline of the slightly curved gnome staff at height `y`.
+    Stays strictly vertical near y = 0 so the grounded base sits 100% flat on min_y = 0."""
+    t = _clamp(y / max(1e-5, shaft_top_y), 0.0, 1.0)
+    # Smoothly ramp curve from 0 at the base (smoothstep^2) so tangent at y = 0 is pure +Y!
+    ramp = (t * t) * (3.0 - 2.0 * t)
+    dx = ramp * (0.032 * math.sin(t * math.pi * 1.35) + 0.010 * math.sin(t * math.pi * 2.6))
+    dz = ramp * (-0.018 * math.sin(t * math.pi * 1.30))
+    return (base_x + dx, y, base_z + dz)
+
+
 def _add_wizard_staff(
     m: MeshBuilder,
-    p_bot: Vec3,
-    p_top: Vec3,
-    crystal_diam: float = 0.12,
-    crystal_height: float = 0.17,
+    ft: FeatureTracker,
+    base_x: float,
+    base_z: float,
+    grip_y: float = 0.650,
+    total_height: float = 1.750,
+    crystal_diam: float = 0.220,
+    crystal_height: float = 0.310,
 ) -> None:
-    """Add a gnarled wooden wizard staff (Ø0.05 m shaft) with wooden prongs & glowing Ø0.12 m crystal.
-    `p_top` is the exact outer tip of the crystal."""
+    """Add a MASSIVE 1.75 m gnarled wooden gnome staff:
+    - Shaft Ø0.07 m (r = 0.035 m) with gentle organic curve & thickened root base at min_y = 0
+    - BIG glowing crystal octahedron Ø0.22 m (#7FE3C0) at the top (apex == total_height)
+    - 3 organic short wooden twigs/offshoots cradling the crystal."""
     P = WIZARD_PAL
-    axis = v_sub(p_top, p_bot)
-    total_len = v_len(axis)
-    w = v_norm(axis)
-    ref = (0.0, 1.0, 0.0) if abs(w[1]) < 0.92 else (1.0, 0.0, 0.0)
-    u = v_norm(v_cross(ref, w))
-    v = v_cross(w, u)
+    s_staff = len(m.positions)
 
-    # Crystal tip sits exactly at `total_len`, center at `total_len - 0.5*crystal_height`
-    crys_center = v_add(p_bot, v_scale(w, total_len - crystal_height * 0.50))
-    shaft_len = max(0.30, total_len - crystal_height * 1.06)
-    n_s = 8
+    # Crystal spans [total_height - crystal_height .. total_height]; center at total_height - 0.5*h
+    crys_center_y = total_height - crystal_height * 0.50
+    shaft_top_y = total_height - crystal_height * 0.96  # ~1.452 m, cradles crystal bottom cleanly
+
+    # --- A) Slightly Curved Wooden Shaft (Ø0.07 m, thickened at ground y = 0) ---
+    n_s = 13
     s_pts: List[Vec3] = []
     s_rads: List[Tuple[float, float]] = []
     for i in range(n_s):
         t = i / (n_s - 1)
-        # Very subtle organic wood crook so it feels hand-carved, not a PVC pipe
-        wobble_u = 0.008 * math.sin(t * math.pi * 2.2)
-        wobble_v = 0.006 * math.sin(t * math.pi * 1.6 + 0.7)
-        pt = v_add(
-            p_bot,
-            v_add(
-                v_scale(w, t * shaft_len),
-                v_add(v_scale(u, wobble_u), v_scale(v, wobble_v)),
-            ),
-        )
-        # Ø0.05 m shaft -> radius 0.025 m, gently flared near top collar & bottom ferrule
-        r = 0.025 * (1.0 + 0.10 * math.sin(t * math.pi * 4.0) * 0.3)
-        if i == 0:
-            r = 0.027
-        elif i == n_s - 1:
-            r = 0.036
+        yy = t * shaft_top_y
+        pt = _gnome_staff_center_at_y(base_x, base_z, yy, shaft_top_y=shaft_top_y)
+        # Base radius: Ø0.07 m -> r = 0.035 m; thickened flared base at ground (r = 0.056 m!)
+        if t < 0.16:
+            u = t / 0.16
+            r = _lerp(0.056, 0.036, u ** 0.72)
+        elif t > 0.86:
+            u = (t - 0.86) / 0.14
+            r = _lerp(0.036, 0.052, u ** 1.15)
+        else:
+            # Subtle natural wood knots/bulges along the Ø0.07 m shaft
+            r = 0.035 * (1.0 + 0.055 * math.sin(t * math.pi * 5.0))
         s_pts.append(pt)
-        s_rads.append((r, r))
+        s_rads.append((r, r * (1.0 + 0.04 * math.cos(i * 1.7))))
 
-    s_cols = [
-        P["staff_deep"] if i == 0 else (P["staff_main"] if i % 2 == 0 else P["staff_light"])
-        for i in range(n_s - 1)
-    ]
+    s_segs = 10
+    s_per_seg: List[List[ColorRGB]] = []
+    for b in range(n_s - 1):
+        row = []
+        for j in range(s_segs):
+            if b == 0:
+                row.append(P["staff_deep"] if j % 2 == 0 else P["staff_dark"])
+            elif b == n_s - 2:
+                row.append(P["staff_dark"] if j % 2 == 0 else P["staff_main"])
+            else:
+                row.append(P["staff_main"] if (j + b) % 2 == 0 else (P["staff_light"] if j % 3 == 0 else P["staff_dark"]))
+        s_per_seg.append(row)
+
     add_curved_tube(
         m,
         s_pts,
         s_rads,
-        segments=8,
-        band_colors=s_cols,
+        segments=s_segs,
+        band_colors=[P["staff_main"]],
+        per_segment_colors=s_per_seg,
         cap_start=True,
         cap_end=True,
         cap_start_color=P["staff_deep"],
         cap_end_color=P["staff_dark"],
+        up_hint=(1.0, 0.0, 0.0),
     )
 
-    # Decorative carved wooden collar below the crystal
-    collar_p0 = v_add(p_bot, v_scale(w, shaft_len - 0.042))
-    collar_p1 = v_add(p_bot, v_scale(w, shaft_len + 0.014))
+    # Subtle gnarled root-foot reinforcement ring sitting 100% flat on ground y = 0.000
+    root_pts = [
+        (base_x, 0.000, base_z),
+        (base_x, 0.035, base_z),
+        (base_x, 0.080, base_z),
+    ]
     add_curved_tube(
         m,
-        [collar_p0, v_add(p_bot, v_scale(w, shaft_len - 0.014)), collar_p1],
-        [0.032, 0.045, 0.037],
+        root_pts,
+        [(0.060, 0.056), (0.053, 0.050), (0.041, 0.040)],
         segments=8,
-        band_colors=[P["staff_dark"], P["robe_gold"]],
+        band_colors=[P["staff_deep"], P["staff_dark"]],
         cap_start=True,
         cap_end=True,
         cap_start_color=P["staff_deep"],
         cap_end_color=P["staff_dark"],
+        up_hint=(1.0, 0.0, 0.0),
     )
 
-    # 4 curved wooden prongs cradling the glowing crystal octahedron
-    for k in range(4):
-        ang = (math.pi * 0.5) * k + math.pi * 0.25
-        dir_r = v_add(v_scale(u, math.cos(ang)), v_scale(v, math.sin(ang)))
-        pr0 = v_add(collar_p1, v_scale(dir_r, 0.022))
-        pr1 = v_add(
-            v_add(p_bot, v_scale(w, shaft_len + crystal_height * 0.34)),
-            v_scale(dir_r, crystal_diam * 0.58),
-        )
-        pr2 = v_add(
-            v_add(p_bot, v_scale(w, shaft_len + crystal_height * 0.66)),
-            v_scale(dir_r, crystal_diam * 0.54),
-        )
-        pr_tip = v_add(
-            v_add(p_bot, v_scale(w, shaft_len + crystal_height * 0.84)),
-            v_scale(dir_r, crystal_diam * 0.38),
-        )
+    # Decorative carved wooden grip bands bracketing the right hand at `grip_y`
+    for dy_ring in (-0.068, +0.068):
+        p0 = _gnome_staff_center_at_y(base_x, base_z, grip_y + dy_ring - 0.014, shaft_top_y=shaft_top_y)
+        p1 = _gnome_staff_center_at_y(base_x, base_z, grip_y + dy_ring, shaft_top_y=shaft_top_y)
+        p2 = _gnome_staff_center_at_y(base_x, base_z, grip_y + dy_ring + 0.014, shaft_top_y=shaft_top_y)
         add_curved_tube(
             m,
-            [pr0, pr1, pr2],
-            [0.014, 0.011, 0.007],
-            segments=5,
-            band_colors=[P["staff_dark"], P["staff_light"]],
+            [p0, p1, p2],
+            [0.036, 0.044, 0.036],
+            segments=8,
+            band_colors=[P["staff_deep"], P["belt_main"]],
+            cap_start=True,
+            cap_end=True,
+            up_hint=(1.0, 0.0, 0.0),
+        )
+
+    # Carved wooden bough collar just below the big crystal
+    top_c = _gnome_staff_center_at_y(base_x, base_z, shaft_top_y, shaft_top_y=shaft_top_y)
+    col_p0 = _gnome_staff_center_at_y(base_x, base_z, shaft_top_y - 0.065, shaft_top_y=shaft_top_y)
+    col_p1 = _gnome_staff_center_at_y(base_x, base_z, shaft_top_y - 0.025, shaft_top_y=shaft_top_y)
+    col_p2 = (top_c[0], shaft_top_y + 0.025, top_c[2])
+    add_curved_tube(
+        m,
+        [col_p0, col_p1, col_p2],
+        [0.046, 0.062, 0.052],
+        segments=10,
+        band_colors=[P["staff_dark"], P["staff_light"]],
+        cap_start=True,
+        cap_end=True,
+        cap_start_color=P["staff_deep"],
+        cap_end_color=P["staff_dark"],
+        up_hint=(1.0, 0.0, 0.0),
+    )
+
+    # --- B) 3 Organic Short Wooden Twigs / Offshoots Around the Ø0.22 m Crystal ---
+    # Each twig sprouts asymmetrically from the staff head & curls around the crystal!
+    twig_specs = [
+        # (angle_rad, base_y_off, radial_reach, tip_h_frac, r_base, has_fork)
+        (0.45, -0.025, crystal_diam * 0.66, 0.72, 0.022, True),   # main curling branch + mini fork
+        (2.55, -0.040, crystal_diam * 0.62, 0.54, 0.020, False),  # shorter opposite gnarly branch
+        (4.55, -0.018, crystal_diam * 0.64, 0.62, 0.019, False),  # third side offshoot
+    ]
+    for ang, by_off, reach, h_frac, rb, has_fork in twig_specs:
+        ca, sa = math.cos(ang), math.sin(ang)
+        # Slight tangential twist so the twigs look like real crooked forest branches
+        ta, tb = -sa, ca
+        p0 = (top_c[0] + ca * 0.032, shaft_top_y + by_off, top_c[2] + sa * 0.032)
+        p1 = (top_c[0] + ca * (reach * 0.78) + ta * 0.015, shaft_top_y + crystal_height * (h_frac * 0.36), top_c[2] + sa * (reach * 0.78) + tb * 0.015)
+        p2 = (top_c[0] + ca * reach + ta * 0.028, shaft_top_y + crystal_height * (h_frac * 0.74), top_c[2] + sa * reach + tb * 0.028)
+        p3 = (top_c[0] + ca * (reach * 0.84) + ta * 0.018, shaft_top_y + crystal_height * (h_frac * 0.94), top_c[2] + sa * (reach * 0.84) + tb * 0.018)
+        tip = (top_c[0] + ca * (reach * 0.74) + ta * 0.012, shaft_top_y + crystal_height * (h_frac * 1.06), top_c[2] + sa * (reach * 0.74) + tb * 0.012)
+        add_curved_tube(
+            m,
+            [p0, p1, p2, p3],
+            [rb, rb * 0.76, rb * 0.56, rb * 0.34],
+            segments=6,
+            band_colors=[P["staff_dark"], P["staff_main"], P["staff_light"]],
             cap_start=True,
             cap_end=False,
-            apex_end=pr_tip,
+            apex_end=tip,
             cap_start_color=P["staff_deep"],
             cap_end_color=P["staff_light"],
         )
+        if has_fork:
+            # Tiny short side-twig offshoot branching outward from p1
+            fp1 = (
+                p1[0] + ca * 0.048 - ta * 0.035,
+                p1[1] + 0.048,
+                p1[2] + sa * 0.048 - tb * 0.035,
+            )
+            ftip = (
+                p1[0] + ca * 0.068 - ta * 0.052,
+                p1[1] + 0.082,
+                p1[2] + sa * 0.068 - tb * 0.052,
+            )
+            add_curved_tube(
+                m,
+                [p1, fp1],
+                [rb * 0.55, rb * 0.28],
+                segments=5,
+                band_colors=[P["staff_main"]],
+                cap_start=True,
+                cap_end=False,
+                apex_end=ftip,
+                cap_start_color=P["staff_dark"],
+                cap_end_color=P["staff_light"],
+            )
 
-    # Align crystal local +Y axis to staff axis `w`
-    c_rx = 0.0
-    c_ry = 0.0
-    c_rz = 0.0
-    if abs(w[1]) < 0.99:
-        horiz = math.hypot(w[0], w[2])
-        c_rz = -math.atan2(horiz, w[1])
-        c_ry = math.atan2(-w[2], w[0])
-
+    # --- C) LARGE Glowing Crystal Octahedron (Ø0.22 m, #7FE3C0) ---
+    s_crys = len(m.positions)
     add_crystal_octahedron(
         m,
-        center=crys_center,
+        center=(top_c[0], crys_center_y, top_c[2]),
         diameter=crystal_diam,
         height=crystal_height,
-        rx=c_rx,
-        ry=c_ry,
-        rz=c_rz,
+        rx=0.0,
+        ry=0.22,
+        rz=0.0,
     )
+    ft.mark(m, "crystal", s_crys)
+    ft.mark(m, "staff", s_staff)
 
 
 def _add_wizard_capelet(
     m: MeshBuilder,
     shoulder_y: float,
     center_z: float = 0.0,
-    radius_bot: float = 0.275,
-    radius_top: float = 0.140,
-    height: float = 0.19,
+    radius_bot: float = 0.265,
+    radius_top: float = 0.145,
+    height: float = 0.145,
 ) -> None:
-    """Add a scalloped layered wizard shoulder mantle / capelet."""
+    """Add a wide scalloped gnome shoulder mantle / capelet."""
     P = WIZARD_PAL
-    segs = 14
+    segs = 16
     rings: List[List[Vec3]] = []
-    # (t_h, r_factor, y_scallop)
     steps = [
-        (0.00, 1.00, 0.016),
-        (0.22, 0.96, 0.010),
-        (0.65, 0.78, 0.004),
+        (0.00, 1.00, 0.014),
+        (0.28, 0.95, 0.008),
+        (0.68, 0.78, 0.003),
         (1.00, 0.50, 0.000),
     ]
     for t_h, r_f, sc in steps:
@@ -1015,9 +1255,8 @@ def _add_wizard_capelet(
         for j in range(segs):
             theta = -(2.0 * math.pi * j) / segs
             ct, st = math.cos(theta), math.sin(theta)
-            # Slightly narrower in Z than X for natural shoulders
             x = rr * ct * 1.06
-            z = center_z + rr * st * 0.90
+            z = center_z + rr * st * 0.92
             scallop = sc * math.cos(8.0 * theta)
             y = shoulder_y - height * (1.0 - t_h) + scallop
             ring.append((x, y, z))
@@ -1045,47 +1284,58 @@ def _add_wizard_capelet(
 
 
 # ---------------------------------------------------------------------------
-# 1) wizard_stand — Колдун (стоит), высота до верха шляпы 1.55 м (~3200 tris)
+# 1) wizard_stand — Гном-колдун (стоит): тело ~0.95 м, до шляпы 1.25 м, посох 1.75 м
 # ---------------------------------------------------------------------------
 
 def make_wizard_stand() -> Tuple[MeshBuilder, FeatureTracker]:
-    """Standing wizard: 8-sided uneven hem cone robe, wide Ø0.55 m hat pulled low,
-    glowing eyes + nose peeking out in -Z, long beard + 2 mustache braids, wide sleeves,
-    mitten hands, arms slightly abducted, vertical staff Ø0.05 m + Ø0.12 m crystal in right hand (+X)."""
+    """Standing dwarf/gnome wizard:
+    - Tiny stout proportions (body ~0.95 m, hat top 1.25 m; head+hat = half of height)
+    - Wide flared Ø0.55 m robe to the ground with 10 sculpted folds, uneven hem, #E8C15A buckle
+    - Almost hidden tiny boot tips, short arms with LARGE mittens (right hand at y = 0.65 m)
+    - Oversized Ø0.62 m wavy hat (#262138 brim, 0.45 m #2F2A44 crown with bent-DOWN tip)
+    - Shadowed face with Ø0.10 m potato nose + two Ø0.03 m glowing eye spots (#E8E0A0)
+    - Volumetric 3D forked beard protruding 0.10-0.12 m in -Z + short downward mustache
+    - MASSIVE 1.75 m wooden staff (Ø0.07 m, thickened at ground, Ø0.22 m crystal + 3 twigs)."""
     m = MeshBuilder("WizardStand")
     ft = FeatureTracker()
     P = WIZARD_PAL
 
-    # --- A) 8-Sided Cone Robe with Slightly Uneven Hem (y = 0.00 .. 0.96) ---
-    robe_segs = 8
-    # (y, rx, rz, hem_wave_amp)
+    # --- A) Flared 10-Fold Robe to Ground (bottom Ø0.55 m, uneven hem, short & wide) ---
+    s_robe = len(m.positions)
+    n_folds = 10
+    robe_segs = n_folds * 2  # 20 vertices: 10 ridges + 10 valleys!
+    # (y, r_ridge, r_valley, hem_w)
     robe_levels = [
-        (0.008, 0.315, 0.305, 0.014),  # bottom uneven hem
-        (0.065, 0.302, 0.292, 0.008),  # trim band top
-        (0.200, 0.275, 0.262, 0.005),
-        (0.360, 0.242, 0.228, 0.003),
-        (0.520, 0.208, 0.192, 0.002),
-        (0.620, 0.184, 0.168, 0.000),  # waist pinch
-        (0.740, 0.204, 0.182, 0.000),  # chest
-        (0.860, 0.214, 0.178, 0.000),  # upper chest/shoulders
-        (0.960, 0.135, 0.128, 0.000),  # neck collar
+        (0.006, 0.275, 0.240, 1.00),  # bottom uneven hem: max radius 0.275 -> exact Ø0.55 m!
+        (0.068, 0.268, 0.236, 0.65),  # decorative hem trim band
+        (0.165, 0.254, 0.228, 0.30),
+        (0.270, 0.236, 0.218, 0.10),
+        (0.365, 0.212, 0.204, 0.00),  # waist under belt
+        (0.455, 0.222, 0.216, 0.00),  # stout gnome belly/chest
+        (0.555, 0.216, 0.212, 0.00),  # wide gnome shoulders
+        (0.635, 0.140, 0.138, 0.00),  # neck collar
+    ]
+    # Uneven scalloped hem offsets (min reaches exact 0.000!)
+    hem_y_pattern = [
+        -0.006, +0.012, -0.004, +0.018, -0.006,
+        +0.010, -0.003, +0.016, -0.006, +0.011,
+        -0.005, +0.015, -0.006, +0.009, -0.004,
+        +0.017, -0.006, +0.012, -0.003, +0.014,
     ]
     robe_rings: List[List[Vec3]] = []
-    # Slight asymmetric uneven hem offsets for each of the 8 robe corners
-    hem_y_offsets = [-0.008, +0.010, -0.005, +0.014, -0.008, +0.008, -0.004, +0.012]
-    hem_r_factors = [1.04, 0.97, 1.03, 0.96, 1.05, 0.98, 1.02, 0.97]
-
-    for li, (ry, rx, rz, w_amp) in enumerate(robe_levels):
+    for li, (ry, r_hi, r_lo, hw) in enumerate(robe_levels):
         ring: List[Vec3] = []
-        w_t = max(0.0, 1.0 - li / 3.0)
         for j in range(robe_segs):
-            # Offset by pi/8 so flat faces face straight front (-Z) & back (+Z)
-            theta = math.pi / 8.0 - (2.0 * math.pi * j) / robe_segs
-            rf = 1.0 + (hem_r_factors[j] - 1.0) * w_t
-            x = rx * rf * math.cos(theta)
-            z = rz * rf * math.sin(theta)
-            y = ry + (hem_y_offsets[j] * w_t if li <= 2 else 0.0)
-            y = max(0.0, y)
+            theta = -(2.0 * math.pi * j) / robe_segs
+            is_ridge = (j % 2 == 0)
+            rr = r_hi if is_ridge else r_lo
+            # Slight organic asymmetry on lower skirt
+            asym = 1.0 + hw * 0.025 * math.sin(3.0 * theta + 0.5)
+            x = rr * asym * math.cos(theta)
+            # Slightly narrower in Z at upper torso, round Ø0.55 m at bottom hem
+            z_ratio = _lerp(1.00, 0.88, _clamp((ry - 0.15) / 0.45, 0.0, 1.0))
+            z = rr * asym * z_ratio * math.sin(theta)
+            y = max(0.0, ry + hem_y_pattern[j] * hw)
             ring.append((x, y, z))
         robe_rings.append(ring)
 
@@ -1094,12 +1344,13 @@ def make_wizard_stand() -> Tuple[MeshBuilder, FeatureTracker]:
         row = []
         for j in range(robe_segs):
             if b == 0:
-                # Decorative lower hem trim band
                 row.append(P["robe_trim"] if j % 2 == 0 else P["robe_light"])
-            elif b == 4:
-                row.append(P["robe_mid"] if j % 2 == 0 else P["robe_dark"])
+            elif b >= 4:
+                # Clean stout upper torso in #3A3550 / #4E4568 (no checkerboard)
+                row.append(P["robe_light"] if b == 5 else P["robe_dark"])
             else:
-                row.append(P["robe_dark"] if j % 2 == 0 else P["robe_light"])
+                # Crisp light/shadow contrast on the 10 vertical drapery folds!
+                row.append(P["robe_light"] if j % 2 == 0 else P["robe_dark"])
         robe_per_seg.append(row)
 
     m.add_loft_rings(
@@ -1111,108 +1362,65 @@ def make_wizard_stand() -> Tuple[MeshBuilder, FeatureTracker]:
         cap_start_color=P["robe_deep"],
         cap_end_color=P["robe_deep"],
     )
+    ft.mark(m, "torso", s_robe)
 
-    # 8 sculpted drapery fold ridges running down the lower robe (gives cloth volume!)
-    for j in range(robe_segs):
-        theta = math.pi / 8.0 - (2.0 * math.pi * j) / robe_segs + math.pi / 8.0
-        ct, st = math.cos(theta), math.sin(theta)
-        f_pts = [
-            (0.186 * ct, 0.56, 0.172 * st),
-            (0.245 * ct, 0.30, 0.232 * st),
-            (0.306 * ct, 0.024, 0.296 * st),
-        ]
-        add_curved_tube(
-            m,
-            f_pts,
-            [0.014, 0.026, 0.026],
-            segments=5,
-            band_colors=[
-                P["robe_mid"] if j % 2 == 0 else P["robe_dark"],
-                P["robe_light"] if j % 2 == 0 else P["robe_mid"],
-            ],
-            cap_start=True,
-            cap_end=True,
-            cap_start_color=P["robe_deep"],
-            cap_end_color=P["robe_deep"],
-        )
-
-    # Two sturdy rounded boots peeking out slightly under the front hem (-Z), grounded at y=0
+    # Almost-hidden tiny boot tips barely peeking out under the front hem (-Z), grounded at y = 0
     for sx in (-1.0, 1.0):
         add_ellipsoid(
             m,
-            center=(sx * 0.105, 0.042, -0.245),
-            radii=(0.056, 0.042, 0.092),
+            center=(sx * 0.095, 0.028, -0.220),
+            radii=(0.044, 0.028, 0.058),
             seg_u=8,
-            seg_v=5,
+            seg_v=4,
             color=lambda nx, ny, nz, iv, iu: P["boot_dark"] if ny < -0.2 else P["boot_main"],
-            ry=sx * -0.15,
+            ry=sx * -0.14,
         )
 
-    # --- B) Waist Belt / Sash + Hanging Front Robe Stole + Belt Pouch ---
-    m.add_lathe_y(
-        [(0.194, 0.575), (0.208, 0.605), (0.208, 0.642), (0.194, 0.662)],
-        segments=12,
-        band_colors=[P["robe_deep"], P["robe_trim"], P["robe_deep"]],
-        cap_bottom=True,
-        cap_top=True,
-        cap_bottom_color=P["robe_deep"],
-        cap_top_color=P["robe_deep"],
-    )
-    # Front golden belt clasp (-Z)
-    add_tapered_box(
-        m,
-        center=(0.0, 0.622, -0.208),
-        size_bot=(0.068, 0.022),
-        size_top=(0.068, 0.022),
-        height=0.056,
-        color=P["robe_gold"],
-    )
-    # Hanging front embroidered sash tab draping down over lower robe (-Z)
-    stole_pts = [
-        (0.0, 0.590, -0.204),
-        (0.0, 0.340, -0.256),
-        (0.0, 0.085, -0.312),
-    ]
-    add_curved_tube(
-        m,
-        stole_pts,
-        [(0.042, 0.015), (0.050, 0.015), (0.058, 0.014)],
-        segments=6,
-        band_colors=[P["robe_trim"], P["robe_gold"]],
-        cap_start=True,
-        cap_end=True,
-        cap_start_color=P["robe_deep"],
-        cap_end_color=P["robe_gold"],
-        up_hint=(1.0, 0.0, 0.0),
-    )
-    # Small magic pouch hanging on left hip (-X)
+    # --- B) Belt with Golden Buckle (#E8C15A) + Cozy Left-Hip Belt Pouch ---
+    _add_belt_with_gold_buckle(m, belt_y=0.350, radius_x=0.222, radius_z=0.205, center_z=0.0)
     add_ellipsoid(
         m,
-        center=(-0.215, 0.520, -0.045),
-        radii=(0.048, 0.062, 0.052),
+        center=(-0.228, 0.290, -0.050),
+        radii=(0.046, 0.056, 0.048),
         seg_u=8,
         seg_v=5,
-        color=lambda nx, ny, nz, iv, iu: P["staff_light"] if ny > 0.3 else P["staff_dark"],
+        color=lambda nx, ny, nz, iv, iu: P["staff_light"] if ny > 0.25 else P["staff_dark"],
         rz=0.14,
     )
 
-    # --- C) Layered Shoulder Capelet ---
-    _add_wizard_capelet(m, shoulder_y=0.955, center_z=0.0, radius_bot=0.275, radius_top=0.142, height=0.185)
+    # --- C) Layered Gnome Shoulder Mantle / Capelet ---
+    _add_wizard_capelet(m, shoulder_y=0.635, center_z=0.0, radius_bot=0.268, radius_top=0.145, height=0.145)
 
-    # --- D) Arms with Wide Bell Sleeves & Mitten Hands (slightly abducted neutral pose) ---
-    # Left arm (-X): abducted ~28 deg away from torso, relaxed open mitten
+    # --- D) Staff Position & GIANT 1.75 m Gnarled Staff ---
+    # Placed cleanly outside the Ø0.62 m hat brim (distance ~0.41 m > 0.31 + 0.035 m)
+    staff_base_x = 0.365
+    staff_base_z = -0.145
+    grip_y = 0.650
+    _add_wizard_staff(
+        m,
+        ft=ft,
+        base_x=staff_base_x,
+        base_z=staff_base_z,
+        grip_y=grip_y,
+        total_height=1.750,
+        crystal_diam=0.220,
+        crystal_height=0.310,
+    )
+    grip_pt = _gnome_staff_center_at_y(staff_base_x, staff_base_z, grip_y, shaft_top_y=1.750 - 0.310 * 0.96)
+
+    # --- E) Short Stubby Arms + BIG Chunky Mittens (Right Hand Grips Staff at y = 0.65 m!) ---
+    # Left short arm (-X)
     l_arm_pts = [
-        (-0.185, 0.875, 0.005),
-        (-0.275, 0.785, -0.020),
-        (-0.335, 0.675, -0.058),
-        (-0.365, 0.565, -0.095),
+        (-0.190, 0.580, 0.000),
+        (-0.262, 0.525, -0.040),
+        (-0.296, 0.460, -0.082),
     ]
     add_curved_tube(
         m,
         l_arm_pts,
-        [(0.068, 0.066), (0.078, 0.074), (0.096, 0.088), (0.114, 0.104)],
-        segments=8,
-        band_colors=[P["robe_dark"], P["robe_light"], P["robe_trim"]],
+        [(0.068, 0.066), (0.080, 0.076), (0.098, 0.090)],
+        segments=9,
+        band_colors=[P["robe_dark"], P["robe_trim"]],
         cap_start=True,
         cap_end=True,
         cap_start_color=P["robe_deep"],
@@ -1221,63 +1429,56 @@ def make_wizard_stand() -> Tuple[MeshBuilder, FeatureTracker]:
     )
     _add_wizard_mitten(
         m,
-        center=(-0.375, 0.515, -0.115),
-        scale=1.0,
-        rx=0.45,
-        ry=-0.20,
-        rz=-0.22,
+        center=(-0.312, 0.418, -0.105),
+        scale=1.32,
+        rx=0.42,
+        ry=-0.18,
+        rz=-0.20,
         side=-1.0,
     )
 
-    # Right arm (+X): abducted & reaching slightly forward (-Z) to hold vertical staff!
-    staff_x = 0.365
-    staff_z = -0.145
+    # Right short arm (+X) reaching out & slightly up to grip the giant staff at EXACT y = 0.65 m!
     r_arm_pts = [
-        (+0.185, 0.875, 0.005),
-        (+0.275, 0.805, -0.032),
-        (+0.330, 0.745, -0.082),
-        (+0.352, 0.735, -0.118),
+        (+0.190, 0.585, 0.000),
+        (+0.268, 0.608, -0.056),
+        (grip_pt[0] - 0.036, grip_pt[1] - 0.008, grip_pt[2] + 0.024),
     ]
     add_curved_tube(
         m,
         r_arm_pts,
-        [(0.068, 0.066), (0.078, 0.074), (0.096, 0.088), (0.110, 0.100)],
-        segments=8,
-        band_colors=[P["robe_dark"], P["robe_light"], P["robe_trim"]],
+        [(0.068, 0.066), (0.080, 0.076), (0.096, 0.088)],
+        segments=9,
+        band_colors=[P["robe_dark"], P["robe_trim"]],
         cap_start=True,
         cap_end=True,
         cap_start_color=P["robe_deep"],
         cap_end_color=P["robe_deep"],
         up_hint=(0.0, 1.0, 0.0),
     )
+    s_rhand = len(m.positions)
     _add_wizard_mitten(
         m,
-        center=(staff_x, 0.735, staff_z + 0.004),
-        scale=1.02,
+        center=(grip_pt[0] - 0.004, grip_pt[1], grip_pt[2] + 0.004),
+        scale=1.35,
         rx=0.05,
-        ry=0.18,
-        rz=0.10,
+        ry=0.22,
+        rz=0.08,
         side=+1.0,
     )
+    ft.mark(m, "right_hand", s_rhand)
 
-    # --- E) Vertical Staff in Right Hand (+X), taller than head (head top ~1.18, staff top 1.545) ---
-    _add_wizard_staff(
-        m,
-        p_bot=(staff_x, 0.000, staff_z),
-        p_top=(staff_x, 1.545, staff_z),
-        crystal_diam=0.12,
-        crystal_height=0.17,
-    )
-
-    # --- F) Head, Face (nose + glowing eyes in -Z), Beard, Mustache Braids, Hat (tip at 1.55 m) ---
+    # --- F) Gnome Head, Potato Nose, Glowing Eyes, Volumetric Forked Beard, Giant Hat (1.25 m!) ---
+    # Chest front surface at y = 0.45 is z ≈ -0.195 -> beard front at z = -0.310 (+0.115 m protrusion!)
     _add_wizard_head_hat_beard(
         m,
         ft=ft,
-        head_y=1.035,
+        head_y=0.725,
         head_z=-0.005,
-        hat_tip_y=1.550,
-        beard_bottom_y=0.560,
-        beard_forward_z=-0.045,
+        brim_y=0.800,
+        hat_top_y=1.250,
+        beard_bottom_y=0.382,
+        head_scale=1.0,
+        beard_protrude_z=-0.310,
     )
 
     m.ground_to_zero(center_xz=True)
@@ -1286,56 +1487,49 @@ def make_wizard_stand() -> Tuple[MeshBuilder, FeatureTracker]:
 
 
 # ---------------------------------------------------------------------------
-# 2) wizard_sit — Колдун (сидит), 0.90 × 1.05 × 0.80 м (~3000 tris)
+# 2) wizard_sit — Гном-колдун (сидит на пне): до шляпы 0.85 м, посох вертикально 1.75 м
 # ---------------------------------------------------------------------------
 
 def make_wizard_sit() -> Tuple[MeshBuilder, FeatureTracker]:
-    """Sitting wizard: sits on a flat surface (as if on a stump), horizontal thighs,
-    vertical shins down to grounded boots (min_y = 0), straight upright back,
-    staff lying horizontally across knees with both mitten hands resting on it,
-    same iconic silhouette & Ø0.55 m hat up to 1.05 m."""
+    """Sitting dwarf/gnome wizard (as if perched on a stump):
+    - Short legs dangling down in front (-Z), straight upright back, flat seated underside
+    - Hat top at exact 0.85 m (same Ø0.62 m wavy brim & bent-down crown!)
+    - Same big Ø0.10 m potato nose, Ø0.03 m glowing eyes, volumetric forked beard (+0.11 m in -Z)
+    - Vertical GIANT 1.75 m wooden staff in right hand, resting on ground (min_y = 0)
+    - Facing -Z, min_y = 0, centered X/Z = 0."""
     m = MeshBuilder("WizardSit")
     ft = FeatureTracker()
     P = WIZARD_PAL
 
-    # Coordinate layout (facing -Z):
-    # - Boots rest solidly on ground: y = 0.00 .. 0.075, z ≈ -0.29
-    # - Shins vertical: y = 0.05 .. 0.27, z ≈ -0.25
-    # - Flat seated hip underside (for sitting on a stump): y = 0.17, z = -0.14 .. +0.20
-    # - Horizontal thighs: y = 0.23, z = +0.06 -> -0.25
-    # - Straight upright torso: y = 0.22 .. 0.60, z ≈ +0.07
-    # - Head center: y = 0.655, z ≈ +0.06
-    # - Hat brim Ø0.55 m: y = 0.71, hat tip: y = 1.050 m!
-    # - Staff horizontally across knees at y = 0.315, z = -0.215, x = -0.45 .. +0.45 (width 0.90 m!)
+    torso_z = 0.055
+    seat_y = 0.148
 
-    torso_z = 0.075
-    seat_y = 0.175
-
-    # --- A) Seated Robe Base (flat underside at seat_y, 8-sided drape behind hips) ---
-    hip_segs = 8
+    # --- A) Seated Stout Gnome Torso & Hip Robe (flat seat underside at seat_y, straight back) ---
+    s_torso = len(m.positions)
+    hip_segs = 16
     hip_levels = [
-        (seat_y, 0.245, 0.200),
-        (0.240, 0.252, 0.205),
-        (0.320, 0.210, 0.178),
-        (0.400, 0.186, 0.165),  # waist
-        (0.490, 0.200, 0.174),  # chest
-        (0.565, 0.205, 0.168),  # shoulders
-        (0.625, 0.132, 0.125),  # neck
+        (seat_y, 0.236, 0.195),
+        (0.195, 0.240, 0.198),
+        (0.250, 0.214, 0.184),  # waist under belt
+        (0.320, 0.218, 0.186),  # stout chest
+        (0.375, 0.206, 0.175),  # shoulders
+        (0.415, 0.135, 0.128),  # neck collar
     ]
     hip_rings: List[List[Vec3]] = []
     for li, (ry, rx, rz) in enumerate(hip_levels):
         ring: List[Vec3] = []
+        fold_w = max(0.0, 1.0 - li / 2.5)
         for j in range(hip_segs):
-            theta = math.pi / 8.0 - (2.0 * math.pi * j) / hip_segs
-            x = rx * math.cos(theta)
-            # Extend slightly backward in +Z at the seated hips for a flat stump-sitting base
-            z_bias = 0.035 * max(0.0, 1.0 - li / 2.5) if math.sin(theta) > 0 else 0.0
-            z = torso_z + (rz + z_bias) * math.sin(theta)
+            theta = -(2.0 * math.pi * j) / hip_segs
+            fold = 1.0 + fold_w * (0.045 if j % 2 == 0 else -0.045)
+            x = rx * fold * math.cos(theta)
+            z_back = 0.030 * fold_w if math.sin(theta) > 0 else 0.0
+            z = torso_z + (rz * fold + z_back) * math.sin(theta)
             ring.append((x, ry, z))
         hip_rings.append(ring)
 
     hip_per_seg = [
-        [P["robe_dark"] if j % 2 == 0 else P["robe_light"] for j in range(hip_segs)]
+        [P["robe_light"] if j % 2 == 0 else P["robe_dark"] for j in range(hip_segs)]
         for _ in range(len(hip_levels) - 1)
     ]
     m.add_loft_rings(
@@ -1347,19 +1541,20 @@ def make_wizard_sit() -> Tuple[MeshBuilder, FeatureTracker]:
         cap_start_color=P["robe_deep"],
         cap_end_color=P["robe_deep"],
     )
+    ft.mark(m, "torso", s_torso)
 
-    # Back robe skirt resting neatly on the flat seat plane (+Z, extending to z ≈ +0.39)
+    # Back robe hem draped smoothly behind the seated hips (+Z) on the stump plane
     skirt_back_pts = [
-        (0.0, seat_y + 0.06, torso_z + 0.10),
-        (0.0, seat_y + 0.04, torso_z + 0.21),
-        (0.0, seat_y + 0.02, torso_z + 0.31),
+        (0.0, seat_y + 0.056, torso_z + 0.085),
+        (0.0, seat_y + 0.044, torso_z + 0.165),
+        (0.0, seat_y + 0.032, torso_z + 0.220),
     ]
     add_curved_tube(
         m,
         skirt_back_pts,
-        [(0.240, 0.055), (0.255, 0.040), (0.215, 0.022)],
-        segments=8,
-        band_colors=[P["robe_light"], P["robe_trim"]],
+        [(0.232, 0.052), (0.222, 0.040), (0.175, 0.028)],
+        segments=10,
+        band_colors=[P["robe_dark"], P["robe_light"]],
         cap_start=True,
         cap_end=True,
         cap_start_color=P["robe_deep"],
@@ -1367,18 +1562,18 @@ def make_wizard_sit() -> Tuple[MeshBuilder, FeatureTracker]:
         up_hint=(0.0, 1.0, 0.0),
     )
 
-    # --- B) Horizontal Thighs + Vertical Shins + Draped Knee Robe + Grounded Boots ---
+    # --- B) Short Gnome Legs Dangling Down in Front (-Z) ---
     for sx in (-1.0, 1.0):
-        # Horizontal thigh wrapped in robe cloth (from hip to knee in -Z)
+        # Short horizontal thigh in robe
         thigh_pts = [
-            (sx * 0.115, 0.235, torso_z - 0.02),
-            (sx * 0.125, 0.240, -0.095),
-            (sx * 0.130, 0.240, -0.225),
+            (sx * 0.105, seat_y + 0.044, torso_z - 0.010),
+            (sx * 0.114, seat_y + 0.044, -0.075),
+            (sx * 0.118, seat_y + 0.036, -0.175),
         ]
         add_curved_tube(
             m,
             thigh_pts,
-            [(0.095, 0.072), (0.092, 0.070), (0.088, 0.068)],
+            [(0.090, 0.066), (0.086, 0.064), (0.080, 0.060)],
             segments=8,
             band_colors=[P["robe_dark"], P["robe_light"]],
             cap_start=True,
@@ -1387,25 +1582,25 @@ def make_wizard_sit() -> Tuple[MeshBuilder, FeatureTracker]:
             cap_end_color=P["robe_mid"],
             up_hint=(0.0, 1.0, 0.0),
         )
-        # Rounded knee cap
+        # Rounded knee
         add_ellipsoid(
             m,
-            center=(sx * 0.130, 0.238, -0.235),
-            radii=(0.088, 0.072, 0.076),
+            center=(sx * 0.118, seat_y + 0.032, -0.184),
+            radii=(0.080, 0.064, 0.068),
             seg_u=8,
             seg_v=5,
             color=P["robe_light"] if sx > 0 else P["robe_mid"],
         )
-        # Vertical shin draped in robe down to ankle
+        # Short vertical shin hanging DOWN (dangling!)
         shin_pts = [
-            (sx * 0.130, 0.230, -0.242),
-            (sx * 0.126, 0.145, -0.252),
-            (sx * 0.124, 0.062, -0.258),
+            (sx * 0.118, seat_y + 0.022, -0.192),
+            (sx * 0.116, 0.115, -0.200),
+            (sx * 0.115, 0.066, -0.206),
         ]
         add_curved_tube(
             m,
             shin_pts,
-            [(0.082, 0.078), (0.086, 0.080), (0.092, 0.084)],
+            [(0.074, 0.072), (0.078, 0.074), (0.082, 0.076)],
             segments=8,
             band_colors=[P["robe_dark"], P["robe_trim"]],
             cap_start=True,
@@ -1414,29 +1609,30 @@ def make_wizard_sit() -> Tuple[MeshBuilder, FeatureTracker]:
             cap_end_color=P["robe_deep"],
             up_hint=(0.0, 0.0, -1.0),
         )
-        # Boot resting squarely at y = 0.00!
+        # Cute stubby gnome boot dangling down above ground (y ≈ 0.032 .. 0.088 m)
         add_ellipsoid(
             m,
-            center=(sx * 0.126, 0.042, -0.312),
-            radii=(0.056, 0.042, 0.092),
+            center=(sx * 0.116, 0.056, -0.244),
+            radii=(0.050, 0.034, 0.074),
             seg_u=8,
             seg_v=5,
             color=lambda nx, ny, nz, iv, iu: P["boot_dark"] if ny < -0.2 else P["boot_main"],
-            ry=sx * -0.14,
+            rx=-0.26,  # toes drooping slightly downward as feet dangle!
+            ry=sx * -0.12,
         )
 
-    # Central lap robe fold connecting left & right knees/shins cleanly
+    # Draped central lap robe hanging down between the dangling legs
     lap_pts = [
-        (0.0, 0.252, torso_z - 0.06),
-        (0.0, 0.248, -0.155),
-        (0.0, 0.205, -0.245),
-        (0.0, 0.075, -0.262),
+        (0.0, seat_y + 0.060, torso_z - 0.050),
+        (0.0, seat_y + 0.052, -0.125),
+        (0.0, seat_y + 0.015, -0.198),
+        (0.0, 0.078, -0.212),
     ]
     add_curved_tube(
         m,
         lap_pts,
-        [(0.145, 0.048), (0.140, 0.045), (0.142, 0.040), (0.150, 0.036)],
-        segments=7,
+        [(0.135, 0.044), (0.130, 0.042), (0.132, 0.038), (0.140, 0.034)],
+        segments=8,
         band_colors=[P["robe_mid"], P["robe_dark"], P["robe_trim"]],
         cap_start=True,
         cap_end=True,
@@ -1445,89 +1641,106 @@ def make_wizard_sit() -> Tuple[MeshBuilder, FeatureTracker]:
         up_hint=(0.0, 1.0, 0.0),
     )
 
-    # --- C) Belt / Sash & Shoulder Capelet ---
-    m.add_lathe_y(
-        [(0.190, 0.375), (0.204, 0.398), (0.204, 0.428), (0.190, 0.446)],
-        segments=12,
-        band_colors=[P["robe_deep"], P["robe_trim"], P["robe_deep"]],
-        center_xz=(0.0, torso_z),
-        cap_bottom=True,
-        cap_top=True,
-    )
-    add_tapered_box(
-        m,
-        center=(0.0, 0.412, torso_z - 0.192),
-        size_bot=(0.064, 0.020),
-        size_top=(0.064, 0.020),
-        height=0.050,
-        color=P["robe_gold"],
-    )
-    # Small magic pouch on left hip
+    # --- C) Belt with Golden Buckle (#E8C15A), Left Pouch & Shoulder Capelet ---
+    _add_belt_with_gold_buckle(m, belt_y=0.242, radius_x=0.220, radius_z=0.190, center_z=torso_z)
     add_ellipsoid(
         m,
-        center=(-0.220, 0.315, torso_z - 0.020),
-        radii=(0.045, 0.054, 0.048),
+        center=(-0.225, 0.215, torso_z - 0.030),
+        radii=(0.042, 0.048, 0.044),
         seg_u=8,
         seg_v=5,
         color=lambda nx, ny, nz, iv, iu: P["staff_light"] if ny > 0.2 else P["staff_dark"],
         rz=0.16,
     )
+    _add_wizard_capelet(m, shoulder_y=0.415, center_z=torso_z, radius_bot=0.258, radius_top=0.138, height=0.125)
 
-    _add_wizard_capelet(m, shoulder_y=0.618, center_z=torso_z, radius_bot=0.268, radius_top=0.138, height=0.165)
-
-    # --- D) Staff Lying Horizontally Across Knees (total X = 0.90 m!) ---
-    staff_y = 0.318
-    staff_z = -0.205
-    # Shaft runs left (-X) to right (+X) with crystal glowing on the right (+X) end!
+    # --- D) Vertical GIANT 1.75 m Staff in Right Hand, Resting on Ground (min_y = 0) ---
+    staff_base_x = 0.365
+    staff_base_z = -0.105
+    grip_y = 0.405
     _add_wizard_staff(
         m,
-        p_bot=(-0.450, staff_y, staff_z),
-        p_top=(+0.450, staff_y, staff_z),
-        crystal_diam=0.12,
-        crystal_height=0.17,
+        ft=ft,
+        base_x=staff_base_x,
+        base_z=staff_base_z,
+        grip_y=grip_y,
+        total_height=1.750,
+        crystal_diam=0.220,
+        crystal_height=0.310,
+    )
+    grip_pt = _gnome_staff_center_at_y(staff_base_x, staff_base_z, grip_y, shaft_top_y=1.750 - 0.310 * 0.96)
+
+    # --- E) Short Arms + BIG Chunky Mittens ---
+    # Left short arm (-X): resting cozily on left knee/lap
+    l_arm_pts = [
+        (-0.185, 0.368, torso_z - 0.005),
+        (-0.242, 0.312, torso_z - 0.088),
+        (-0.205, 0.268, -0.115),
+    ]
+    add_curved_tube(
+        m,
+        l_arm_pts,
+        [(0.064, 0.062), (0.076, 0.072), (0.092, 0.084)],
+        segments=9,
+        band_colors=[P["robe_dark"], P["robe_trim"]],
+        cap_start=True,
+        cap_end=True,
+        cap_start_color=P["robe_deep"],
+        cap_end_color=P["robe_deep"],
+        up_hint=(0.0, 1.0, 0.0),
+    )
+    _add_wizard_mitten(
+        m,
+        center=(-0.168, 0.248, -0.155),
+        scale=1.28,
+        rx=-0.30,
+        ry=0.25,
+        rz=-0.12,
+        side=-1.0,
     )
 
-    # --- E) Both Wide Bell Sleeves & Mitten Hands Resting on the Staff ---
-    for sx in (-1.0, 1.0):
-        hand_x = sx * 0.165
-        arm_pts = [
-            (sx * 0.180, 0.555, torso_z - 0.005),
-            (sx * 0.235, 0.465, torso_z - 0.095),
-            (sx * 0.215, 0.382, -0.105),
-            (sx * 0.175, 0.342, staff_z + 0.032),
-        ]
-        add_curved_tube(
-            m,
-            arm_pts,
-            [(0.064, 0.062), (0.074, 0.070), (0.090, 0.082), (0.100, 0.090)],
-            segments=8,
-            band_colors=[P["robe_dark"], P["robe_light"], P["robe_trim"]],
-            cap_start=True,
-            cap_end=True,
-            cap_start_color=P["robe_deep"],
-            cap_end_color=P["robe_deep"],
-            up_hint=(0.0, 1.0, 0.0),
-        )
-        # Mitten wrapped over the top of the horizontal staff
-        _add_wizard_mitten(
-            m,
-            center=(hand_x, staff_y + 0.018, staff_z - 0.006),
-            scale=0.98,
-            rx=-0.35,
-            ry=sx * -0.15,
-            rz=sx * 0.12,
-            side=sx,
-        )
+    # Right short arm (+X): gripping the vertical 1.75 m staff firmly!
+    r_arm_pts = [
+        (+0.185, 0.372, torso_z - 0.005),
+        (+0.265, 0.388, torso_z - 0.068),
+        (grip_pt[0] - 0.036, grip_pt[1] - 0.006, grip_pt[2] + 0.022),
+    ]
+    add_curved_tube(
+        m,
+        r_arm_pts,
+        [(0.064, 0.062), (0.076, 0.072), (0.092, 0.084)],
+        segments=9,
+        band_colors=[P["robe_dark"], P["robe_trim"]],
+        cap_start=True,
+        cap_end=True,
+        cap_start_color=P["robe_deep"],
+        cap_end_color=P["robe_deep"],
+        up_hint=(0.0, 1.0, 0.0),
+    )
+    s_rhand = len(m.positions)
+    _add_wizard_mitten(
+        m,
+        center=(grip_pt[0] - 0.004, grip_pt[1], grip_pt[2] + 0.004),
+        scale=1.32,
+        rx=0.05,
+        ry=0.22,
+        rz=0.08,
+        side=+1.0,
+    )
+    ft.mark(m, "right_hand", s_rhand)
 
-    # --- F) Same Iconic Head, Face (-Z), Beard, Mustache Braids & Ø0.55 m Hat (tip at 1.05 m) ---
+    # --- F) Same Gnome Head, Potato Nose, Glowing Eyes, Forked Beard & Hat Peaking at 0.85 m! ---
+    # Chest front at y = 0.30 is z ≈ torso_z - 0.186 = -0.131 -> beard front at z = -0.245 (+0.114 m protrusion!)
     _add_wizard_head_hat_beard(
         m,
         ft=ft,
-        head_y=0.668,
-        head_z=torso_z - 0.012,
-        hat_tip_y=1.050,
-        beard_bottom_y=0.335,
-        beard_forward_z=-0.065,
+        head_y=0.435,
+        head_z=torso_z - 0.015,
+        brim_y=0.490,
+        hat_top_y=0.850,
+        beard_bottom_y=0.195,
+        head_scale=0.96,
+        beard_protrude_z=-0.248,
     )
 
     m.ground_to_zero(center_xz=True)
@@ -2175,12 +2388,18 @@ def validate_character_mesh(
     glb_bytes: bytes,
     ft: FeatureTracker,
     is_beaver: bool,
-    min_tris: int = 1200,
-    max_tris: int = 4000,
+    min_tris: Optional[int] = None,
+    max_tris: Optional[int] = None,
 ) -> Dict[str, object]:
     """Verify volume (>0 total & every connected component), 0 boundary edges,
     exact outward flat normals, min_y = 0, centered X/Z, COLOR_0 without UVs/textures,
-    triangle budget 1200-4000, and -Z face / +Z tail orientation."""
+    triangle budget (3500-4500 for hero gnome wizards, 1200-4000 for beavers),
+    -Z face / +Z tail orientation, and gnome wizard proportions (staff > 1.70 m, hat <= 1.30 m)."""
+    if min_tris is None:
+        min_tris = 1200 if is_beaver else 3500
+    if max_tris is None:
+        max_tris = 4000 if is_beaver else 4500
+
     tris = m.triangle_count
     pos = m.positions
     norms = m.normals
@@ -2269,6 +2488,25 @@ def validate_character_mesh(
 
     orient_ok, orient_desc = ensure_orientation_neg_z(name, m, ft, is_beaver=is_beaver)
 
+    staff_h: Optional[float] = None
+    hat_h: Optional[float] = None
+    gnome_props_ok = True
+    if not is_beaver:
+        sb = ft.bounds_of(m, "staff")
+        hb = ft.bounds_of(m, "hat")
+        if sb is not None:
+            staff_h = sb[1][1] - sb[0][1]
+            if staff_h <= 1.70 or abs(sb[0][1]) > 1e-4:
+                gnome_props_ok = False
+        else:
+            gnome_props_ok = False
+        if hb is not None:
+            hat_h = hb[1][1]
+            if hat_h > 1.30:
+                gnome_props_ok = False
+        else:
+            gnome_props_ok = False
+
     ok = (
         signed_vol > 0.0
         and inverted_parts == 0
@@ -2283,6 +2521,7 @@ def validate_character_mesh(
         and not has_textures
         and min_tris <= tris <= max_tris
         and orient_ok
+        and gnome_props_ok
     )
 
     return {
@@ -2306,6 +2545,9 @@ def validate_character_mesh(
         "has_textures": has_textures,
         "orient_ok": orient_ok,
         "orient_desc": orient_desc,
+        "staff_h": staff_h,
+        "hat_h": hat_h,
+        "gnome_props_ok": gnome_props_ok,
         "ok": ok,
     }
 
