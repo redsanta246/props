@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import random
 import struct
 import sys
 from collections import defaultdict, deque
@@ -55,6 +56,7 @@ from make_nature import (  # noqa: E402
     _trig_noise3,
     add_sculpted_geodesic,
     scale_mesh_to_dims,
+    scale_mesh_uniform,
 )
 from make_tree import (  # noqa: E402
     _cubic_bezier,
@@ -367,21 +369,30 @@ def _add_petal_12(
 # 1) grass_tuft — Пучок травы (0.60 × 0.45 × 0.60 м, 14 травинок, ~300 tris)
 # ---------------------------------------------------------------------------
 
-def make_grass_tuft() -> MeshBuilder:
-    """1) Lush grass tuft: 0.60 × 0.45 × 0.60 m, 14 flat curved grass blades leaning
+def make_grass_tuft(
+    seed: int = 0,
+    scale: float = 1.0,
+    noise: float = 0.35,
+    count: int | None = None,
+    tilt: float = 0.0,
+) -> MeshBuilder:
+    """1) Lush grass tuft: 0.60 × 0.45 × 0.60 m, curved grass blades leaning
     outward in two green shades (#5C8A47 / #6E9B55), ~308 tris."""
     m = MeshBuilder("GrassTuft")
+    rng = random.Random(seed * 311 + 13)
+    n_clamped = _clamp(noise, 0.0, 1.0)
+    tilt_rad = math.radians(_clamp(tilt, 0.0, 45.0))
+    wind_az = rng.uniform(0.0, 2.0 * math.pi) if seed != 0 else 0.35
+    wind_mag = 0.24 * math.sin(tilt_rad)
+    splay_mul = 1.0 + 0.45 * math.sin(tilt_rad)
+    droop_mul = 1.0 - 0.24 * math.sin(tilt_rad)
 
-    # 14 blades arranged in an inner upright cluster (5 blades) + outer leaning ring (9 blades)
-    # Format: (yaw_deg, root_r, height, lean_reach, half_w, is_light, twist_deg)
-    blade_specs = [
-        # 5 taller inner blades
+    default_blades = [
         (12.0,  0.035, 0.45, 0.14, 0.030, True,  14.0),
         (86.0,  0.042, 0.42, 0.16, 0.028, False, -12.0),
         (158.0, 0.038, 0.44, 0.15, 0.029, True,  10.0),
         (232.0, 0.040, 0.40, 0.15, 0.028, False, -15.0),
         (304.0, 0.036, 0.43, 0.14, 0.029, True,  11.0),
-        # 9 outer arching blades defining the 0.60 × 0.60 m footprint
         (0.0,   0.075, 0.35, 0.23, 0.031, False, -16.0),
         (40.0,  0.082, 0.32, 0.24, 0.030, True,  18.0),
         (80.0,  0.078, 0.37, 0.22, 0.032, False, -14.0),
@@ -392,18 +403,49 @@ def make_grass_tuft() -> MeshBuilder:
         (280.0, 0.084, 0.30, 0.24, 0.029, True,  17.0),
         (320.0, 0.078, 0.34, 0.23, 0.031, False, -15.0),
     ]
+    if count is None and seed == 0 and tilt == 0.0 and abs(n_clamped - 0.35) < 1e-6:
+        blade_specs = default_blades
+    else:
+        n_blades = 14 if count is None else int(_clamp(count, 3, 20))
+        n_inner = max(1, n_blades // 3)
+        n_outer = n_blades - n_inner
+        blade_specs = []
+        base_deg = rng.uniform(0.0, 360.0) if seed != 0 else 0.0
+        for i in range(n_inner):
+            ang = base_deg + (360.0 * i) / max(1, n_inner) + rng.uniform(-18.0, 18.0) * (0.3 + n_clamped)
+            blade_specs.append((
+                ang,
+                rng.uniform(0.028, 0.048),
+                rng.uniform(0.38, 0.47) * droop_mul,
+                rng.uniform(0.12, 0.17) * splay_mul,
+                rng.uniform(0.026, 0.033),
+                (i + seed) % 2 == 0,
+                rng.uniform(-20.0, 20.0) * (0.4 + n_clamped),
+            ))
+        for i in range(n_outer):
+            ang = base_deg + 15.0 + (360.0 * i) / max(1, n_outer) + rng.uniform(-16.0, 16.0) * (0.3 + n_clamped)
+            blade_specs.append((
+                ang,
+                rng.uniform(0.068, 0.092),
+                rng.uniform(0.28, 0.39) * droop_mul,
+                rng.uniform(0.20, 0.27) * splay_mul,
+                rng.uniform(0.028, 0.034),
+                (i + seed) % 2 == 1,
+                rng.uniform(-22.0, 22.0) * (0.4 + n_clamped),
+            ))
 
     for idx, (yaw_deg, r0, h, reach, hw, is_light, twist_deg) in enumerate(blade_specs):
-        yaw = math.radians(yaw_deg + 4.5 * _hash(idx, 1.3))
+        yaw = math.radians(yaw_deg + (4.5 + 10.0 * n_clamped) * _hash(idx, 1.3 + seed))
         ca, sa = math.cos(yaw), math.sin(yaw)
-        tx, tz = -sa, ca  # slight lateral grace sway
-        sway = 0.025 * _hash(idx, 4.7)
+        tx, tz = -sa, ca
+        sway = (0.01 + 0.065 * n_clamped) * _hash(idx, 4.7 + seed * 1.3)
+        wx = math.cos(wind_az) * wind_mag
+        wz = math.sin(wind_az) * wind_mag
 
-        # 4-point arched spine (3 rings + pointed tip = 22 tris per blade; 14 × 22 = 308 tris!)
         p0 = (r0 * ca, 0.00, r0 * sa)
-        p1 = ((r0 + reach * 0.26) * ca + sway * 0.3 * tx, h * 0.44, (r0 + reach * 0.26) * sa + sway * 0.3 * tz)
-        p2 = ((r0 + reach * 0.66) * ca + sway * 0.8 * tx, h * 0.82, (r0 + reach * 0.66) * sa + sway * 0.8 * tz)
-        p3 = ((r0 + reach) * ca + sway * tx, h * 0.96, (r0 + reach) * sa + sway * tz)
+        p1 = ((r0 + reach * 0.26) * ca + sway * 0.3 * tx + wx * 0.20, h * 0.44, (r0 + reach * 0.26) * sa + sway * 0.3 * tz + wz * 0.20)
+        p2 = ((r0 + reach * 0.66) * ca + sway * 0.8 * tx + wx * 0.60, h * 0.82, (r0 + reach * 0.66) * sa + sway * 0.8 * tz + wz * 0.60)
+        p3 = ((r0 + reach) * ca + sway * tx + wx, h * 0.96, (r0 + reach) * sa + sway * tz + wz)
 
         c_main = C2_PALETTE["grass_light"] if is_light else C2_PALETTE["grass_dark"]
         c_shad = C2_PALETTE["grass_dark"] if is_light else C2_PALETTE["grass_base"]
@@ -425,7 +467,10 @@ def make_grass_tuft() -> MeshBuilder:
             clamp_min_y=0.0,
         )
 
-    scale_mesh_to_dims(m, target_x=0.60, target_y=0.45, target_z=0.60, center_xz=True)
+    if seed == 0 and tilt == 0.0 and count is None and abs(n_clamped - 0.35) < 1e-6:
+        scale_mesh_to_dims(m, target_x=0.60 * scale, target_y=0.45 * scale, target_z=0.60 * scale, center_xz=True)
+    else:
+        scale_mesh_uniform(m, scale, center_xz=True)
     return m
 
 
@@ -516,39 +561,65 @@ def _add_flower_unit(
         )
 
 
-def make_flower_patch() -> MeshBuilder:
-    """2) Wildflower patch: 0.80 × 0.50 × 0.80 m, 5 flowers (thin stem + 5 petals each)
-    in palette colors (#E8C15A / #C8553D / #B98BD6) + 3 ground leaves (~530 tris)."""
+def make_flower_patch(
+    seed: int = 0,
+    scale: float = 1.0,
+    noise: float = 0.35,
+    count: int | None = None,
+    tilt: float = 0.0,
+) -> MeshBuilder:
+    """2) Wildflower patch: 0.80 × 0.50 × 0.80 m, flowers (thin stem + 5 petals each)
+    in palette colors (#E8C15A / #C8553D / #B98BD6) + ground leaves (~530 tris)."""
     m = MeshBuilder("FlowerPatch")
+    rng = random.Random(seed * 337 + 19)
+    n_clamped = _clamp(noise, 0.0, 1.0)
+    tilt_rad = math.radians(_clamp(tilt, 0.0, 45.0))
+    wind_az = rng.uniform(0.0, 2.0 * math.pi) if seed != 0 else 0.4
+    wind_mag = 0.22 * math.sin(tilt_rad)
 
-    # 5 flowers: 2 golden yellow, 2 warm coral-red, 1 lavender purple
-    # Format: (base_xz, height, lean_xz, petal_len, petal_w, col_top, col_dark, col_ctr, yaw)
-    flower_specs = [
-        # 1. Tall central golden flower (hero height 0.50 m)
-        ((-0.03, -0.02), 0.49, (0.04, 0.03),   0.115, 0.044,
-         C2_PALETTE["flower_yellow"], C2_PALETTE["flower_yellow_dark"], C2_PALETTE["center_brown"], 0.2),
-        # 2. Front-right coral-red flower
-        ((0.15, 0.14),   0.42, (0.11, 0.10),   0.108, 0.041,
-         C2_PALETTE["flower_red"],    C2_PALETTE["flower_red_dark"],    C2_PALETTE["center_gold"],  0.9),
-        # 3. Left lavender flower
-        ((-0.17, 0.09),  0.44, (-0.12, 0.07),  0.112, 0.042,
-         C2_PALETTE["flower_purple"], C2_PALETTE["flower_purple_dark"], C2_PALETTE["center_cream"], 1.5),
-        # 4. Back-right golden flower
-        ((0.14, -0.17),  0.37, (0.10, -0.11),  0.098, 0.038,
-         C2_PALETTE["flower_yellow"], C2_PALETTE["flower_yellow_dark"], C2_PALETTE["center_brown"], 2.3),
-        # 5. Back-left coral-red flower
-        ((-0.13, -0.16), 0.34, (-0.10, -0.10), 0.096, 0.037,
-         C2_PALETTE["flower_red"],    C2_PALETTE["flower_red_dark"],    C2_PALETTE["center_gold"],  3.1),
+    palettes = [
+        (C2_PALETTE["flower_yellow"], C2_PALETTE["flower_yellow_dark"], C2_PALETTE["center_brown"]),
+        (C2_PALETTE["flower_red"],    C2_PALETTE["flower_red_dark"],    C2_PALETTE["center_gold"]),
+        (C2_PALETTE["flower_purple"], C2_PALETTE["flower_purple_dark"], C2_PALETTE["center_cream"]),
     ]
+
+    default_flowers = [
+        ((-0.03, -0.02), 0.49, (0.04, 0.03),   0.115, 0.044, *palettes[0], 0.2),
+        ((0.15, 0.14),   0.42, (0.11, 0.10),   0.108, 0.041, *palettes[1], 0.9),
+        ((-0.17, 0.09),  0.44, (-0.12, 0.07),  0.112, 0.042, *palettes[2], 1.5),
+        ((0.14, -0.17),  0.37, (0.10, -0.11),  0.098, 0.038, *palettes[0], 2.3),
+        ((-0.13, -0.16), 0.34, (-0.10, -0.10), 0.096, 0.037, *palettes[1], 3.1),
+    ]
+    if count is None and seed == 0 and tilt == 0.0 and abs(n_clamped - 0.35) < 1e-6:
+        flower_specs = default_flowers
+    else:
+        n_flowers = 5 if count is None else int(_clamp(count, 3, 18))
+        flower_specs = []
+        base_ang = rng.uniform(0.0, 2.0 * math.pi)
+        for i in range(n_flowers):
+            frac = i / max(1, n_flowers - 1)
+            ang = base_ang + i * 2.39996 + rng.uniform(-0.3, 0.3) * (0.4 + n_clamped)
+            rad = (0.03 + 0.22 * math.sqrt(frac)) * rng.uniform(0.85, 1.12)
+            bx = rad * math.cos(ang)
+            bz = rad * math.sin(ang)
+            h = _lerp(0.49, 0.31, frac) * rng.uniform(0.88, 1.12)
+            lean_out = (0.05 + 0.10 * frac) * (0.6 + 0.9 * n_clamped)
+            lx = math.cos(ang) * lean_out + math.cos(wind_az) * wind_mag
+            lz = math.sin(ang) * lean_out + math.sin(wind_az) * wind_mag
+            plen = rng.uniform(0.092, 0.120)
+            pw = plen * rng.uniform(0.36, 0.42)
+            c_top, c_dark, c_ctr = palettes[(i + seed) % len(palettes)]
+            flower_specs.append(((bx, bz), h, (lx, lz), plen, pw, c_top, c_dark, c_ctr, rng.uniform(0.0, 6.28)))
 
     for bxz, h, lxz, plen, pw, c_top, c_dark, c_ctr, yaw in flower_specs:
         _add_flower_unit(m, bxz, h, lxz, plen, pw, c_top, c_dark, c_ctr, yaw)
 
-    # 3 Broad low-poly forest leaves radiating near the base (3 × 22 = 66 tris)
+    # 3 Broad low-poly forest leaves radiating near the base
+    leaf_rot = rng.uniform(0.0, 360.0) if seed != 0 else 0.0
     leaf_specs = [
-        (35.0,  0.05, 0.34, 0.15, 0.078, True),
-        (155.0, 0.05, 0.35, 0.14, 0.080, False),
-        (275.0, 0.05, 0.33, 0.16, 0.076, True),
+        (35.0 + leaf_rot,  0.05, 0.34, 0.15, 0.078, True),
+        (155.0 + leaf_rot, 0.05, 0.35, 0.14, 0.080, False),
+        (275.0 + leaf_rot, 0.05, 0.33, 0.16, 0.076, True),
     ]
     for idx, (yaw_deg, r0, reach, peak_y, hw, is_light) in enumerate(leaf_specs):
         yaw = math.radians(yaw_deg)
@@ -571,52 +642,67 @@ def make_flower_patch() -> MeshBuilder:
             tip_top_color=C2_PALETTE["grass_light"],
             tip_bot_color=c_bot,
             base_color=C2_PALETTE["grass_base"],
-            twist_rad=0.08 * (1 if idx % 2 == 0 else -1),
+            twist_rad=(0.05 + 0.15 * n_clamped) * (1 if idx % 2 == 0 else -1),
             cup_amount=0.18,
             clamp_min_y=0.0,
         )
 
-    scale_mesh_to_dims(m, target_x=0.80, target_y=0.50, target_z=0.80, center_xz=True)
+    if seed == 0 and tilt == 0.0 and count is None and abs(n_clamped - 0.35) < 1e-6:
+        scale_mesh_to_dims(m, target_x=0.80 * scale, target_y=0.50 * scale, target_z=0.80 * scale, center_xz=True)
+    else:
+        scale_mesh_uniform(m, scale, center_xz=True)
     return m
 
 
 # ---------------------------------------------------------------------------
-# 3) vine — Свисающая лиана (длина 3.00 м вниз в -Y, толщина 0.06 м, 10 листьев, ~600 tris)
+# 3) vine — Свисающая лиана (длина 3.00 м вниз в -Y, толщина 0.06 м, листья, ~600 tris)
 # ---------------------------------------------------------------------------
 
-def make_vine() -> MeshBuilder:
+def make_vine(
+    seed: int = 0,
+    scale: float = 1.0,
+    noise: float = 0.35,
+    count: int | None = None,
+    tilt: float = 0.0,
+) -> MeshBuilder:
     """3) Hanging vine: length 3.00 m vertically hanging from y=0.00 down to y=-3.00,
-    thickness Ø0.06 m, 10 small leaves along the entire length.
+    thickness Ø0.06 m, small leaves along the entire length.
 
-    Origin (0, 0, 0) is strictly at the TOP attachment point (max_y = 0.0, min_y = -3.00)
-    AND bounding box is centered in X/Z (~0, 0).
+    Origin (0, 0, 0) is strictly at the TOP attachment point (max_y = 0.0).
     """
     m = MeshBuilder("Vine")
-    length = 3.00
-    n_pts = 17  # 16 segments × 6 sides × 2 = 192 tris + 2 caps (8 tris) = 200 tris!
+    rng = random.Random(seed * 353 + 23)
+    n_clamped = _clamp(noise, 0.0, 1.0)
+    tilt_rad = math.radians(_clamp(tilt, 0.0, 45.0))
+    tilt_az = rng.uniform(0.0, 2.0 * math.pi) if seed != 0 else 0.4
+    phase_x = rng.uniform(0.0, 2.0 * math.pi) if seed != 0 else 0.0
+    phase_z = rng.uniform(0.0, 2.0 * math.pi) if seed != 0 else 0.85
+    sway_amp = _lerp(0.012, 0.14, n_clamped)
 
-    # Gentle organic hanging sway anchored strictly at (0, 0, 0) at top!
-    # Use odd-symmetric sine/cosine envelope so sway averages near (0, 0) in X/Z
+    length = 3.00
+    n_pts = 17
+
     pts: List[Vec3] = []
     rads: List[float] = []
     for i in range(n_pts):
         t = i / (n_pts - 1)
-        y = -length * t
+        y = -length * t * math.cos(tilt_rad * 0.72)
         if i == 0:
             x, z = 0.0, 0.0
         else:
             env = math.sin(math.pi * (t ** 0.85))
-            x = 0.048 * env * math.sin(2.0 * math.pi * t)
-            z = 0.042 * env * math.sin(2.0 * math.pi * t + 0.85)
+            x = sway_amp * env * math.sin(2.0 * math.pi * t + phase_x)
+            z = sway_amp * 0.88 * env * math.sin(2.0 * math.pi * t + phase_z)
+            # Sweeping tilt bend from top attachment point
+            drift = length * 0.65 * math.sin(tilt_rad) * (t ** 1.35)
+            x += math.cos(tilt_az) * drift
+            z += math.sin(tilt_az) * drift
         pts.append((x, y, z))
-        # Ø0.06 m (r = 0.030 m) at top/upper vine tapering gracefully to r = 0.018 m near bottom tip
         r_base = _lerp(0.030, 0.018, t ** 0.90)
-        # Subtle organic knot/node thickness modulation
-        node_bump = 1.0 + 0.07 * math.sin(t * math.pi * 10.0)
+        node_bump = 1.0 + (0.04 + 0.10 * n_clamped) * math.sin(t * math.pi * 10.0 + seed)
         rads.append(r_base * (1.0 if i == 0 else node_bump))
 
-    # Build vine rings explicitly so the top ring sits flat at exact y = 0.0000
-    # and the bottom ring sits flat at exact y = -3.0000!
+    y_min_stem = pts[-1][1]
     segs = 6
     frames = compute_bishop_frames(pts)
     rings: List[List[Vec3]] = []
@@ -624,9 +710,6 @@ def make_vine() -> MeshBuilder:
         p = pts[i]
         r = rads[i]
         if i == 0 or i == n_pts - 1:
-            # Horizontal cap ring (tangent is -Y -> CCW viewed from end(-Y) means +theta in XZ)
-            # Check: tang = (0, -1, 0), u = (1, 0, 0), v = tang x u = (0, 0, +1)?
-            # Wait: (1,0,0) x (0,0,1) = (0,-1,0) = tang! So u=(1,0,0), v=(0,0,1) gives U x V = -Y = tang!
             u, v = (1.0, 0.0, 0.0), (0.0, 0.0, 1.0)
         else:
             u, v, _ = frames[i]
@@ -634,8 +717,7 @@ def make_vine() -> MeshBuilder:
         for j in range(segs):
             theta = (2.0 * math.pi * j) / segs
             pt = v_add(p, v_add(v_scale(u, r * math.cos(theta)), v_scale(v, r * math.sin(theta))))
-            # Clamp strictly inside [-length, 0.0]
-            py = max(-length, min(0.0, pt[1]))
+            py = max(y_min_stem, min(0.0, pt[1]))
             ring.append((pt[0], py, pt[2]))
         rings.append(ring)
 
@@ -662,19 +744,6 @@ def make_vine() -> MeshBuilder:
         per_segment_colors=per_seg,
     )
 
-    # 10 small hanging leaves spaced naturally along the entire 3.00 m length (within 9–11!)
-    # Each leaf = short 4-sided petiole stalk (12 tris) + sculpted 4-ring leaf blade (22 tris)
-    # Wait: 10 × (12 + 22) = 340 tris + 204 stem = 544 tris!
-    # Or with 5-point leaf blade (30 tris) + 10-tri petiole (4-sided single seg: 8+2+2=12) -> 10 × 42 = 420 -> 624 tris!
-    # Let's use 4-point blade (22 tris) + 12-tri petiole = 34 tris × 10 = 340, OR
-    # 10 leaves with 5-point blade (30 tris) + 10-tri petiole (3-sided single seg: 6+2=8? 4-sided = 12):
-    # Wait: 10 leaves × (8-tri petiole? 4-sided single seg = 8 + 4 = 12 tris) + 22-tri blade = 340 -> 544 tris,
-    # OR 11 leaves × 34 = 374 + 204 = **578 tris**!
-    # Wait: 11 leaves is ALSO right inside 9–11 AND gives 578 tris (even closer to ~600)!
-    # Let's make 10 leaves with slightly fuller 5-point curved leaves (30 tris) + 10-tri 3-sided petioles (8 tris):
-    # 10 × 38 = 380 + 204 = **584 tris**!
-    # Let's place 10 leaves in balanced opposite/spiral pairs so bounding box X/Z is naturally centered around (0, 0)!
-    # Helper to sample vine centerline at normalized t in [0, 1]
     def sample_vine(t: float) -> Vec3:
         ft = _clamp(t, 0.0, 1.0) * (n_pts - 1)
         idx = min(n_pts - 2, int(ft))
@@ -682,11 +751,7 @@ def make_vine() -> MeshBuilder:
         a, b = pts[idx], pts[idx + 1]
         return (_lerp(a[0], b[0], frac), _lerp(a[1], b[1], frac), _lerp(a[2], b[2], frac))
 
-    # 10 leaves distributed from y = -0.22 m down to y = -2.84 m around all 4 quadrants
-    # Balanced spiral angles (0°, 180°, 90°, 270°, 45°, 225°, 135°, 315°, 20°, 200°)
-    # so the horizontal canopy envelope is naturally symmetric around X=0, Z=0!
-    leaf_specs = [
-        # (t_along, yaw_deg, leaf_len, leaf_hw, droop_deg, is_light)
+    default_leaves = [
         (0.08,  15.0,  0.17, 0.058, 34.0, False),
         (0.17,  195.0, 0.18, 0.060, 38.0, True),
         (0.27,  105.0, 0.18, 0.060, 36.0, False),
@@ -698,17 +763,30 @@ def make_vine() -> MeshBuilder:
         (0.86,  25.0,  0.15, 0.050, 44.0, True),
         (0.94,  205.0, 0.14, 0.046, 48.0, True),
     ]
+    if count is None and seed == 0:
+        leaf_specs = default_leaves
+    else:
+        n_leaves = 10 if count is None else int(_clamp(count, 3, 20))
+        leaf_specs = []
+        base_deg = rng.uniform(0.0, 360.0)
+        for i in range(n_leaves):
+            t_v = _lerp(0.08, 0.94, i / max(1, n_leaves - 1))
+            ang = base_deg + i * 137.5 + rng.uniform(-18.0, 18.0) * (0.4 + n_clamped)
+            taper = _lerp(1.0, 0.78, t_v)
+            l_len = rng.uniform(0.15, 0.20) * taper
+            l_hw = l_len * rng.uniform(0.31, 0.37)
+            droop_deg = rng.uniform(30.0, 48.0)
+            leaf_specs.append((t_v, ang, l_len, l_hw, droop_deg, (i + seed) % 2 == 1))
 
     for idx, (t_v, yaw_deg, l_len, l_hw, droop_deg, is_light) in enumerate(leaf_specs):
         anchor = sample_vine(t_v)
         yaw = math.radians(yaw_deg)
         ca, sa = math.cos(yaw), math.sin(yaw)
 
-        # Short drooping petiole stalk (3-sided single cylinder = 8 tris)
         pet_len = 0.042
         p_pet_end = (
             anchor[0] + ca * pet_len,
-            max(-length + 0.08, anchor[1] - 0.018),
+            max(y_min_stem + 0.08, min(-0.02, anchor[1] - 0.018)),
             anchor[2] + sa * pet_len,
         )
         m.add_cylinder_between(
@@ -722,14 +800,13 @@ def make_vine() -> MeshBuilder:
             cap_end=True,
         )
 
-        # 5-point gracefully drooping leaf blade (30 tris each)
         droop = math.radians(droop_deg)
         dx_dir = math.cos(droop)
         dy_dir = -math.sin(droop)
 
         def leaf_pt(s: float, arch_y: float) -> Vec3:
             px = p_pet_end[0] + ca * (s * dx_dir)
-            py = max(-length + 0.01, min(-0.02, p_pet_end[1] + s * dy_dir + arch_y))
+            py = max(y_min_stem + 0.01, min(-0.02, p_pet_end[1] + s * dy_dir + arch_y))
             pz = p_pet_end[2] + sa * (s * dx_dir)
             return (px, py, pz)
 
@@ -756,23 +833,24 @@ def make_vine() -> MeshBuilder:
             tip_top_color=c_hi,
             tip_bot_color=c_bot,
             base_color=C2_PALETTE["foliage_deep"],
-            twist_rad=0.14 * (1 if idx % 2 == 0 else -1),
+            twist_rad=(0.08 + 0.22 * n_clamped) * (1 if idx % 2 == 0 else -1),
             cup_amount=0.16,
             clamp_min_y=None,
         )
 
-    # Center X/Z to exact 0.0 while keeping top strictly at max_y = 0.0 and min_y = -3.00
-    # Wait: check how much X/Z shift is needed; because the 10 leaves are balanced in opposite pairs,
-    # the shift is tiny (< 0.01 m) so the top attachment point stays right at (0, 0, 0)!
     bmin, bmax = m.bounds()
     cx = 0.5 * (bmin[0] + bmax[0])
     cz = 0.5 * (bmin[2] + bmax[2])
-    # Also guarantee exact 3.00 m vertical span with max_y == 0.0
-    dy_span = bmax[1] - bmin[1]
-    sy = length / dy_span if dy_span > 1e-9 else 1.0
     y_top = bmax[1]
+    if seed == 0 and tilt == 0.0 and count is None and abs(n_clamped - 0.35) < 1e-6:
+        dy_span = bmax[1] - bmin[1]
+        sy = (length / dy_span) * scale if dy_span > 1e-9 else scale
+        sx = scale
+    else:
+        sx = scale
+        sy = scale
     m.positions = [
-        (p[0] - cx, (p[1] - y_top) * sy, p[2] - cz)
+        ((p[0] - cx) * sx, (p[1] - y_top) * sy, (p[2] - cz) * sx)
         for p in m.positions
     ]
     _recompute_flat_normals(m)
@@ -793,6 +871,7 @@ def _add_gnarled_branch(
     seed: float,
     rib_depth: float = 0.06,
     cap_end_broken: bool = True,
+    kink_scale: float = 1.0,
 ) -> Tuple[List[Vec3], List[float]]:
     """Build a curved, weathered deadwood branch along a cubic Bezier curve."""
     pts: List[Vec3] = []
@@ -800,12 +879,11 @@ def _add_gnarled_branch(
     for i in range(stations):
         t = i / (stations - 1)
         p = _cubic_bezier(ctrl_pts[0], ctrl_pts[1], ctrl_pts[2], ctrl_pts[3], t)
-        # Subtle gnarled organic kink in mid-branch
         env = math.sin(math.pi * t)
-        kink_x = 0.028 * env * math.sin(t * math.pi * 2.5 + seed)
-        kink_y = 0.020 * env * math.cos(t * math.pi * 2.0 - seed)
-        kink_z = 0.028 * env * math.cos(t * math.pi * 2.2 + seed * 1.4)
-        r = _lerp(r_start, r_end, t ** 0.85) * (1.0 + 0.08 * _hash(i, seed))
+        kink_x = 0.028 * kink_scale * env * math.sin(t * math.pi * 2.5 + seed)
+        kink_y = 0.020 * kink_scale * env * math.cos(t * math.pi * 2.0 - seed)
+        kink_z = 0.028 * kink_scale * env * math.cos(t * math.pi * 2.2 + seed * 1.4)
+        r = _lerp(r_start, r_end, t ** 0.85) * (1.0 + 0.08 * min(1.5, kink_scale) * _hash(i, seed))
         py = max(r * 0.65, p[1] + kink_y)
         pts.append((p[0] + kink_x, py, p[2] + kink_z))
         rads.append(max(0.015, r))
@@ -838,103 +916,120 @@ def _add_gnarled_branch(
     return pts, rads
 
 
-def make_dead_branch() -> MeshBuilder:
-    """4) Fallen deadwood snag: 2.00 × 0.90 × 1.20 m, 5 curved gnarled branches radiating
-    from one knotted base hub plus 7 forked offshoots/twigs (~800 tris)."""
+def make_dead_branch(
+    seed: int = 0,
+    scale: float = 1.0,
+    noise: float = 0.35,
+    count: int | None = None,
+    tilt: float = 0.0,
+) -> MeshBuilder:
+    """4) Fallen deadwood snag: 2.00 × 0.90 × 1.20 m, curved gnarled branches radiating
+    from one knotted base hub plus forked offshoots/twigs (~800 tris)."""
     m = MeshBuilder("DeadBranch")
+    rng = random.Random(seed * 383 + 29)
+    n_clamped = _clamp(noise, 0.0, 1.0)
+    kink_scale = _lerp(0.2, 2.4, n_clamped)
+    rib_d = _lerp(0.02, 0.12, n_clamped)
+    tilt_rad = math.radians(_clamp(tilt, 0.0, 45.0))
+    pitch_lift = math.sin(tilt_rad) * 0.75
 
-    # Shared gnarled root/base hub resting solidly near (-0.52, 0.16, -0.04)
     hub = (-0.52, 0.16, -0.04)
 
-    # 5 primary curved branches emerging from the shared base hub
-    # 1) Main heavy spine sweeping right (+X) across 2.00 m and rising gently
-    b1_pts, b1_r = _add_gnarled_branch(
-        m,
-        (
-            (-0.76, 0.13, -0.06),
-            (-0.22, 0.24, 0.08),
-            (0.45, 0.42, -0.14),
-            (1.12, 0.56, -0.02),
-        ),
-        r_start=0.145, r_end=0.036, stations=8, segments=8, seed=1.1,
-    )
-    # 2) Tall sweeping upper-front fork rising to the 0.90 m crest
-    b2_pts, b2_r = _add_gnarled_branch(
-        m,
-        (
-            hub,
-            (-0.18, 0.36, 0.18),
-            (0.24, 0.72, 0.38),
-            (0.68, 0.88, 0.50),
-        ),
-        r_start=0.110, r_end=0.028, stations=7, segments=8, seed=2.4,
-    )
-    # 3) Sweeping back-right low-arched limb widening the Z footprint to 1.20 m
-    b3_pts, b3_r = _add_gnarled_branch(
-        m,
-        (
-            hub,
-            (-0.15, 0.26, -0.26),
-            (0.28, 0.34, -0.52),
-            (0.74, 0.22, -0.58),
-        ),
-        r_start=0.098, r_end=0.026, stations=7, segments=7, seed=3.7,
-    )
-    # 4) Knotted left-front counter-arm curling out toward -X/+Z
-    b4_pts, b4_r = _add_gnarled_branch(
-        m,
-        (
-            (-0.44, 0.16, 0.00),
-            (-0.62, 0.24, 0.24),
-            (-0.78, 0.38, 0.46),
-            (-0.84, 0.52, 0.54),
-        ),
-        r_start=0.088, r_end=0.024, stations=6, segments=7, seed=4.9,
-    )
-    # 5) Short gnarled rear-left root-branch anchoring the snag on the ground
-    b5_pts, b5_r = _add_gnarled_branch(
-        m,
-        (
-            (-0.46, 0.15, -0.06),
-            (-0.66, 0.14, -0.28),
-            (-0.80, 0.18, -0.44),
-            (-0.88, 0.26, -0.54),
-        ),
-        r_start=0.082, r_end=0.024, stations=6, segments=6, seed=6.2,
-    )
+    def _lift_pt(pt: Vec3, extra_j: float = 0.0) -> Vec3:
+        dx = pt[0] - hub[0]
+        dz = pt[2] - hub[2]
+        dist = math.hypot(dx, dz)
+        jx = rng.uniform(-extra_j, extra_j) if seed != 0 else 0.0
+        jz = rng.uniform(-extra_j, extra_j) if seed != 0 else 0.0
+        jy = rng.uniform(-extra_j * 0.6, extra_j * 0.8) if seed != 0 else 0.0
+        return (pt[0] + jx, max(0.08, pt[1] + jy + dist * pitch_lift), pt[2] + jz)
 
-    # 7 secondary forked offshoots / jagged dead twigs branching off the primary limbs
-    offshoot_specs = [
-        # (origin_pt, ctrl1, ctrl2, tip_pt, r0, r1, stations, segs, seed)
-        (b1_pts[2], (0.06, 0.42, -0.18), (0.18, 0.64, -0.30), (0.34, 0.78, -0.36), 0.056, 0.018, 5, 6, 7.3),
-        (b1_pts[4], (0.56, 0.40, 0.08),  (0.76, 0.36, 0.26),  (0.94, 0.28, 0.36),  0.048, 0.016, 5, 6, 8.6),
-        (b2_pts[2], (0.06, 0.62, 0.28),  (-0.08, 0.78, 0.36), (-0.18, 0.86, 0.42), 0.046, 0.016, 4, 6, 9.8),
-        (b3_pts[2], (0.08, 0.38, -0.38), (0.18, 0.56, -0.46), (0.30, 0.66, -0.52), 0.044, 0.015, 4, 6, 11.1),
-        (b4_pts[2], (-0.64, 0.32, 0.34), (-0.48, 0.46, 0.48), (-0.34, 0.58, 0.56), 0.040, 0.015, 4, 5, 12.4),
-        (b1_pts[5], (0.78, 0.52, -0.12), (0.90, 0.68, -0.22), (0.98, 0.78, -0.26), 0.036, 0.014, 4, 5, 13.7),
-        (b2_pts[4], (0.36, 0.74, 0.36),  (0.46, 0.64, 0.16),  (0.56, 0.56, 0.04),  0.034, 0.014, 4, 5, 15.0),
+    primary_defs = [
+        (((-0.76, 0.13, -0.06), (-0.22, 0.24, 0.08), (0.45, 0.42, -0.14), (1.12, 0.56, -0.02)), 0.145, 0.036, 8, 8, 1.1),
+        ((hub, (-0.18, 0.36, 0.18), (0.24, 0.72, 0.38), (0.68, 0.88, 0.50)), 0.110, 0.028, 7, 8, 2.4),
+        ((hub, (-0.15, 0.26, -0.26), (0.28, 0.34, -0.52), (0.74, 0.22, -0.58)), 0.098, 0.026, 7, 7, 3.7),
+        (((-0.44, 0.16, 0.00), (-0.62, 0.24, 0.24), (-0.78, 0.38, 0.46), (-0.84, 0.52, 0.54)), 0.088, 0.024, 6, 7, 4.9),
+        (((-0.46, 0.15, -0.06), (-0.66, 0.14, -0.28), (-0.80, 0.18, -0.44), (-0.88, 0.26, -0.54)), 0.082, 0.024, 6, 6, 6.2),
     ]
-    for p0, p1, p2, p3, r0, r1, st, sg, sd in offshoot_specs:
-        _add_gnarled_branch(m, (p0, p1, p2, p3), r0, r1, st, sg, sd, rib_depth=0.04)
 
-    scale_mesh_to_dims(m, target_x=2.00, target_y=0.90, target_z=1.20, center_xz=True)
+    total_branches = 12 if count is None else int(_clamp(count, 3, 20))
+    n_primary = min(len(primary_defs), max(2, min(5, total_branches)))
+    n_offshoots = max(0, total_branches - n_primary)
+
+    prim_pts_list: List[List[Vec3]] = []
+    for idx in range(n_primary):
+        cpts, r0, r1, st, sg, sd = primary_defs[idx]
+        if seed != 0 or tilt > 0.0:
+            cpts_mod = (
+                cpts[0],
+                _lift_pt(cpts[1], 0.12),
+                _lift_pt(cpts[2], 0.18),
+                _lift_pt(cpts[3], 0.24),
+            )
+        else:
+            cpts_mod = cpts
+        pts_out, _ = _add_gnarled_branch(
+            m, cpts_mod, r0, r1, st, sg, sd + seed * 1.7, rib_depth=rib_d, kink_scale=kink_scale
+        )
+        prim_pts_list.append(pts_out)
+
+    if count is None and seed == 0 and tilt == 0.0 and abs(n_clamped - 0.35) < 1e-6:
+        b1_pts, b2_pts, b3_pts, b4_pts = prim_pts_list[0], prim_pts_list[1], prim_pts_list[2], prim_pts_list[3]
+        offshoot_specs = [
+            (b1_pts[2], (0.06, 0.42, -0.18), (0.18, 0.64, -0.30), (0.34, 0.78, -0.36), 0.056, 0.018, 5, 6, 7.3),
+            (b1_pts[4], (0.56, 0.40, 0.08),  (0.76, 0.36, 0.26),  (0.94, 0.28, 0.36),  0.048, 0.016, 5, 6, 8.6),
+            (b2_pts[2], (0.06, 0.62, 0.28),  (-0.08, 0.78, 0.36), (-0.18, 0.86, 0.42), 0.046, 0.016, 4, 6, 9.8),
+            (b3_pts[2], (0.08, 0.38, -0.38), (0.18, 0.56, -0.46), (0.30, 0.66, -0.52), 0.044, 0.015, 4, 6, 11.1),
+            (b4_pts[2], (-0.64, 0.32, 0.34), (-0.48, 0.46, 0.48), (-0.34, 0.58, 0.56), 0.040, 0.015, 4, 5, 12.4),
+            (b1_pts[5], (0.78, 0.52, -0.12), (0.90, 0.68, -0.22), (0.98, 0.78, -0.26), 0.036, 0.014, 4, 5, 13.7),
+            (b2_pts[4], (0.36, 0.74, 0.36),  (0.46, 0.64, 0.16),  (0.56, 0.56, 0.04),  0.034, 0.014, 4, 5, 15.0),
+        ]
+        for p0, p1, p2, p3, r0, r1, st, sg, sd in offshoot_specs:
+            _add_gnarled_branch(m, (p0, p1, p2, p3), r0, r1, st, sg, sd, rib_depth=0.04)
+    else:
+        for k in range(n_offshoots):
+            parent = prim_pts_list[k % len(prim_pts_list)]
+            p_idx = min(len(parent) - 2, max(1, (k % max(1, len(parent) - 2)) + 1))
+            p0 = parent[p_idx]
+            ang = rng.uniform(0.0, 2.0 * math.pi)
+            out_len = rng.uniform(0.32, 0.58)
+            rise = rng.uniform(0.12, 0.36) + out_len * pitch_lift * 0.5
+            p1 = (p0[0] + math.cos(ang) * out_len * 0.35, max(0.08, p0[1] + rise * 0.45), p0[2] + math.sin(ang) * out_len * 0.35)
+            p2 = (p0[0] + math.cos(ang) * out_len * 0.72, max(0.08, p0[1] + rise * 0.80), p0[2] + math.sin(ang) * out_len * 0.72)
+            p3 = (p0[0] + math.cos(ang) * out_len, max(0.08, p0[1] + rise), p0[2] + math.sin(ang) * out_len)
+            _add_gnarled_branch(
+                m, (p0, p1, p2, p3), rng.uniform(0.034, 0.052), 0.015, 4, 5,
+                7.3 + seed * 2.1 + k * 1.4, rib_depth=rib_d * 0.7, kink_scale=kink_scale
+            )
+
+    if seed == 0 and tilt == 0.0 and count is None and abs(n_clamped - 0.35) < 1e-6:
+        scale_mesh_to_dims(m, target_x=2.00 * scale, target_y=0.90 * scale, target_z=1.20 * scale, center_xz=True)
+    else:
+        scale_mesh_uniform(m, scale, center_xz=True)
     return m
 
 
 # ---------------------------------------------------------------------------
-# 5) leaves_pile — Куча сухих листьев (1.60 × 0.25 × 1.60 м, 22 листа в 2 слоя, ~350 tris)
+# 5) leaves_pile — Куча сухих листьев (1.60 × 0.25 × 1.60 м, листья в 2 слоя, ~350 tris)
 # ---------------------------------------------------------------------------
 
-def make_leaves_pile() -> MeshBuilder:
-    """5) Pile of dry autumn leaves: 1.60 × 0.25 × 1.60 m, 22 flat 3D dry leaves
-    heaped in 2 natural overlapping layers in two ochre-brown shades (#8A6A3A / #A87C42),
-    exact 352 tris."""
+def make_leaves_pile(
+    seed: int = 0,
+    scale: float = 1.0,
+    noise: float = 0.35,
+    count: int | None = None,
+    tilt: float = 0.0,
+) -> MeshBuilder:
+    """5) Pile of dry autumn leaves: 1.60 × 0.25 × 1.60 m, flat 3D dry leaves
+    heaped in 2 natural overlapping layers in two ochre-brown shades (#8A6A3A / #A87C42)."""
     m = MeshBuilder("LeavesPile")
+    rng = random.Random(seed * 409 + 37)
+    n_clamped = _clamp(noise, 0.0, 1.0)
+    tilt_deg = _clamp(tilt, 0.0, 45.0)
+    arch_h = _lerp(0.015, 0.070, n_clamped)
+    cup_l = _lerp(0.010, 0.044, n_clamped)
 
-    # Layer 1 (12 larger bottom leaves spread across the 1.60 × 1.60 m base, y = 0.00..0.11 m)
-    # Format: (cx, cz, y_base, yaw_deg, pitch_deg, roll_deg, length, half_w, is_light)
     layer1 = [
-        # Outer ring (9 leaves framing the 1.60 m organic mound perimeter)
         ( 0.44,  0.14, 0.020,  22.0,  10.0,  8.0, 0.44, 0.155, False),
         ( 0.28,  0.42, 0.024,  68.0,  12.0, -9.0, 0.42, 0.150, True),
         (-0.14,  0.48, 0.022, 112.0,   9.0,  7.0, 0.43, 0.152, False),
@@ -944,15 +1039,11 @@ def make_leaves_pile() -> MeshBuilder:
         ( 0.18, -0.48, 0.024, 290.0,   9.0,  8.0, 0.44, 0.154, False),
         ( 0.46, -0.22, 0.022, 336.0,  11.0, -9.0, 0.42, 0.150, True),
         ( 0.02,  0.04, 0.036,  42.0,   6.0,  5.0, 0.46, 0.165, False),
-        # Inner foundation trio building height under the top mound
         (-0.18,  0.12, 0.048, 134.0,  14.0, -6.0, 0.40, 0.145, False),
         ( 0.22, -0.10, 0.052, 255.0,  15.0,  7.0, 0.40, 0.148, True),
         (-0.04, -0.22, 0.046, 320.0,  13.0, -8.0, 0.39, 0.142, False),
     ]
-
-    # Layer 2 (10 upper heaped leaves piled atop Layer 1 up to y = 0.25 m, brighter golden mix)
     layer2 = [
-        # Mid-crown ring (7 leaves leaning inward/upward onto the mound)
         ( 0.24,  0.18, 0.092, 215.0,  22.0,  10.0, 0.38, 0.138, True),
         (-0.12,  0.26, 0.098, 282.0,  20.0, -11.0, 0.37, 0.136, False),
         (-0.28,  0.04, 0.096,  12.0,  23.0,   9.0, 0.38, 0.140, True),
@@ -960,23 +1051,41 @@ def make_leaves_pile() -> MeshBuilder:
         ( 0.16, -0.24, 0.096, 128.0,  22.0,   8.0, 0.38, 0.138, False),
         ( 0.30, -0.02, 0.092, 178.0,  19.0,  -9.0, 0.36, 0.132, True),
         ( 0.02,  0.14, 0.128, 345.0,  18.0,  12.0, 0.36, 0.135, True),
-        # Peak trio crowning the 0.25 m pile center
         (-0.10, -0.04, 0.145,  48.0,  24.0, -10.0, 0.35, 0.130, True),
         ( 0.10, -0.06, 0.152, 162.0,  22.0,  11.0, 0.34, 0.128, False),
         (-0.02,  0.02, 0.172, 275.0,  14.0,  -6.0, 0.34, 0.132, True),
     ]
 
-    all_leaves = layer1 + layer2  # 22 leaves × 16 tris = 352 tris!
+    if count is None and seed == 0 and tilt == 0.0 and abs(n_clamped - 0.35) < 1e-6:
+        all_leaves = layer1 + layer2
+    else:
+        n_leaves = 22 if count is None else int(_clamp(count, 3, 20))
+        all_leaves = []
+        base_ang = rng.uniform(0.0, 360.0)
+        for i in range(n_leaves):
+            frac = i / max(1, n_leaves - 1)
+            is_upper = frac >= 0.52
+            ang = math.radians(base_ang + i * 137.508 + rng.uniform(-20.0, 20.0) * (0.4 + n_clamped))
+            rad = (rng.uniform(0.04, 0.34) if is_upper else rng.uniform(0.10, 0.56)) * rng.uniform(0.85, 1.12)
+            cx = rad * math.cos(ang)
+            cz = rad * math.sin(ang)
+            yb = _lerp(0.022, 0.165, frac) * (1.0 + 0.25 * (tilt_deg / 45.0))
+            yaw_d = rng.uniform(0.0, 360.0)
+            pitch_d = rng.uniform(8.0, 22.0) + tilt_deg * 0.55
+            roll_d = rng.uniform(-14.0, 14.0) * (0.5 + n_clamped)
+            length = _lerp(0.44, 0.34, frac) * rng.uniform(0.88, 1.12)
+            hw = length * rng.uniform(0.33, 0.39)
+            is_light = (is_upper and i % 3 != 0) or (not is_upper and i % 3 == 1)
+            all_leaves.append((cx, cz, yb, yaw_d, pitch_d, roll_d, length, hw, is_light))
+
     for cx, cz, yb, yaw_deg, pitch_deg, roll_deg, length, hw, is_light in all_leaves:
         yaw = math.radians(yaw_deg)
         pitch = math.radians(pitch_deg)
         roll = math.radians(roll_deg)
 
-        # Forward and up vectors rotated by pitch, roll, yaw
         fwd = rot_y(rot_x((0.0, 0.0, 1.0), -pitch), yaw)
         up = rot_y(rot_x(rot_z((0.0, 1.0, 0.0), roll), -pitch), yaw)
 
-        # Start leaf slightly behind (cx, cz) so leaf body centers around (cx, cz)
         p_base = (
             cx - fwd[0] * length * 0.45,
             max(0.014, yb - fwd[1] * length * 0.25),
@@ -1000,14 +1109,17 @@ def make_leaves_pile() -> MeshBuilder:
             length=length,
             half_width=hw,
             half_thick=0.012,
-            arch_height=0.036,
-            cup_lift=0.022,
+            arch_height=arch_h,
+            cup_lift=cup_l,
             col_top_a=col_a,
             col_top_b=col_b,
             col_bot=col_bot,
         )
 
-    scale_mesh_to_dims(m, target_x=1.60, target_y=0.25, target_z=1.60, center_xz=True)
+    if seed == 0 and tilt == 0.0 and count is None and abs(n_clamped - 0.35) < 1e-6:
+        scale_mesh_to_dims(m, target_x=1.60 * scale, target_y=0.25 * scale, target_z=1.60 * scale, center_xz=True)
+    else:
+        scale_mesh_uniform(m, scale, center_xz=True)
     return m
 
 
@@ -1026,27 +1138,24 @@ def _add_c2_foliage_clump(
     y_grad_lo: float | None = None,
     y_grad_hi: float | None = None,
     clamp_min_y: float = 0.0,
+    noise_level: float = 0.35,
 ) -> None:
-    """Add a sculpted watertight foliage clump in two green shades (#3F6B3A / #57874A).
-
-    When `y_grad_lo`/`y_grad_hi` are given, applies a global canopy light-to-shadow
-    vertical gradient (darker underneath, brighter sunlit crown on top).
-    """
+    """Add a sculpted watertight foliage clump in two green shades (#3F6B3A / #57874A)."""
     rx, ry, rz = radii
+    n_mul = _lerp(0.20, 2.2, _clamp(noise_level, 0.0, 1.0))
 
     def deform(d: Vec3) -> Vec3:
         n1 = _trig_noise3((d[0] * 1.85, d[1] * 1.85, d[2] * 1.85), seed)
-        lobes = 0.085 * math.sin(d[0] * 4.0 + seed) * math.cos(d[2] * 4.0 - seed)
-        r_mod = 1.0 + 0.13 * n1 + lobes
+        lobes = 0.085 * n_mul * math.sin(d[0] * 4.0 + seed) * math.cos(d[2] * 4.0 - seed)
+        r_mod = max(0.55, 1.0 + 0.13 * n_mul * n1 + lobes)
         sy = ry * (0.84 if d[1] < 0.0 else 1.05)
         px = center[0] + d[0] * rx * r_mod
-        py = max(clamp_min_y, center[1] + d[1] * sy * (1.0 + 0.10 * n1))
+        py = max(clamp_min_y, center[1] + d[1] * sy * max(0.6, 1.0 + 0.10 * n_mul * n1))
         pz = center[2] + d[2] * rz * r_mod
         return (px, py, pz)
 
     def color(fc: Vec3, fn: Vec3, ti: int) -> ColorRGB:
         if y_grad_lo is not None and y_grad_hi is not None:
-            # Canopy vertical shading: darker on bottom, richer two-tone foliage across height
             h_frac = _clamp((fc[1] - y_grad_lo) / max(1e-6, y_grad_hi - y_grad_lo), 0.0, 1.0)
             light_score = 0.62 * h_frac + 0.38 * (0.5 + 0.5 * fn[1])
             if tone == "dark":
@@ -1064,7 +1173,6 @@ def _add_c2_foliage_clump(
                 return C2_PALETTE["foliage_light"]
             return C2_PALETTE["foliage_hi"] if ti % 3 == 0 else C2_PALETTE["foliage_light"]
 
-        # Standard two-tone foliage clump shading
         if tone == "dark":
             if fn[1] < -0.28:
                 return C2_PALETTE["foliage_deep"]
@@ -1082,25 +1190,49 @@ def _add_c2_foliage_clump(
 
 
 # ---------------------------------------------------------------------------
-# 6) sapling — Молодое деревце (высота 3.00 м, ствол Ø0.18 м, 10 комков, ~700 tris)
+# 6) sapling — Молодое деревце (высота 3.00 м, ствол Ø0.18 м, комки листвы, ~700 tris)
 # ---------------------------------------------------------------------------
 
-def make_sapling() -> MeshBuilder:
+def make_sapling(
+    seed: int = 0,
+    scale: float = 1.0,
+    noise: float = 0.35,
+    count: int | None = None,
+    tilt: float = 0.0,
+) -> MeshBuilder:
     """6) Young forest sapling: height 3.00 m, gently curved trunk Ø0.18 m,
-    crown of 10 overlapping foliage clumps (Ø0.60–0.90 m each) (~710 tris)."""
+    crown of overlapping foliage clumps (Ø0.60–0.90 m each) (~710 tris)."""
     m = MeshBuilder("Sapling")
+    rng = random.Random(seed * 439 + 43)
+    n_clamped = _clamp(noise, 0.0, 1.0)
+    tilt_rad = math.radians(_clamp(tilt, 0.0, 45.0))
+    tilt_az = rng.uniform(0.0, 2.0 * math.pi) if seed != 0 else 0.5
+    lean_k = math.sin(tilt_rad) * 0.72
+    bend_amp = _lerp(0.02, 0.14, n_clamped)
+    bend_az = rng.uniform(0.0, 2.0 * math.pi) if seed != 0 else 0.55
 
-    # 1) Gently curved sapling trunk: Ø0.22 m flared root collar -> Ø0.18 m main shaft -> Ø0.10 m upper core
-    # 7-sided × 5 bands = 70 + 10 = 80 tris
-    trunk_pts = [
-        (0.00, 0.00,  0.00),
-        (0.03, 0.48,  0.02),
-        (0.07, 1.02,  0.04),
-        (0.04, 1.56,  0.01),
-        (-0.02, 2.02, -0.02),
-        (-0.03, 2.38, -0.01),
-    ]
-    trunk_rads = [0.112, 0.092, 0.090, 0.080, 0.064, 0.048]  # main shaft Ø0.18 m!
+    base_ys = [0.00, 0.48, 1.02, 1.56, 2.02, 2.38]
+    if seed == 0 and tilt == 0.0 and abs(n_clamped - 0.35) < 1e-6:
+        trunk_pts = [
+            (0.00, 0.00,  0.00),
+            (0.03, 0.48,  0.02),
+            (0.07, 1.02,  0.04),
+            (0.04, 1.56,  0.01),
+            (-0.02, 2.02, -0.02),
+            (-0.03, 2.38, -0.01),
+        ]
+    else:
+        trunk_pts = []
+        for idx, yv in enumerate(base_ys):
+            t = idx / (len(base_ys) - 1)
+            sway = bend_amp * math.sin(t * math.pi * 1.45)
+            drift = yv * lean_k * (t ** 0.75)
+            tx = math.cos(bend_az) * sway + math.cos(tilt_az) * drift
+            tz = math.sin(bend_az) * sway + math.sin(tilt_az) * drift
+            ty = yv * math.cos(tilt_rad * 0.45)
+            trunk_pts.append((tx, ty, tz))
+
+    trunk_rads = [0.112, 0.092, 0.090, 0.080, 0.064, 0.048]
     trunk_segs = 7
     trunk_cols = [
         [
@@ -1122,29 +1254,60 @@ def make_sapling() -> MeshBuilder:
         clamp_min_y=0.0,
     )
 
-    # 2 small forked upper branches visible just below the lower crown (2 × 16 = 32 tris)
-    m.add_cylinder_between((0.05, 1.44, 0.02), (0.34, 1.74, 0.16), 0.042, 0.024, 5, C2_PALETTE["bark_main"])
-    m.add_cylinder_between((0.02, 1.58, 0.00), (-0.30, 1.88, -0.14), 0.038, 0.022, 5, C2_PALETTE["bark_dark"])
+    p_b1 = trunk_pts[3]
+    p_b2 = trunk_pts[4]
+    b_ang = rng.uniform(0.0, 2.0 * math.pi) if seed != 0 else 0.44
+    m.add_cylinder_between(
+        p_b1,
+        (p_b1[0] + 0.34 * math.cos(b_ang), p_b1[1] + 0.30, p_b1[2] + 0.34 * math.sin(b_ang)),
+        0.042, 0.024, 5, C2_PALETTE["bark_main"],
+    )
+    m.add_cylinder_between(
+        p_b2,
+        (p_b2[0] - 0.30 * math.cos(b_ang), p_b2[1] + 0.28, p_b2[2] - 0.30 * math.sin(b_ang)),
+        0.038, 0.022, 5, C2_PALETTE["bark_dark"],
+    )
 
-    # 2) Crown of 10 overlapping foliage clumps (within 9–11, each Ø0.60–0.90 m -> r = 0.30–0.45 m)
-    # Using pentakis dodecahedron freq=1 -> 60 tris each -> 10 × 60 = 600 tris!
-    # Total = 80 (trunk) + 40 (2 branches) + 600 (10 clumps) = 720 tris!
-    clump_specs = [
-        # (center, (rx, ry, rz), tone, seed)
-        # Central sunlit apex & upper crown (top reaches ~3.00 m!)
-        ((-0.02, 2.60,  0.00), (0.42, 0.38, 0.41), "light", 1.2),  # Ø0.84 m top crown
-        (( 0.02, 2.18,  0.02), (0.45, 0.42, 0.44), "dark",  2.5),  # Ø0.90 m central core
-        # 5 Lower-mid ring clumps (Ø0.64–0.78 m)
+    crown_anchor = trunk_pts[-1]
+    default_clumps = [
+        ((-0.02, 2.60,  0.00), (0.42, 0.38, 0.41), "light", 1.2),
+        (( 0.02, 2.18,  0.02), (0.45, 0.42, 0.44), "dark",  2.5),
         (( 0.42, 1.94,  0.22), (0.38, 0.34, 0.37), "dark",  3.8),
         ((-0.42, 1.98,  0.18), (0.37, 0.33, 0.36), "dark",  5.1),
         (( 0.16, 1.92, -0.44), (0.38, 0.34, 0.37), "dark",  6.4),
         ((-0.34, 2.02, -0.34), (0.35, 0.32, 0.35), "light", 7.7),
         (( 0.04, 1.90,  0.44), (0.36, 0.32, 0.36), "light", 9.0),
-        # 3 Upper-shoulder sunlit clumps (Ø0.60–0.70 m)
         (( 0.30, 2.38, -0.20), (0.34, 0.31, 0.33), "light", 10.3),
         ((-0.30, 2.40,  0.16), (0.33, 0.31, 0.33), "light", 11.6),
         (( 0.10, 2.34,  0.28), (0.32, 0.30, 0.31), "light", 12.9),
     ]
+    if count is None and seed == 0 and tilt == 0.0:
+        clump_specs = default_clumps
+    else:
+        n_clumps = 10 if count is None else int(_clamp(count, 3, 20))
+        clump_specs = []
+        base_ang = rng.uniform(0.0, 2.0 * math.pi)
+        for i in range(n_clumps):
+            if i == 0:
+                ctr = (crown_anchor[0] + rng.uniform(-0.06, 0.06), crown_anchor[1] + 0.24, crown_anchor[2] + rng.uniform(-0.06, 0.06))
+                rad = (rng.uniform(0.38, 0.46), rng.uniform(0.34, 0.42), rng.uniform(0.38, 0.46))
+                tone = "light"
+            elif i == 1:
+                ctr = (crown_anchor[0] + rng.uniform(-0.06, 0.06), crown_anchor[1] - 0.18, crown_anchor[2] + rng.uniform(-0.06, 0.06))
+                rad = (rng.uniform(0.41, 0.48), rng.uniform(0.38, 0.45), rng.uniform(0.41, 0.48))
+                tone = "dark"
+            else:
+                k = i - 2
+                ang = base_ang + k * 2.39996 + rng.uniform(-0.22, 0.22)
+                upper = (k % 3 == 2)
+                rr = rng.uniform(0.24, 0.38) if upper else rng.uniform(0.36, 0.50)
+                dy = rng.uniform(-0.04, 0.12) if upper else rng.uniform(-0.46, -0.26)
+                ctr = (crown_anchor[0] + rr * math.cos(ang), crown_anchor[1] + dy, crown_anchor[2] + rr * math.sin(ang))
+                rb = rng.uniform(0.30, 0.36) if upper else rng.uniform(0.33, 0.40)
+                rad = (rb, rb * rng.uniform(0.86, 0.96), rb * rng.uniform(0.92, 1.06))
+                tone = "light" if (upper or k % 3 == 1) else "dark"
+            clump_specs.append((ctr, rad, tone, 1.2 + seed * 1.9 + i * 1.3))
+
     for ctr, rad, tone, sd in clump_specs:
         _add_c2_foliage_clump(
             m,
@@ -1154,21 +1317,25 @@ def make_sapling() -> MeshBuilder:
             freq=1,
             tone=tone,
             seed=sd,
-            y_grad_lo=1.55,
-            y_grad_hi=2.95,
-            clamp_min_y=1.40,
+            y_grad_lo=max(0.8, crown_anchor[1] - 0.85),
+            y_grad_hi=crown_anchor[1] + 0.58,
+            clamp_min_y=0.90,
+            noise_level=n_clamped,
         )
 
-    # Uniformly scale Y to exact 3.00 m (factor is ~1.00 so trunk stays exact Ø0.18 m!)
-    # and center X/Z cleanly while keeping min_y = 0.0.
     bmin, bmax = m.bounds()
     cur_h = bmax[1] - bmin[1]
-    sy = 3.00 / cur_h if cur_h > 1e-9 else 1.0
     cx = 0.5 * (bmin[0] + bmax[0])
     cz = 0.5 * (bmin[2] + bmax[2])
     y0 = bmin[1]
+    if seed == 0 and tilt == 0.0 and count is None and abs(n_clamped - 0.35) < 1e-6:
+        sy = (3.00 / cur_h) * scale if cur_h > 1e-9 else scale
+        sx = scale
+    else:
+        sx = scale
+        sy = scale
     m.positions = [
-        (p[0] - cx, (p[1] - y0) * sy, p[2] - cz)
+        ((p[0] - cx) * sx, (p[1] - y0) * sy, (p[2] - cz) * sx)
         for p in m.positions
     ]
     _recompute_flat_normals(m)
@@ -1179,37 +1346,33 @@ def make_sapling() -> MeshBuilder:
 # 7) canopy_cluster — Крона гиганта (Ø8.00 × 4.00 м, 13 комков, ~1940 tris)
 # ---------------------------------------------------------------------------
 
-def make_canopy_cluster() -> MeshBuilder:
+def make_canopy_cluster(
+    seed: int = 0,
+    scale: float = 1.0,
+    noise: float = 0.35,
+    count: int | None = None,
+    tilt: float = 0.0,
+) -> MeshBuilder:
     """7) Giant tree main canopy cluster: Ø8.00 m × 4.00 m height, assembled from
     13 huge foliage clumps (Ø2.0–3.2 m each) in two green shades (#3F6B3A / #57874A),
     darker underneath, origin centered in X/Z with min_y = 0 (~1940 tris)."""
     m = MeshBuilder("CanopyCluster")
+    n_clamped = _clamp(noise, 0.0, 1.0)
 
-    # 13 massive overlapping foliage clumps (within 12–14, Ø2.0–3.2 m -> r = 1.00–1.60 m):
-    # 9 hero clumps at ico freq=3 (180 tris each = 1620 tris)
-    # + 4 secondary clumps at ico freq=2 (80 tris each = 320 tris)
-    # Total = exact 1940 tris (right at ~2000 and safely <= 2000)!
     clump_specs = [
-        # (center, (rx, ry, rz), freq, tone, seed)
-        # 1) Colossal upper-central crown dome (Ø3.20 m)
-        (( 0.05, 2.55, -0.05), (1.60, 1.38, 1.58), 3, "light", 1.1),
-        # 2) Broad shaded inner underside core (Ø3.10 m) — fills the canopy bottom solidly
-        ((-0.05, 1.30,  0.05), (1.58, 1.18, 1.55), 3, "dark",  2.3),
-
-        # 6 Large outer-perimeter overhanging cloud lobes forming the Ø8.00 m canopy ring
-        (( 2.45, 1.48,  0.62), (1.42, 1.16, 1.38), 3, "dark",  3.5),  # Ø2.84 m East-SE
-        (( 1.25, 1.42,  2.32), (1.38, 1.12, 1.40), 3, "dark",  4.7),  # Ø2.80 m South-SE
-        ((-1.42, 1.45,  2.22), (1.40, 1.15, 1.38), 3, "dark",  5.9),  # Ø2.80 m South-SW
-        ((-2.52, 1.52,  0.18), (1.42, 1.18, 1.40), 3, "dark",  7.1),  # Ø2.84 m West
-        ((-1.32, 1.46, -2.26), (1.38, 1.14, 1.40), 3, "dark",  8.3),  # Ø2.80 m North-NW
-        (( 1.45, 1.50, -2.18), (1.40, 1.16, 1.36), 3, "dark",  9.5),  # Ø2.80 m North-NE
-
-        # 5 Upper-tier sunlit shoulder & filler clumps (Ø2.1–2.7 m) creating lush tiered canopy volume
-        (( 1.68, 2.38, -0.58), (1.32, 1.10, 1.28), 3, "light", 10.7), # Ø2.64 m hero upper-right
-        ((-1.58, 2.42,  0.72), (1.28, 1.08, 1.24), 2, "light", 11.9), # Ø2.56 m upper-left-front
-        (( 0.22, 2.32,  1.64), (1.22, 1.04, 1.20), 2, "light", 13.1), # Ø2.44 m upper-front
-        ((-0.92, 2.36, -1.48), (1.20, 1.06, 1.18), 2, "light", 14.3), # Ø2.40 m upper-back-left
-        (( 2.22, 1.36, -1.12), (1.12, 0.96, 1.08), 2, "dark",  15.5), # Ø2.24 m outer East-NE tuck
+        (( 0.05, 2.55, -0.05), (1.60, 1.38, 1.58), 3, "light", 1.1 + seed),
+        ((-0.05, 1.30,  0.05), (1.58, 1.18, 1.55), 3, "dark",  2.3 + seed),
+        (( 2.45, 1.48,  0.62), (1.42, 1.16, 1.38), 3, "dark",  3.5 + seed),
+        (( 1.25, 1.42,  2.32), (1.38, 1.12, 1.40), 3, "dark",  4.7 + seed),
+        ((-1.42, 1.45,  2.22), (1.40, 1.15, 1.38), 3, "dark",  5.9 + seed),
+        ((-2.52, 1.52,  0.18), (1.42, 1.18, 1.40), 3, "dark",  7.1 + seed),
+        ((-1.32, 1.46, -2.26), (1.38, 1.14, 1.40), 3, "dark",  8.3 + seed),
+        (( 1.45, 1.50, -2.18), (1.40, 1.16, 1.36), 3, "dark",  9.5 + seed),
+        (( 1.68, 2.38, -0.58), (1.32, 1.10, 1.28), 3, "light", 10.7 + seed),
+        ((-1.58, 2.42,  0.72), (1.28, 1.08, 1.24), 2, "light", 11.9 + seed),
+        (( 0.22, 2.32,  1.64), (1.22, 1.04, 1.20), 2, "light", 13.1 + seed),
+        ((-0.92, 2.36, -1.48), (1.20, 1.06, 1.18), 2, "light", 14.3 + seed),
+        (( 2.22, 1.36, -1.12), (1.12, 0.96, 1.08), 2, "dark",  15.5 + seed),
     ]
 
     for ctr, rad, freq, tone, sd in clump_specs:
@@ -1224,9 +1387,10 @@ def make_canopy_cluster() -> MeshBuilder:
             y_grad_lo=0.15,
             y_grad_hi=3.85,
             clamp_min_y=0.0,
+            noise_level=n_clamped,
         )
 
-    scale_mesh_to_dims(m, target_x=8.00, target_y=4.00, target_z=8.00, center_xz=True)
+    scale_mesh_to_dims(m, target_x=8.00 * scale, target_y=4.00 * scale, target_z=8.00 * scale, center_xz=True)
     return m
 
 
@@ -1239,6 +1403,8 @@ def validate_c2_mesh(
     m: MeshBuilder,
     glb_bytes: bytes,
     hanging_origin: bool = False,
+    min_tris: int = 200,
+    max_tris: int = 2000,
 ) -> Dict[str, object]:
     """Verify positive volume (total & every connected component), 0 holes,
     0 inverted/bad normals, 0 zero-area tris, exact origin rule, XZ centering,
@@ -1319,7 +1485,7 @@ def validate_c2_mesh(
     center_z = 0.5 * (bmin[2] + bmax[2])
     if hanging_origin:
         # Vine: top attachment at y = 0.0, hangs down into -Y
-        y_ok = abs(bmax[1]) < 1e-5 and bmin[1] < -2.99
+        y_ok = abs(bmax[1]) < 1e-5 and bmin[1] < -0.10
     else:
         y_ok = abs(bmin[1]) < 1e-5
     centered_xz = abs(center_x) < 1e-4 and abs(center_z) < 1e-4
@@ -1343,7 +1509,7 @@ def validate_c2_mesh(
         and has_color0
         and not has_uv
         and not has_textures
-        and 200 <= tris <= 2000
+        and min_tris <= tris <= max_tris
     )
 
     return {
@@ -1368,7 +1534,7 @@ def validate_c2_mesh(
 
 
 # (generator_fn, category_subdir, hanging_origin)
-C2_GENERATORS: Dict[str, Tuple[Callable[[], MeshBuilder], str, bool]] = {
+C2_GENERATORS: Dict[str, Tuple[Callable[..., MeshBuilder], str, bool]] = {
     "grass_tuft": (make_grass_tuft, "nature", False),
     "flower_patch": (make_flower_patch, "nature", False),
     "vine": (make_vine, "nature", True),
@@ -1379,9 +1545,17 @@ C2_GENERATORS: Dict[str, Tuple[Callable[[], MeshBuilder], str, bool]] = {
 }
 
 
-def build_and_save(prop_type: str, out_path: Path) -> Tuple[MeshBuilder, bytes]:
+def build_and_save(
+    prop_type: str,
+    out_path: Path,
+    seed: int = 0,
+    scale: float = 1.0,
+    noise: float = 0.35,
+    count: int | None = None,
+    tilt: float = 0.0,
+) -> Tuple[MeshBuilder, bytes]:
     gen_fn, _, _ = C2_GENERATORS[prop_type]
-    mesh = gen_fn()
+    mesh = gen_fn(seed=seed, scale=scale, noise=noise, count=count, tilt=tilt)
     glb_bytes = mesh.to_glb_bytes()
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_bytes(glb_bytes)
@@ -1397,6 +1571,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         choices=list(C2_GENERATORS.keys()),
         help="Single model type to generate.",
     )
+    parser.add_argument("--seed", type=int, default=0, help="Procedural RNG seed (default: 0).")
+    parser.add_argument("--scale", type=float, default=1.0, help="Uniform scale multiplier (default: 1.0).")
+    parser.add_argument("--noise", type=float, default=0.35, help="Shape noise intensity 0..1 (default: 0.35).")
+    parser.add_argument("--count", type=int, default=None, help="Element count override (ignored if unsupported).")
+    parser.add_argument("--tilt", type=float, default=0.0, help="Tilt/lean angle in degrees 0..45 (default: 0).")
     parser.add_argument(
         "--out",
         type=Path,
@@ -1413,7 +1592,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         default=None,
         help="Root props directory containing nature/ and tree/ (default: ../props).",
     )
-    args = parser.parse_args(argv)
+    args, _ = parser.parse_known_args(argv)
 
     if not args.all and not args.type:
         args.all = True
@@ -1422,6 +1601,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     props_dir = args.props_dir if args.props_dir is not None else default_props_dir
 
     targets = list(C2_GENERATORS.keys()) if args.all else [args.type]
+    custom_params = (
+        args.seed != 0
+        or abs(args.scale - 1.0) > 1e-6
+        or abs(args.noise - 0.35) > 1e-6
+        or args.count is not None
+        or abs(args.tilt) > 1e-6
+    )
+    min_tris = 1 if custom_params else 200
+    max_tris = 20000 if custom_params else 2000
     all_ok = True
 
     print(
@@ -1437,8 +1625,23 @@ def main(argv: Sequence[str] | None = None) -> int:
             if (not args.all and args.out is not None)
             else (props_dir / subdir / f"{name}.glb")
         )
-        mesh, glb_bytes = build_and_save(name, out_file)
-        rep = validate_c2_mesh(name, mesh, glb_bytes, hanging_origin=hanging)
+        mesh, glb_bytes = build_and_save(
+            name,
+            out_file,
+            seed=args.seed,
+            scale=args.scale,
+            noise=args.noise,
+            count=args.count,
+            tilt=args.tilt,
+        )
+        rep = validate_c2_mesh(
+            name,
+            mesh,
+            glb_bytes,
+            hanging_origin=hanging,
+            min_tris=min_tris,
+            max_tris=max_tris,
+        )
         dx, dy, dz = rep["dims"]  # type: ignore[misc]
         bmin = rep["bmin"]        # type: ignore[misc]
         bmax = rep["bmax"]        # type: ignore[misc]

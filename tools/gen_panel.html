@@ -1,0 +1,1350 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0d0f14">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230d0f14'/%3E%3Cpolygon points='16,4 27,10.5 27,21.5 16,28 5,21.5 5,10.5' fill='%2338bdf8'/%3E%3C/svg%3E">
+  <title>Пульт генератора — Roblox Props</title>
+  <style>
+    :root {
+      --bg: #0d0f14;
+      --card: #161922;
+      --card-soft: #1f2431;
+      --input-bg: #11141c;
+      --border: rgba(255, 255, 255, 0.11);
+      --border-strong: rgba(255, 255, 255, 0.22);
+      --text: #f3f5fa;
+      --text-dim: #a8b0c4;
+      --text-muted: #727b92;
+      --accent: #38bdf8;
+      --accent-strong: #0ea5e9;
+      --accent-soft: rgba(56, 189, 248, 0.16);
+      --ok: #22c55e;
+      --ok-soft: rgba(34, 197, 94, 0.16);
+      --warn: #f59e0b;
+      --warn-soft: rgba(245, 158, 11, 0.16);
+      --danger: #ef4444;
+      --danger-soft: rgba(239, 68, 68, 0.18);
+      --radius: 16px;
+      --radius-sm: 12px;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-size: 16px;
+      line-height: 1.4;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 680px;
+      margin: 0 auto;
+      padding: calc(12px + var(--safe-top)) 12px calc(28px + var(--safe-bottom));
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 14px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.6);
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: 0.01em;
+    }
+
+    .server-pill {
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+      border: 1px solid var(--border);
+      background: var(--card-soft);
+      color: var(--text-dim);
+    }
+
+    .server-pill.online {
+      background: var(--ok-soft);
+      border-color: rgba(34, 197, 94, 0.45);
+      color: var(--ok);
+    }
+
+    .server-pill.offline {
+      background: var(--danger-soft);
+      border-color: rgba(239, 68, 68, 0.5);
+      color: #fca5a5;
+    }
+
+    /* Error / Offline Banner */
+    .banner {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      padding: 14px 16px;
+      border-radius: var(--radius);
+      border: 1px solid rgba(239, 68, 68, 0.55);
+      background: rgba(127, 29, 29, 0.32);
+      color: #fecaca;
+    }
+
+    .banner.visible {
+      display: flex;
+    }
+
+    .banner-title {
+      font-size: 16px;
+      font-weight: 800;
+      color: #ffffff;
+    }
+
+    .banner-text {
+      font-size: 14px;
+      line-height: 1.45;
+      color: #fecaca;
+    }
+
+    .banner code {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(0, 0, 0, 0.35);
+      color: #ffffff;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 13px;
+    }
+
+    /* 3D Preview Card */
+    .preview-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .viewport-wrap {
+      position: relative;
+      width: 100%;
+      height: 44dvh;
+      min-height: 270px;
+      max-height: 440px;
+      background: #4e535e;
+      touch-action: none;
+    }
+
+    #viewport {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .viewport-tools {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      display: flex;
+      gap: 6px;
+      z-index: 4;
+    }
+
+    .mini-btn {
+      min-height: 36px;
+      padding: 6px 10px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(13, 15, 20, 0.72);
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+    }
+
+    .mini-btn.active {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .viewport-status {
+      position: absolute;
+      left: 10px;
+      top: 10px;
+      z-index: 4;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 12px;
+      border-radius: 10px;
+      background: rgba(13, 15, 20, 0.82);
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .viewport-status.visible {
+      display: inline-flex;
+    }
+
+    .spinner {
+      width: 15px;
+      height: 15px;
+      border: 2.5px solid rgba(255, 255, 255, 0.25);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .viewport-fallback {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+      background: rgba(22, 25, 34, 0.92);
+      color: var(--text-dim);
+      font-size: 14.5px;
+      font-weight: 600;
+      z-index: 5;
+    }
+
+    .viewport-fallback.visible {
+      display: flex;
+    }
+
+    /* Metrics strip under 3D preview */
+    .metrics {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 6px;
+      padding: 12px 14px;
+      background: var(--card);
+      border-top: 1px solid var(--border);
+    }
+
+    .metric-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 14px;
+    }
+
+    .metric-label {
+      color: var(--text-muted);
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+
+    .metric-val {
+      color: var(--text);
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+    }
+
+    .metric-val.warn {
+      color: var(--danger);
+    }
+
+    /* Control Cards */
+    .panel-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .field-label {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--text-dim);
+    }
+
+    .field-hint {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .field-val {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
+
+    select,
+    input[type="number"],
+    input[type="text"] {
+      width: 100%;
+      min-height: 52px;
+      padding: 12px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--input-bg);
+      color: var(--text);
+      font-size: 17px;
+      font-weight: 700;
+      outline: none;
+      appearance: none;
+      -webkit-appearance: none;
+    }
+
+    select {
+      background-image: linear-gradient(45deg, transparent 50%, var(--text-dim) 50%),
+                        linear-gradient(135deg, var(--text-dim) 50%, transparent 50%);
+      background-position: calc(100% - 20px) 50%, calc(100% - 14px) 50%;
+      background-size: 6px 6px, 6px 6px;
+      background-repeat: no-repeat;
+      padding-right: 40px;
+    }
+
+    select:focus,
+    input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    /* Seed row */
+    .seed-row {
+      display: grid;
+      grid-template-columns: 1fr auto auto;
+      gap: 8px;
+      align-items: stretch;
+    }
+
+    .seed-input {
+      font-variant-numeric: tabular-nums;
+      font-size: 20px !important;
+      letter-spacing: 0.02em;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-height: 52px;
+      padding: 12px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--card-soft);
+      color: var(--text);
+      font-size: 15.5px;
+      font-weight: 800;
+      cursor: pointer;
+      user-select: none;
+      transition: transform 0.1s ease, filter 0.15s ease, border-color 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .btn:active {
+      transform: scale(0.975);
+    }
+
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--accent-strong);
+      border-color: transparent;
+      color: #ffffff;
+      box-shadow: 0 6px 20px rgba(14, 165, 233, 0.30);
+    }
+
+    .btn-save {
+      width: 100%;
+      min-height: 56px;
+      font-size: 17px;
+      background: #16a34a;
+      border-color: transparent;
+      color: #ffffff;
+      box-shadow: 0 6px 20px rgba(22, 163, 74, 0.32);
+    }
+
+    .btn-danger {
+      background: #dc2626;
+      border-color: transparent;
+      color: #ffffff;
+    }
+
+    @media (max-width: 400px) {
+      .seed-row {
+        grid-template-columns: 1fr 1fr;
+      }
+      .seed-row .seed-input {
+        grid-column: 1 / -1;
+      }
+    }
+
+    /* Large mobile-friendly range sliders */
+    .slider-group {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .slider-item.dimmed {
+      opacity: 0.52;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      height: 36px;
+      background: transparent;
+      cursor: pointer;
+      appearance: none;
+      -webkit-appearance: none;
+      touch-action: pan-y;
+    }
+
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 10px;
+      border-radius: 999px;
+      background: #272d3d;
+      border: 1px solid var(--border);
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 30px;
+      height: 30px;
+      margin-top: -11px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 3px solid #ffffff;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+    }
+
+    input[type="range"]::-moz-range-track {
+      height: 10px;
+      border-radius: 999px;
+      background: #272d3d;
+      border: 1px solid var(--border);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 3px solid #ffffff;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+    }
+
+    .slider-bounds {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: -4px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Save drawer */
+    .save-box {
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+      padding: 14px;
+      border-radius: var(--radius-sm);
+      background: var(--card-soft);
+      border: 1px solid var(--border-strong);
+    }
+
+    .save-box.open {
+      display: flex;
+    }
+
+    .save-actions {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+    }
+
+    .save-msg {
+      display: none;
+      padding: 11px 13px;
+      border-radius: var(--radius-sm);
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1.4;
+    }
+
+    .save-msg.visible {
+      display: block;
+    }
+
+    .save-msg.ok {
+      background: var(--ok-soft);
+      border: 1px solid rgba(34, 197, 94, 0.45);
+      color: #86efac;
+    }
+
+    .save-msg.error {
+      background: var(--danger-soft);
+      border: 1px solid rgba(239, 68, 68, 0.5);
+      color: #fecaca;
+    }
+
+    .save-msg.warn {
+      background: var(--warn-soft);
+      border: 1px solid rgba(245, 158, 11, 0.5);
+      color: #fde68a;
+    }
+
+    .overwrite-row {
+      display: none;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .overwrite-row.visible {
+      display: flex;
+    }
+
+    .footer-note {
+      text-align: center;
+      font-size: 12px;
+      color: var(--text-muted);
+      padding: 4px 8px;
+    }
+  </style>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <h1 class="brand-title">Пульт генератора</h1>
+      </div>
+      <span class="server-pill" id="serverPill">Подключение…</span>
+    </header>
+
+    <section class="banner" id="offlineBanner" role="alert">
+      <div class="banner-title" id="offlineTitle">Сервер генератора не отвечает</div>
+      <div class="banner-text" id="offlineText">
+        Убедитесь, что локальный сервер запущен в Termux командой
+        <code>python3 tools/gen_server.py</code> и откройте адрес
+        <code>http://localhost:8100</code>.
+      </div>
+      <div>
+        <button type="button" class="btn btn-primary" id="btnRetry">Повторить подключение</button>
+      </div>
+    </section>
+
+    <!-- 3D Preview + Metrics -->
+    <section class="preview-card" aria-label="3D-превью модели">
+      <div class="viewport-wrap">
+        <div id="viewport"></div>
+        <div class="viewport-status" id="viewportStatus" role="status">
+          <span class="spinner" aria-hidden="true"></span>
+          <span id="viewportStatusText">Генерация…</span>
+        </div>
+        <div class="viewport-tools">
+          <button type="button" class="mini-btn active" id="btnAutoRotate" aria-pressed="true">⟳ Вращение</button>
+          <button type="button" class="mini-btn" id="btnResetCam">Сброс</button>
+        </div>
+        <div class="viewport-fallback" id="viewportFallback"></div>
+      </div>
+
+      <div class="metrics" aria-label="Характеристики модели">
+        <div class="metric-row">
+          <span class="metric-label">Треугольники</span>
+          <span class="metric-val" id="metricTris">—</span>
+        </div>
+        <div class="metric-row">
+          <span class="metric-label">Габариты (метры)</span>
+          <span class="metric-val" id="metricMeters">—</span>
+        </div>
+        <div class="metric-row">
+          <span class="metric-label">Габариты (студы, ×3.571)</span>
+          <span class="metric-val" id="metricStuds">—</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Type & Seed -->
+    <section class="panel-card" aria-label="Тип и сид">
+      <div class="field">
+        <label class="field-label" for="typeSelect">
+          <span>Тип модели</span>
+        </label>
+        <select id="typeSelect" disabled>
+          <option value="">Загрузка типов…</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="seedInput">
+          <span>Сид</span>
+          <span class="field-hint">целое число</span>
+        </label>
+        <div class="seed-row">
+          <input type="number" id="seedInput" class="seed-input" value="1" step="1" inputmode="numeric">
+          <button type="button" class="btn" id="btnRandomSeed">🎲 Случайный</button>
+          <button type="button" class="btn" id="btnNextSeed">⟳ +1</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Parameter Sliders -->
+    <section class="panel-card" aria-label="Параметры формы">
+      <div class="slider-group">
+        <div class="field slider-item">
+          <label class="field-label" for="sliderScale">
+            <span>Масштаб</span>
+            <span class="field-val" id="valScale">1.00×</span>
+          </label>
+          <input type="range" id="sliderScale" min="0.5" max="2.0" step="0.05" value="1.0">
+          <div class="slider-bounds"><span>0.5×</span><span>1.0×</span><span>2.0×</span></div>
+        </div>
+
+        <div class="field slider-item">
+          <label class="field-label" for="sliderNoise">
+            <span>Шум формы</span>
+            <span class="field-val" id="valNoise">0.35</span>
+          </label>
+          <input type="range" id="sliderNoise" min="0" max="1" step="0.05" value="0.35">
+          <div class="slider-bounds"><span>0 (ровно)</span><span>0.5</span><span>1.0 (грубо)</span></div>
+        </div>
+
+        <div class="field slider-item" id="countItem">
+          <label class="field-label" for="sliderCount">
+            <span>Число элементов <span class="field-hint" id="countHint"></span></span>
+            <span class="field-val" id="valCount">10</span>
+          </label>
+          <input type="range" id="sliderCount" min="3" max="20" step="1" value="10">
+          <div class="slider-bounds"><span>3</span><span>12</span><span>20</span></div>
+        </div>
+
+        <div class="field slider-item">
+          <label class="field-label" for="sliderTilt">
+            <span>Наклон</span>
+            <span class="field-val" id="valTilt">0°</span>
+          </label>
+          <input type="range" id="sliderTilt" min="0" max="45" step="1" value="0">
+          <div class="slider-bounds"><span>0°</span><span>22°</span><span>45°</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Save to props/ -->
+    <section class="panel-card" aria-label="Сохранение модели">
+      <button type="button" class="btn btn-save" id="btnToggleSave">💾 Сохранить</button>
+
+      <div class="save-box" id="saveBox">
+        <div class="field">
+          <label class="field-label" for="saveName">
+            <span>Имя (латиницей)</span>
+            <span class="field-hint">a-z, 0-9, _, - (до 32)</span>
+          </label>
+          <input
+            type="text"
+            id="saveName"
+            maxlength="32"
+            autocomplete="off"
+            autocapitalize="none"
+            spellcheck="false"
+            placeholder="например: rock_small_01"
+          >
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="saveCategory">
+            <span>Категория</span>
+          </label>
+          <select id="saveCategory"></select>
+        </div>
+
+        <div class="save-actions">
+          <button type="button" class="btn btn-primary" id="btnConfirmSave">Сохранить в props/</button>
+          <button type="button" class="btn" id="btnCancelSave">Отмена</button>
+        </div>
+
+        <div class="save-msg" id="saveMsg" role="status"></div>
+
+        <div class="overwrite-row" id="overwriteRow">
+          <button type="button" class="btn btn-danger" id="btnOverwrite">Перезаписать файл</button>
+          <button type="button" class="btn" id="btnOverwriteCancel">Не перезаписывать</button>
+        </div>
+      </div>
+    </section>
+
+    <p class="footer-note">Локальный сервер 127.0.0.1:8100 · Сетка 1 м · 1 stud = 0.28 м</p>
+  </main>
+
+  <script type="module">
+    const STUDS_PER_METER = 3.571;
+    const ROBLOX_TRI_LIMIT = 20000;
+    const SAFE_IDENT_RE = /^[a-z0-9_-]{1,32}$/;
+
+    // DOM refs
+    const serverPill = document.getElementById('serverPill');
+    const offlineBanner = document.getElementById('offlineBanner');
+    const offlineTitle = document.getElementById('offlineTitle');
+    const offlineText = document.getElementById('offlineText');
+    const btnRetry = document.getElementById('btnRetry');
+
+    const viewportEl = document.getElementById('viewport');
+    const viewportStatus = document.getElementById('viewportStatus');
+    const viewportStatusText = document.getElementById('viewportStatusText');
+    const viewportFallback = document.getElementById('viewportFallback');
+    const btnAutoRotate = document.getElementById('btnAutoRotate');
+    const btnResetCam = document.getElementById('btnResetCam');
+
+    const metricTris = document.getElementById('metricTris');
+    const metricMeters = document.getElementById('metricMeters');
+    const metricStuds = document.getElementById('metricStuds');
+
+    const typeSelect = document.getElementById('typeSelect');
+    const seedInput = document.getElementById('seedInput');
+    const btnRandomSeed = document.getElementById('btnRandomSeed');
+    const btnNextSeed = document.getElementById('btnNextSeed');
+
+    const sliderScale = document.getElementById('sliderScale');
+    const sliderNoise = document.getElementById('sliderNoise');
+    const sliderCount = document.getElementById('sliderCount');
+    const sliderTilt = document.getElementById('sliderTilt');
+    const valScale = document.getElementById('valScale');
+    const valNoise = document.getElementById('valNoise');
+    const valCount = document.getElementById('valCount');
+    const valTilt = document.getElementById('valTilt');
+    const countItem = document.getElementById('countItem');
+    const countHint = document.getElementById('countHint');
+
+    const btnToggleSave = document.getElementById('btnToggleSave');
+    const saveBox = document.getElementById('saveBox');
+    const saveName = document.getElementById('saveName');
+    const saveCategory = document.getElementById('saveCategory');
+    const btnConfirmSave = document.getElementById('btnConfirmSave');
+    const btnCancelSave = document.getElementById('btnCancelSave');
+    const saveMsg = document.getElementById('saveMsg');
+    const overwriteRow = document.getElementById('overwriteRow');
+    const btnOverwrite = document.getElementById('btnOverwrite');
+    const btnOverwriteCancel = document.getElementById('btnOverwriteCancel');
+
+    // App state
+    let typesMap = new Map();
+    let lastGenerated = null;
+    let genSeq = 0;
+    let debounceTimer = null;
+    let saveNameEditedManually = false;
+
+    // Three.js state
+    let THREE = null;
+    let GLTFLoader = null;
+    let OrbitControls = null;
+    let scene = null;
+    let camera = null;
+    let renderer = null;
+    let controls = null;
+    let gltfLoader = null;
+    let currentModel = null;
+    let defaultCamPos = null;
+    let defaultTarget = null;
+
+    function setServerState(online, title, htmlText) {
+      if (online) {
+        serverPill.textContent = 'Сервер активен';
+        serverPill.className = 'server-pill online';
+        offlineBanner.classList.remove('visible');
+      } else {
+        serverPill.textContent = 'Нет связи';
+        serverPill.className = 'server-pill offline';
+        if (title) offlineTitle.textContent = title;
+        if (htmlText) offlineText.innerHTML = htmlText;
+        offlineBanner.classList.add('visible');
+      }
+    }
+
+    function setLoading(show, text = 'Генерация…') {
+      viewportStatusText.textContent = text;
+      viewportStatus.classList.toggle('visible', show);
+    }
+
+    function showViewportFallback(message) {
+      viewportFallback.textContent = message;
+      viewportFallback.classList.add('visible');
+    }
+
+    function hideViewportFallback() {
+      viewportFallback.classList.remove('visible');
+    }
+
+    function showSaveMsg(text, kind) {
+      saveMsg.textContent = text;
+      saveMsg.className = `save-msg visible ${kind}`;
+    }
+
+    function clearSaveMsg() {
+      saveMsg.className = 'save-msg';
+      saveMsg.textContent = '';
+      overwriteRow.classList.remove('visible');
+    }
+
+    function formatDims(arr, unit) {
+      if (!Array.isArray(arr) || arr.length < 3) return '—';
+      return `${Number(arr[0]).toFixed(2)} × ${Number(arr[1]).toFixed(2)} × ${Number(arr[2]).toFixed(2)} ${unit}`;
+    }
+
+    function updateMetrics(tris, dimsM, dimsStuds) {
+      if (typeof tris === 'number') {
+        const suffix = tris > ROBLOX_TRI_LIMIT ? ' ⚠ > 20 000!' : '';
+        metricTris.textContent = `${tris.toLocaleString('ru-RU')}${suffix}`;
+        metricTris.classList.toggle('warn', tris > ROBLOX_TRI_LIMIT);
+      } else {
+        metricTris.textContent = '—';
+        metricTris.classList.remove('warn');
+      }
+      metricMeters.textContent = formatDims(dimsM, 'м');
+      const studs = Array.isArray(dimsStuds)
+        ? dimsStuds
+        : (Array.isArray(dimsM) ? dimsM.map(v => +(v * STUDS_PER_METER).toFixed(2)) : null);
+      metricStuds.textContent = formatDims(studs, 'stud');
+    }
+
+    function updateSliderLabels() {
+      valScale.textContent = `${Number(sliderScale.value).toFixed(2)}×`;
+      valNoise.textContent = Number(sliderNoise.value).toFixed(2);
+      valCount.textContent = String(parseInt(sliderCount.value, 10));
+      valTilt.textContent = `${parseInt(sliderTilt.value, 10)}°`;
+    }
+
+    function getCurrentSeed() {
+      const n = parseInt(seedInput.value, 10);
+      if (!Number.isFinite(n)) return 0;
+      return Math.max(-999999999, Math.min(999999999, n));
+    }
+
+    function suggestSaveName() {
+      if (saveNameEditedManually) return;
+      const t = typeSelect.value;
+      if (!t) return;
+      const s = getCurrentSeed();
+      const raw = `${t}_${Math.abs(s)}`.toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 32);
+      saveName.value = raw;
+    }
+
+    // ------------------------------------------------------------------
+    // Three.js 3D Preview Initialization (CDN)
+    // ------------------------------------------------------------------
+    async function initThree() {
+      try {
+        [THREE, { GLTFLoader }, { OrbitControls }] = await Promise.all([
+          import('three'),
+          import('three/addons/loaders/GLTFLoader.js'),
+          import('three/addons/controls/OrbitControls.js'),
+        ]);
+      } catch (err) {
+        showViewportFallback(
+          'Не удалось загрузить 3D-движок Three.js с CDN. Проверьте интернет-соединение — генерация и сохранение .glb всё равно работают.'
+        );
+        return false;
+      }
+
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x525763); // Neutral grey studio background
+
+      const w = viewportEl.clientWidth || 360;
+      const h = viewportEl.clientHeight || 300;
+      camera = new THREE.PerspectiveCamera(42, w / h, 0.02, 200);
+      camera.position.set(2.2, 1.8, 2.6);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(w, h);
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.08;
+      viewportEl.innerHTML = '';
+      viewportEl.appendChild(renderer.domElement);
+
+      // 1-meter grid (12 m total / 12 divisions = exact 1 m per cell)
+      const grid = new THREE.GridHelper(12, 12, 0x8f96a6, 0x6c7382);
+      grid.position.y = 0;
+      scene.add(grid);
+
+      // Balanced studio lights for flat-shaded vertex-colored meshes
+      const hemi = new THREE.HemisphereLight(0xf6f8ff, 0x3b404c, 1.25);
+      scene.add(hemi);
+
+      const dirKey = new THREE.DirectionalLight(0xffffff, 1.45);
+      dirKey.position.set(5, 9, 6);
+      scene.add(dirKey);
+
+      const dirFill = new THREE.DirectionalLight(0xcfe4ff, 0.55);
+      dirFill.position.set(-6, 4, -5);
+      scene.add(dirFill);
+
+      controls = new OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.08;
+      controls.autoRotate = true;
+      controls.autoRotateSpeed = 1.6;
+      controls.minDistance = 0.25;
+      controls.maxDistance = 40;
+      controls.target.set(0, 0.5, 0);
+      controls.update();
+
+      defaultCamPos = camera.position.clone();
+      defaultTarget = controls.target.clone();
+
+      gltfLoader = new GLTFLoader();
+
+      const resizeObserver = new ResizeObserver(() => {
+        if (!renderer || !camera) return;
+        const cw = viewportEl.clientWidth;
+        const ch = viewportEl.clientHeight;
+        if (cw > 0 && ch > 0) {
+          camera.aspect = cw / ch;
+          camera.updateProjectionMatrix();
+          renderer.setSize(cw, ch);
+        }
+      });
+      resizeObserver.observe(viewportEl);
+
+      function animate() {
+        requestAnimationFrame(animate);
+        controls.update();
+        renderer.render(scene, camera);
+      }
+      animate();
+      return true;
+    }
+
+    function disposeCurrentModel() {
+      if (!currentModel || !scene) return;
+      scene.remove(currentModel);
+      currentModel.traverse((obj) => {
+        if (obj.isMesh) {
+          if (obj.geometry) obj.geometry.dispose();
+          if (obj.material) {
+            if (Array.isArray(obj.material)) obj.material.forEach((mt) => mt.dispose());
+            else obj.material.dispose();
+          }
+        }
+      });
+      currentModel = null;
+    }
+
+    function frameObject(root) {
+      if (!THREE || !camera || !controls) return;
+      const box = new THREE.Box3().setFromObject(root);
+      if (box.isEmpty()) return;
+      const size = box.getSize(new THREE.Vector3());
+      const center = box.getCenter(new THREE.Vector3());
+      const maxDim = Math.max(size.x, size.y, size.z, 0.35);
+      const fov = THREE.MathUtils.degToRad(camera.fov);
+      const dist = (maxDim * 0.62) / Math.tan(fov * 0.5);
+
+      const dir = new THREE.Vector3(0.85, 0.58, 1.0).normalize();
+      camera.position.copy(center).addScaledVector(dir, Math.max(dist, 0.65));
+      controls.target.copy(center);
+      controls.update();
+
+      defaultCamPos = camera.position.clone();
+      defaultTarget = controls.target.clone();
+    }
+
+    async function loadGlbPreview(glbUrl, reqId) {
+      if (!gltfLoader || !scene) return;
+      const res = await fetch(glbUrl, { cache: 'no-store' });
+      if (!res.ok) {
+        throw new Error(`Не удалось загрузить GLB (HTTP ${res.status})`);
+      }
+      const buffer = await res.arrayBuffer();
+      if (reqId !== genSeq) return;
+
+      const gltf = await new Promise((resolve, reject) => {
+        gltfLoader.parse(buffer, '', resolve, reject);
+      });
+      if (reqId !== genSeq) return;
+
+      disposeCurrentModel();
+      currentModel = gltf.scene;
+      currentModel.traverse((obj) => {
+        if (obj.isMesh && obj.material) {
+          obj.material.flatShading = true;
+          obj.material.needsUpdate = true;
+        }
+      });
+      scene.add(currentModel);
+      hideViewportFallback();
+      frameObject(currentModel);
+    }
+
+    // ------------------------------------------------------------------
+    // API Calls (strictly cache: 'no-store')
+    // ------------------------------------------------------------------
+    async function loadTypes() {
+      if (window.location.protocol === 'file:') {
+        setServerState(
+          false,
+          'Страница открыта напрямую как файл',
+          'Запустите локальный сервер командой <code>python3 tools/gen_server.py</code> и откройте в браузере <code>http://localhost:8100</code>.'
+        );
+        return false;
+      }
+
+      try {
+        const res = await fetch('/types', { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (!data || !Array.isArray(data.types) || data.types.length === 0) {
+          throw new Error('Сервер вернул пустой список типов.');
+        }
+
+        typesMap.clear();
+        typeSelect.innerHTML = '';
+        for (const t of data.types) {
+          typesMap.set(t.id, t);
+          const opt = document.createElement('option');
+          opt.value = t.id;
+          opt.textContent = `${t.label} (${t.id})`;
+          typeSelect.appendChild(opt);
+        }
+        typeSelect.disabled = false;
+
+        saveCategory.innerHTML = '';
+        const cats = Array.isArray(data.categories) ? data.categories : [];
+        for (const c of cats) {
+          const opt = document.createElement('option');
+          opt.value = c.id;
+          opt.textContent = c.label;
+          saveCategory.appendChild(opt);
+        }
+
+        setServerState(true);
+        applyTypeDefaults(typeSelect.value);
+        return true;
+      } catch (err) {
+        setServerState(
+          false,
+          'Сервер генератора не отвечает',
+          'Не удалось связаться с <code>http://localhost:8100</code>. Запустите <code>python3 tools/gen_server.py</code> в Termux и нажмите «Повторить подключение».'
+        );
+        return false;
+      }
+    }
+
+    function applyTypeDefaults(typeId) {
+      const spec = typesMap.get(typeId);
+      if (!spec) return;
+      if (spec.defaults && typeof spec.defaults.count === 'number') {
+        const clamped = Math.max(3, Math.min(20, Math.round(spec.defaults.count)));
+        sliderCount.value = String(clamped);
+      }
+      if (spec.category && saveCategory.querySelector(`option[value="${spec.category}"]`)) {
+        saveCategory.value = spec.category;
+      }
+      if (spec.supports_count === false) {
+        countItem.classList.add('dimmed');
+        countHint.textContent = '(не влияет на этот тип)';
+      } else {
+        countItem.classList.remove('dimmed');
+        countHint.textContent = '';
+      }
+      updateSliderLabels();
+      saveNameEditedManually = false;
+      suggestSaveName();
+    }
+
+    async function generateNow() {
+      const propType = typeSelect.value;
+      if (!propType) return;
+
+      const reqId = ++genSeq;
+      const seed = getCurrentSeed();
+      seedInput.value = String(seed);
+      const params = {
+        scale: parseFloat(sliderScale.value),
+        noise: parseFloat(sliderNoise.value),
+        count: parseInt(sliderCount.value, 10),
+        tilt: parseFloat(sliderTilt.value),
+      };
+
+      setLoading(true, 'Генерация…');
+      clearSaveMsg();
+
+      try {
+        const res = await fetch('/generate', {
+          method: 'POST',
+          cache: 'no-store',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ type: propType, seed, params }),
+        });
+
+        let data = null;
+        try {
+          data = await res.json();
+        } catch (_) {
+          data = null;
+        }
+
+        if (reqId !== genSeq) return;
+
+        if (!res.ok || !data || !data.glb_url) {
+          const msg = (data && data.error) ? data.error : `Ошибка сервера (HTTP ${res.status})`;
+          showViewportFallback(`Ошибка генерации: ${msg}`);
+          setLoading(false);
+          return;
+        }
+
+        setServerState(true);
+        lastGenerated = { type: propType, seed: data.seed, glb_url: data.glb_url };
+        updateMetrics(data.tris, data.dims_m, data.dims_studs);
+        suggestSaveName();
+
+        setLoading(true, 'Загрузка 3D…');
+        await loadGlbPreview(data.glb_url, reqId);
+        if (reqId === genSeq) setLoading(false);
+      } catch (err) {
+        if (reqId !== genSeq) return;
+        setLoading(false);
+        setServerState(
+          false,
+          'Потеряна связь с сервером',
+          'Сервер <code>tools/gen_server.py</code> не отвечает. Проверьте, запущен ли он, и попробуйте снова.'
+        );
+      }
+    }
+
+    function scheduleGenerate(delayMs = 180) {
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        generateNow();
+      }, delayMs);
+    }
+
+    async function submitSave(overwrite = false) {
+      clearSaveMsg();
+      if (!lastGenerated) {
+        showSaveMsg('Сначала сгенерируйте модель.', 'error');
+        return;
+      }
+
+      const name = saveName.value.trim().toLowerCase();
+      saveName.value = name;
+      if (!SAFE_IDENT_RE.test(name)) {
+        showSaveMsg('Имя должно содержать только латиницу a-z, цифры 0-9, "_" или "-" (от 1 до 32 символов).', 'error');
+        return;
+      }
+
+      const category = saveCategory.value.trim().toLowerCase();
+      if (!SAFE_IDENT_RE.test(category)) {
+        showSaveMsg('Выберите корректную категорию.', 'error');
+        return;
+      }
+
+      btnConfirmSave.disabled = true;
+      btnOverwrite.disabled = true;
+      try {
+        const res = await fetch('/save', {
+          method: 'POST',
+          cache: 'no-store',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            type: lastGenerated.type,
+            seed: lastGenerated.seed,
+            name,
+            category,
+            overwrite,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+
+        if (res.status === 409 && data.exists) {
+          showSaveMsg(data.error || `Файл props/${category}/${name}.glb уже существует.`, 'warn');
+          overwriteRow.classList.add('visible');
+          return;
+        }
+
+        if (!res.ok || !data.ok) {
+          showSaveMsg(data.error || `Ошибка сохранения (HTTP ${res.status})`, 'error');
+          return;
+        }
+
+        showSaveMsg(data.message || `Сохранено в ${data.path}`, 'ok');
+      } catch (err) {
+        showSaveMsg('Не удалось связаться с сервером при сохранении.', 'error');
+        setServerState(false);
+      } finally {
+        btnConfirmSave.disabled = false;
+        btnOverwrite.disabled = false;
+      }
+    }
+
+    // ------------------------------------------------------------------
+    // Event Listeners
+    // ------------------------------------------------------------------
+    typeSelect.addEventListener('change', () => {
+      applyTypeDefaults(typeSelect.value);
+      generateNow();
+    });
+
+    btnRandomSeed.addEventListener('click', () => {
+      const rnd = Math.floor(Math.random() * 900000) + 1;
+      seedInput.value = String(rnd);
+      saveNameEditedManually = false;
+      generateNow();
+    });
+
+    btnNextSeed.addEventListener('click', () => {
+      seedInput.value = String(getCurrentSeed() + 1);
+      saveNameEditedManually = false;
+      generateNow();
+    });
+
+    seedInput.addEventListener('change', () => {
+      saveNameEditedManually = false;
+      generateNow();
+    });
+
+    seedInput.addEventListener('input', () => {
+      saveNameEditedManually = false;
+      scheduleGenerate(320);
+    });
+
+    for (const sl of [sliderScale, sliderNoise, sliderCount, sliderTilt]) {
+      sl.addEventListener('input', () => {
+        updateSliderLabels();
+        scheduleGenerate(180);
+      });
+      sl.addEventListener('change', () => {
+        updateSliderLabels();
+        clearTimeout(debounceTimer);
+        generateNow();
+      });
+    }
+
+    btnAutoRotate.addEventListener('click', () => {
+      if (!controls) return;
+      controls.autoRotate = !controls.autoRotate;
+      btnAutoRotate.classList.toggle('active', controls.autoRotate);
+      btnAutoRotate.setAttribute('aria-pressed', String(controls.autoRotate));
+    });
+
+    btnResetCam.addEventListener('click', () => {
+      if (!camera || !controls || !defaultCamPos || !defaultTarget) return;
+      camera.position.copy(defaultCamPos);
+      controls.target.copy(defaultTarget);
+      controls.update();
+    });
+
+    btnToggleSave.addEventListener('click', () => {
+      const opening = !saveBox.classList.contains('open');
+      saveBox.classList.toggle('open', opening);
+      if (opening) {
+        clearSaveMsg();
+        suggestSaveName();
+        saveBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    });
+
+    btnCancelSave.addEventListener('click', () => {
+      saveBox.classList.remove('open');
+      clearSaveMsg();
+    });
+
+    saveName.addEventListener('input', () => {
+      saveNameEditedManually = true;
+      clearSaveMsg();
+    });
+
+    btnConfirmSave.addEventListener('click', () => submitSave(false));
+    btnOverwrite.addEventListener('click', () => submitSave(true));
+    btnOverwriteCancel.addEventListener('click', () => clearSaveMsg());
+
+    btnRetry.addEventListener('click', async () => {
+      const ok = await loadTypes();
+      if (ok) generateNow();
+    });
+
+    // Boot
+    updateSliderLabels();
+    const threePromise = initThree();
+    const typesOk = await loadTypes();
+    await threePromise;
+    if (typesOk) {
+      await generateNow();
+    }
+  </script>
+</body>
+</html>

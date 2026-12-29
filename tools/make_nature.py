@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import random
 import struct
 import sys
 from collections import defaultdict, deque
@@ -142,6 +143,38 @@ def _trig_noise3(p: Vec3, seed: float = 0.0) -> float:
     return (n1 + n2) / 2.0
 
 
+def _recompute_flat_normals(m: MeshBuilder) -> None:
+    """Recompute exact per-triangle flat normals."""
+    n_tris = m.triangle_count
+    new_normals = list(m.normals)
+    for t in range(n_tris):
+        i0, i1, i2 = m.indices[3 * t], m.indices[3 * t + 1], m.indices[3 * t + 2]
+        v0, v1, v2 = m.positions[i0], m.positions[i1], m.positions[i2]
+        fn = v_norm(v_cross(v_sub(v1, v0), v_sub(v2, v0)))
+        new_normals[i0] = fn
+        new_normals[i1] = fn
+        new_normals[i2] = fn
+    m.normals = new_normals
+
+
+def scale_mesh_uniform(
+    m: MeshBuilder,
+    factor: float,
+    center_xz: bool = True,
+) -> None:
+    """Uniformly scale mesh by `factor`, ground min_y=0, center XZ, and recompute normals."""
+    bmin, bmax = m.bounds()
+    cx = 0.5 * (bmin[0] + bmax[0]) if center_xz else 0.0
+    cz = 0.5 * (bmin[2] + bmax[2]) if center_xz else 0.0
+    y0 = bmin[1]
+    s = max(1e-4, float(factor))
+    m.positions = [
+        ((p[0] - cx) * s, (p[1] - y0) * s, (p[2] - cz) * s)
+        for p in m.positions
+    ]
+    _recompute_flat_normals(m)
+
+
 def scale_mesh_to_dims(
     m: MeshBuilder,
     target_x: float | None = None,
@@ -166,18 +199,7 @@ def scale_mesh_to_dims(
         ((p[0] - cx) * sx, (p[1] - y0) * sy, (p[2] - cz) * sz)
         for p in m.positions
     ]
-
-    # Recompute exact per-triangle flat normals after non-uniform scale
-    n_tris = m.triangle_count
-    new_normals = list(m.normals)
-    for t in range(n_tris):
-        i0, i1, i2 = m.indices[3 * t], m.indices[3 * t + 1], m.indices[3 * t + 2]
-        v0, v1, v2 = m.positions[i0], m.positions[i1], m.positions[i2]
-        fn = v_norm(v_cross(v_sub(v1, v0), v_sub(v2, v0)))
-        new_normals[i0] = fn
-        new_normals[i1] = fn
-        new_normals[i2] = fn
-    m.normals = new_normals
+    _recompute_flat_normals(m)
 
 
 # ---------------------------------------------------------------------------
@@ -404,14 +426,56 @@ def _add_moss_blob(
     add_sculpted_geodesic(m, "ico", freq, deform, color)
 
 
+def _perturb_rock_planes(
+    raw_planes: Sequence[Tuple[Vec3, float]],
+    seed: int,
+    noise: float,
+) -> List[Tuple[Vec3, float]]:
+    """Perturb and rotate non-bottom cleavage planes deterministically by seed and noise."""
+    if seed == 0 and abs(noise - 0.35) < 1e-6:
+        return [(v_norm(n), dist) for n, dist in raw_planes]
+    rng = random.Random(seed * 7919 + 17)
+    yaw = rng.uniform(0.0, 2.0 * math.pi) if seed != 0 else 0.0
+    j_ang = 0.14 + 0.28 * _clamp(noise, 0.0, 1.0)
+    j_dist = 0.06 + 0.14 * _clamp(noise, 0.0, 1.0)
+    out: List[Tuple[Vec3, float]] = []
+    for idx, (n, dist) in enumerate(raw_planes):
+        if idx == 0 and n[1] < -0.9:
+            out.append((v_norm(n), dist))
+            continue
+        nx, ny, nz = rot_y(v_norm(n), yaw)
+        if seed != 0:
+            nx += rng.uniform(-j_ang, j_ang)
+            ny += rng.uniform(-j_ang * 0.65, j_ang * 0.65)
+            nz += rng.uniform(-j_ang, j_ang)
+            d_eff = dist * rng.uniform(1.0 - j_dist, 1.0 + j_dist)
+        else:
+            d_eff = dist
+        out.append((v_norm((nx, ny, nz)), max(0.32, d_eff)))
+    return out
+
+
 # ---------------------------------------------------------------------------
 # 1) boulder_mossy — Крупный мшистый валун (2.20 × 1.60 × 1.80 м, ~1200 tris)
 # ---------------------------------------------------------------------------
 
-def make_boulder_mossy() -> MeshBuilder:
+def make_boulder_mossy(
+    seed: int = 0,
+    scale: float = 1.0,
+    noise: float = 0.35,
+    count: int | None = None,
+    tilt: float = 0.0,
+) -> MeshBuilder:
     """1) Large mossy forest boulder: 2.20 × 1.60 × 1.80 m, irregular sculpted shape
     with 5–6 large cleavage planes and 3D moss patches draped across top (~1200 tris)."""
     m = MeshBuilder("BoulderMossy")
+    rng = random.Random(seed * 101 + 7)
+    n_clamped = _clamp(noise, 0.0, 1.0)
+    noise_mul = _lerp(0.15, 2.3, n_clamped)
+    seed_f = 1.7 + seed * 3.13
+    tilt_rad = math.radians(_clamp(tilt, 0.0, 45.0))
+    tilt_az = rng.uniform(0.0, 2.0 * math.pi) if seed != 0 else 0.45
+    lean_k = math.sin(tilt_rad) * 0.62
 
     # 6 major rock cleavage planes + grounded flat bottom plane (asymmetric natural boulder)
     raw_planes = [
@@ -423,47 +487,51 @@ def make_boulder_mossy() -> MeshBuilder:
         ((0.12, 0.28, -0.95), 0.86),     # Steep rear cliff face
         ((0.25, 0.18, 0.95), 0.88),      # Front angled face
     ]
-    planes = [(v_norm(n), dist) for n, dist in raw_planes]
+    planes = _perturb_rock_planes(raw_planes, seed, n_clamped)
+    smooth_val = _lerp(0.12, 0.03, n_clamped)
 
     # Pre-ellipsoidal proportions matching 2.20 : 1.60 : 1.80
-    ax, ay, az = 1.12, 0.86, 0.92
+    ax = 1.12 * (rng.uniform(0.90, 1.12) if seed != 0 else 1.0)
+    ay = 0.86 * (rng.uniform(0.88, 1.14) if seed != 0 else 1.0)
+    az = 0.92 * (rng.uniform(0.90, 1.12) if seed != 0 else 1.0)
 
     def boulder_deform(d: Vec3) -> Vec3:
-        r = _clip_rock_radius(d, planes, smoothness=0.075)
-        # Subtle irregular rock chipping & stratification ridges
-        chip = 0.055 * _trig_noise3((d[0] * 1.9, d[1] * 2.2, d[2] * 1.9), seed=1.7)
-        ledge = 0.032 * math.sin(d[1] * 5.2 + d[0] * 1.6)
-        r_eff = r + chip + ledge
+        r = _clip_rock_radius(d, planes, smoothness=smooth_val)
+        chip = 0.055 * noise_mul * _trig_noise3((d[0] * 1.9, d[1] * 2.2, d[2] * 1.9), seed=seed_f)
+        ledge = 0.032 * noise_mul * math.sin(d[1] * 5.2 + d[0] * 1.6 + seed * 0.7)
+        r_eff = max(0.25, r + chip + ledge)
         x = d[0] * r_eff * ax
         y = d[1] * r_eff * ay + 0.50
         z = d[2] * r_eff * az
-        # Subtle asymmetric natural skew (heavier left-rear shoulder, tapered right-front)
-        x += 0.09 * math.sin(y * 1.8) - 0.06 * (z * z)
+        x += 0.09 * math.sin(y * 1.8 + seed * 0.5) - 0.06 * (z * z)
         if y < 0.0:
             y = 0.0
+        if lean_k > 1e-4 and y > 0.12:
+            lift = (y - 0.12) * lean_k
+            x += math.cos(tilt_az) * lift
+            z += math.sin(tilt_az) * lift
         return (x, y, z)
 
-    # Moss patch centers on the boulder surface (world-ish approximate directions)
     moss_patches = [
         (0.15, 0.95, 0.22),
         (-0.48, 0.82, -0.25),
         (0.52, 0.72, -0.18),
         (-0.22, 0.74, 0.52),
     ]
+    if seed != 0:
+        moss_yaw = rng.uniform(0.0, 2.0 * math.pi)
+        moss_patches = [rot_y(mp, moss_yaw) for mp in moss_patches]
 
     def boulder_color(fc: Vec3, fn: Vec3, ti: int) -> ColorRGB:
-        # Check if facet lies in an upper mossy zone
         d_approx = v_norm((fc[0], max(0.0, fc[1] - 0.5), fc[2]))
         patch_score = max(v_dot(d_approx, v_norm(mp)) for mp in moss_patches)
-        n_var = _trig_noise3((fc[0] * 2.5, fc[1] * 2.5, fc[2] * 2.5), seed=4.2)
+        n_var = _trig_noise3((fc[0] * 2.5, fc[1] * 2.5, fc[2] * 2.5), seed=4.2 + seed * 1.7)
 
-        # Moss clings to upward-facing planes inside patchy blotches
         if fn[1] > 0.54 and (patch_score + 0.14 * n_var) > 0.74:
             if fn[1] > 0.80 and n_var > 0.05:
                 return NATURE_PALETTE["moss_light"]
             return NATURE_PALETTE["moss_dark"]
 
-        # Otherwise crisp faceted gray stone (#7A7A72 / #8C8C84) with crevice contrast
         if fc[1] < 0.20 or fn[1] < -0.15:
             return NATURE_PALETTE["stone_deep"]
         if fn[1] > 0.58:
@@ -477,10 +545,8 @@ def make_boulder_mossy() -> MeshBuilder:
     # Main boulder body: icosahedron freq=6 -> 720 tris
     add_sculpted_geodesic(m, "ico", 6, boulder_deform, boulder_color)
 
-    # 6 tactile 3D moss pads draped naturally across upper boulder slabs (6 × 80 = 480 tris -> 1200 total!)
-    # Compute exact surface contact points using boulder_deform so cushions sit embedded on the rock
-    pad_specs = [
-        # (unit_dir, radii, yaw, pitch, roll, seed)
+    # Tactile 3D moss pads draped across upper boulder slabs
+    default_pad_specs = [
         ((0.10, 0.96, 0.18), (0.46, 0.11, 0.36), 0.3, 0.18, -0.12, 10.1),
         ((-0.44, 0.84, -0.26), (0.42, 0.10, 0.34), -0.6, -0.22, 0.38, 12.4),
         ((0.52, 0.74, -0.24), (0.34, 0.09, 0.28), 0.9, -0.20, -0.42, 15.7),
@@ -488,58 +554,104 @@ def make_boulder_mossy() -> MeshBuilder:
         ((0.28, 0.68, 0.56), (0.28, 0.08, 0.24), -0.4, 0.46, -0.25, 21.5),
         ((-0.62, 0.62, 0.22), (0.26, 0.08, 0.26), 0.5, 0.18, 0.52, 24.9),
     ]
-    for raw_dir, radii, yaw, pitch, roll, seed in pad_specs:
+    if count is None and seed == 0:
+        pad_specs = default_pad_specs
+    else:
+        n_pads = 6 if count is None else int(_clamp(count, 3, 14))
+        pad_specs = []
+        base_az = rng.uniform(0.0, 2.0 * math.pi)
+        for p_i in range(n_pads):
+            frac = p_i / max(1, n_pads)
+            ang = base_az + p_i * 2.39996 + rng.uniform(-0.22, 0.22)
+            elev = _lerp(0.95, 0.58, frac) + rng.uniform(-0.04, 0.04)
+            elev = _clamp(elev, 0.52, 0.97)
+            horiz = math.sqrt(max(0.01, 1.0 - elev * elev))
+            ud_raw = (horiz * math.cos(ang), elev, horiz * math.sin(ang))
+            pr = _lerp(0.44, 0.24, frac) * rng.uniform(0.85, 1.15)
+            pad_specs.append((
+                ud_raw,
+                (pr, pr * 0.25, pr * rng.uniform(0.75, 0.95)),
+                ang,
+                math.sin(ang) * horiz * 0.65,
+                -math.cos(ang) * horiz * 0.65,
+                10.0 + seed * 3.1 + p_i * 2.7,
+            ))
+
+    for raw_dir, radii, yaw, pitch, roll, p_seed in pad_specs:
         ud = v_norm(raw_dir)
         surf_pt = boulder_deform(ud)
-        # Embed slightly into the rock surface so there is zero floating gap
         embed_pt = (surf_pt[0] * 0.94, surf_pt[1] - 0.025, surf_pt[2] * 0.94)
-        _add_moss_blob(m, embed_pt, radii, yaw, pitch, roll, seed, freq=2, clamp_min_y=0.05)
+        _add_moss_blob(m, embed_pt, radii, yaw, pitch, roll, p_seed, freq=2, clamp_min_y=0.05)
 
-    scale_mesh_to_dims(m, target_x=2.20, target_y=1.60, target_z=1.80, center_xz=True)
+    if seed == 0 and tilt == 0.0 and count is None and abs(n_clamped - 0.35) < 1e-6:
+        scale_mesh_to_dims(m, target_x=2.20 * scale, target_y=1.60 * scale, target_z=1.80 * scale, center_xz=True)
+    else:
+        _, dy_cur, _ = m.dimensions()
+        base_factor = (1.60 / dy_cur) if dy_cur > 1e-6 else 1.0
+        scale_mesh_uniform(m, base_factor * scale, center_xz=True)
     return m
 
 
 # ---------------------------------------------------------------------------
-# 2) rock_large — Крупный острый камень (1.40 × 1.00 × 1.20 м, ~600 tris)
+# 2) rock_large & rock_medium — Острый камень (1.40 / 1.10 м, ~600 tris)
 # ---------------------------------------------------------------------------
 
-def make_rock_large() -> MeshBuilder:
-    """2) Sharper, more angular medium-large forest rock: 1.40 × 1.00 × 1.20 m (~600 tris)."""
-    m = MeshBuilder("RockLarge")
+def _make_angular_rock(
+    mesh_name: str,
+    target_dims: Tuple[float, float, float],
+    seed: int = 0,
+    scale: float = 1.0,
+    noise: float = 0.35,
+    tilt: float = 0.0,
+    base_seed_offset: int = 0,
+) -> MeshBuilder:
+    """Shared angular forest rock builder used by `rock_large` and `rock_medium`."""
+    m = MeshBuilder(mesh_name)
+    eff_seed = seed + base_seed_offset
+    rng = random.Random(eff_seed * 131 + 19)
+    n_clamped = _clamp(noise, 0.0, 1.0)
+    noise_mul = _lerp(0.15, 2.4, n_clamped)
+    seed_f = 5.3 + eff_seed * 2.71
+    tilt_rad = math.radians(_clamp(tilt, 0.0, 45.0))
+    tilt_az = rng.uniform(0.0, 2.0 * math.pi) if eff_seed != 0 else 0.0
+    lean_k = math.sin(tilt_rad) * 0.72
 
-    # 8 sharper, steeper cleavage planes producing dramatic chiseled ridges and an asymmetric peak
     raw_planes = [
-        ((0.0, -1.0, 0.0), 0.46),        # Grounded base
-        ((0.36, 0.88, 0.26), 0.72),      # Steep upper-right bevel toward sharp ridge
-        ((-0.62, 0.74, -0.25), 0.68),    # Steep upper-left chiseled slab
-        ((0.08, 0.72, -0.68), 0.66),     # Rear peaked slope
-        ((0.88, 0.26, -0.38), 0.78),     # Angular right flank
-        ((-0.85, 0.22, 0.46), 0.76),     # Jagged left-front plane
-        ((0.28, 0.24, 0.93), 0.74),      # Chiseled front face
-        ((-0.25, 0.30, -0.92), 0.70),    # Steep rear cut
+        ((0.0, -1.0, 0.0), 0.46),
+        ((0.36, 0.88, 0.26), 0.72),
+        ((-0.62, 0.74, -0.25), 0.68),
+        ((0.08, 0.72, -0.68), 0.66),
+        ((0.88, 0.26, -0.38), 0.78),
+        ((-0.85, 0.22, 0.46), 0.76),
+        ((0.28, 0.24, 0.93), 0.74),
+        ((-0.25, 0.30, -0.92), 0.70),
     ]
-    planes = [(v_norm(n), dist) for n, dist in raw_planes]
+    planes = _perturb_rock_planes(raw_planes, eff_seed, n_clamped)
+    smooth_val = _lerp(0.08, 0.015, n_clamped)
+    ax = 0.92 * (rng.uniform(0.88, 1.14) if eff_seed != 0 else 1.0)
+    ay = 0.78 * (rng.uniform(0.88, 1.14) if eff_seed != 0 else 1.0)
+    az = 0.82 * (rng.uniform(0.88, 1.14) if eff_seed != 0 else 1.0)
 
     def main_deform(d: Vec3) -> Vec3:
-        # Very low smoothness -> crisp sharp rock edges and angular facets!
-        r = _clip_rock_radius(d, planes, smoothness=0.025)
-        # Sharper angular ridge noise
-        n = _trig_noise3((d[0] * 2.4, d[1] * 2.6, d[2] * 2.4), seed=5.3)
-        r_eff = r + 0.045 * n
-        x = d[0] * r_eff * 0.92
-        y = d[1] * r_eff * 0.78 + 0.36
-        z = d[2] * r_eff * 0.82
-        # Lean upper peak slightly off-center for dramatic angular silhouette
+        r = _clip_rock_radius(d, planes, smoothness=smooth_val)
+        n = _trig_noise3((d[0] * 2.4, d[1] * 2.6, d[2] * 2.4), seed=seed_f)
+        r_eff = max(0.20, r + 0.045 * noise_mul * n)
+        x = d[0] * r_eff * ax
+        y = d[1] * r_eff * ay + 0.36
+        z = d[2] * r_eff * az
         peak_lean = max(0.0, y - 0.30)
         x += 0.14 * peak_lean
         z -= 0.07 * peak_lean
         if y < 0.0:
             y = 0.0
+        if lean_k > 1e-4 and y > 0.08:
+            shift = (y - 0.08) * lean_k
+            x += math.cos(tilt_az) * shift
+            z += math.sin(tilt_az) * shift
         return (x, y, z)
 
     def rock_color(fc: Vec3, fn: Vec3, ti: int) -> ColorRGB:
-        n_var = _trig_noise3((fc[0] * 3.8, fc[1] * 3.8, fc[2] * 3.8), seed=7.1)
-        # Just a tiny trace of moss in one sheltered upper-left hollow
+        n_var = _trig_noise3((fc[0] * 3.8, fc[1] * 3.8, fc[2] * 3.8), seed=7.1 + eff_seed * 1.3)
         if fn[1] > 0.68 and fc[0] < -0.15 and fc[1] > 0.48 and n_var > 0.25:
             return NATURE_PALETTE["moss_dark"]
         if fc[1] < 0.12 or fn[1] < -0.15:
@@ -552,10 +664,8 @@ def make_rock_large() -> MeshBuilder:
             return NATURE_PALETTE["stone_dark"]
         return NATURE_PALETTE["stone_mid"] if (ti % 3 != 0) else NATURE_PALETTE["stone_dark"]
 
-    # Main sharp rock: pentakis dodecahedron freq=3 -> 540 tris
     add_sculpted_geodesic(m, "pentakis", 3, main_deform, rock_color)
 
-    # Interlocking angular rock spur jutting out at lower-left base (pentakis freq=1 -> 60 tris; total = 600!)
     spur_planes = [
         ((0.0, -1.0, 0.0), 0.30),
         ((0.5, 0.8, 0.2), 0.44),
@@ -563,51 +673,106 @@ def make_rock_large() -> MeshBuilder:
         ((0.1, 0.3, -0.9), 0.42),
         ((0.2, 0.2, 0.9), 0.42),
     ]
-    spur_planes_n = [(v_norm(n), dist) for n, dist in spur_planes]
+    spur_planes_n = _perturb_rock_planes(spur_planes, eff_seed * 3, n_clamped)
+    spur_yaw = 0.65 + (rng.uniform(0.0, 2.0 * math.pi) if eff_seed != 0 else 0.0)
+    spur_ang = math.atan2(0.24, -0.36) + (rng.uniform(-1.5, 1.5) if eff_seed != 0 else 0.0)
+    spur_off_x = 0.43 * math.cos(spur_ang)
+    spur_off_z = 0.43 * math.sin(spur_ang)
 
     def spur_deform(d: Vec3) -> Vec3:
         r = _clip_rock_radius(d, spur_planes_n, smoothness=0.02)
         p = (d[0] * r * 0.72, d[1] * r * 0.52, d[2] * r * 0.64)
-        p = rot_y(p, 0.65)
-        x, y, z = p[0] - 0.36, p[1] + 0.16, p[2] + 0.24
+        p = rot_y(p, spur_yaw)
+        x, y, z = p[0] + spur_off_x, p[1] + 0.16, p[2] + spur_off_z
         if y < 0.0:
             y = 0.0
         return (x, y, z)
 
     add_sculpted_geodesic(m, "pentakis", 1, spur_deform, rock_color)
 
-    scale_mesh_to_dims(m, target_x=1.40, target_y=1.00, target_z=1.20, center_xz=True)
+    tx, ty, tz = target_dims
+    if seed == 0 and tilt == 0.0 and abs(n_clamped - 0.35) < 1e-6 and base_seed_offset == 0:
+        scale_mesh_to_dims(m, target_x=tx * scale, target_y=ty * scale, target_z=tz * scale, center_xz=True)
+    else:
+        _, dy_cur, _ = m.dimensions()
+        base_factor = (ty / dy_cur) if dy_cur > 1e-6 else 1.0
+        scale_mesh_uniform(m, base_factor * scale, center_xz=True)
     return m
+
+
+def make_rock_large(
+    seed: int = 0,
+    scale: float = 1.0,
+    noise: float = 0.35,
+    count: int | None = None,
+    tilt: float = 0.0,
+) -> MeshBuilder:
+    """2) Sharper, more angular medium-large forest rock: 1.40 × 1.00 × 1.20 m (~600 tris)."""
+    return _make_angular_rock("RockLarge", (1.40, 1.00, 1.20), seed=seed, scale=scale, noise=noise, tilt=tilt)
+
+
+def make_rock_medium(
+    seed: int = 0,
+    scale: float = 1.0,
+    noise: float = 0.35,
+    count: int | None = None,
+    tilt: float = 0.0,
+) -> MeshBuilder:
+    """Medium angular forest rock: 1.10 × 0.80 × 0.96 m (~600 tris)."""
+    return _make_angular_rock(
+        "RockMedium", (1.10, 0.80, 0.96), seed=seed, scale=scale, noise=noise, tilt=tilt, base_seed_offset=13
+    )
 
 
 # ---------------------------------------------------------------------------
 # 3) rock_small — Маленький камень (0.55 × 0.40 × 0.50 м, ~250 tris)
 # ---------------------------------------------------------------------------
 
-def make_rock_small() -> MeshBuilder:
+def make_rock_small(
+    seed: int = 0,
+    scale: float = 1.0,
+    noise: float = 0.35,
+    count: int | None = None,
+    tilt: float = 0.0,
+) -> MeshBuilder:
     """3) Small faceted forest stone: 0.55 × 0.40 × 0.50 m (~250 tris)."""
     m = MeshBuilder("RockSmall")
+    rng = random.Random(seed * 173 + 29)
+    n_clamped = _clamp(noise, 0.0, 1.0)
+    noise_mul = _lerp(0.15, 2.4, n_clamped)
+    seed_f = 9.4 + seed * 2.31
+    tilt_rad = math.radians(_clamp(tilt, 0.0, 45.0))
+    tilt_az = rng.uniform(0.0, 2.0 * math.pi) if seed != 0 else 0.7
+    lean_k = math.sin(tilt_rad) * 0.65
 
     raw_planes = [
-        ((0.0, -1.0, 0.0), 0.52),        # Flat grounded underside
-        ((0.22, 0.94, -0.25), 0.72),     # Main upper facet
-        ((-0.58, 0.76, 0.28), 0.70),     # Side sloped shoulder
-        ((0.86, 0.30, 0.40), 0.78),      # Front-right bevel
-        ((-0.82, 0.25, -0.52), 0.76),    # Back-left bevel
-        ((0.10, 0.32, 0.94), 0.74),      # Front face
-        ((-0.18, 0.28, -0.94), 0.72),    # Back face
+        ((0.0, -1.0, 0.0), 0.52),
+        ((0.22, 0.94, -0.25), 0.72),
+        ((-0.58, 0.76, 0.28), 0.70),
+        ((0.86, 0.30, 0.40), 0.78),
+        ((-0.82, 0.25, -0.52), 0.76),
+        ((0.10, 0.32, 0.94), 0.74),
+        ((-0.18, 0.28, -0.94), 0.72),
     ]
-    planes = [(v_norm(n), dist) for n, dist in raw_planes]
+    planes = _perturb_rock_planes(raw_planes, seed, n_clamped)
+    smooth_val = _lerp(0.10, 0.018, n_clamped)
+    ax = 0.36 * (rng.uniform(0.86, 1.16) if seed != 0 else 1.0)
+    ay = 0.28 * (rng.uniform(0.86, 1.16) if seed != 0 else 1.0)
+    az = 0.33 * (rng.uniform(0.86, 1.16) if seed != 0 else 1.0)
 
     def small_deform(d: Vec3) -> Vec3:
-        r = _clip_rock_radius(d, planes, smoothness=0.04)
-        n = _trig_noise3((d[0] * 2.2, d[1] * 2.2, d[2] * 2.2), seed=9.4)
-        r_eff = r + 0.04 * n
-        x = d[0] * r_eff * 0.36
-        y = d[1] * r_eff * 0.28 + 0.14
-        z = d[2] * r_eff * 0.33
+        r = _clip_rock_radius(d, planes, smoothness=smooth_val)
+        n = _trig_noise3((d[0] * 2.2, d[1] * 2.2, d[2] * 2.2), seed=seed_f)
+        r_eff = max(0.22, r + 0.04 * noise_mul * n)
+        x = d[0] * r_eff * ax
+        y = d[1] * r_eff * ay + 0.14
+        z = d[2] * r_eff * az
         if y < 0.0:
             y = 0.0
+        if lean_k > 1e-4 and y > 0.04:
+            shift = (y - 0.04) * lean_k
+            x += math.cos(tilt_az) * shift
+            z += math.sin(tilt_az) * shift
         return (x, y, z)
 
     def small_color(fc: Vec3, fn: Vec3, ti: int) -> ColorRGB:
@@ -621,10 +786,14 @@ def make_rock_small() -> MeshBuilder:
             return NATURE_PALETTE["stone_dark"]
         return NATURE_PALETTE["stone_mid"] if ti % 2 == 0 else NATURE_PALETTE["stone_dark"]
 
-    # Single cohesive isotropic stone: pentakis dodecahedron freq=2 -> 240 tris!
     add_sculpted_geodesic(m, "pentakis", 2, small_deform, small_color)
 
-    scale_mesh_to_dims(m, target_x=0.55, target_y=0.40, target_z=0.50, center_xz=True)
+    if seed == 0 and tilt == 0.0 and abs(n_clamped - 0.35) < 1e-6:
+        scale_mesh_to_dims(m, target_x=0.55 * scale, target_y=0.40 * scale, target_z=0.50 * scale, center_xz=True)
+    else:
+        _, dy_cur, _ = m.dimensions()
+        base_factor = (0.40 / dy_cur) if dy_cur > 1e-6 else 1.0
+        scale_mesh_uniform(m, base_factor * scale, center_xz=True)
     return m
 
 
@@ -855,20 +1024,39 @@ def _add_mushroom_unit(
 # 4) mushroom_glow — Светящийся гриб (ножка Ø0.14 × 0.40 м, шляпка Ø0.50 м, ~400 tris)
 # ---------------------------------------------------------------------------
 
-def make_mushroom_glow() -> MeshBuilder:
+def make_mushroom_glow(
+    seed: int = 0,
+    scale: float = 1.0,
+    noise: float = 0.35,
+    count: int | None = None,
+    tilt: float = 0.0,
+) -> MeshBuilder:
     """4) Glowing fantasy mushroom: stem Ø0.14 × 0.40 m, cap Ø0.50 m,
     bright turquoise cap (#3FD2C7) with dark speckles (~400 tris)."""
     m = MeshBuilder("MushroomGlow")
+    rng = random.Random(seed * 197 + 31)
+    n_clamped = _clamp(noise, 0.0, 1.0)
+    tilt_rad = math.radians(_clamp(tilt, 0.0, 45.0))
+    lean_az = rng.uniform(0.0, 2.0 * math.pi) if seed != 0 else math.atan2(0.014, 0.025)
+    stem_h = 0.40 * (rng.uniform(0.86, 1.18) if seed != 0 else 1.0)
+    cap_d = 0.50 * (rng.uniform(0.90, 1.12) if seed != 0 else 1.0)
+    cap_h = 0.18 * (rng.uniform(0.85, 1.20) if seed != 0 else 1.0)
+    base_lean = 0.029 if seed == 0 else rng.uniform(0.018, 0.065)
+    lean_mag = base_lean + stem_h * math.sin(tilt_rad) * 0.72
+    lean_x = math.cos(lean_az) * lean_mag
+    lean_z = math.sin(lean_az) * lean_mag
+    n_speckles = 9 if count is None else int(_clamp(count, 3, 20))
+    cap_wobble = _lerp(0.008, 0.12, n_clamped)
 
     _add_mushroom_unit(
         m,
         base_pos=(0.0, 0.0, 0.0),
-        stem_height=0.40,
-        stem_diam=0.145,
-        cap_diam=0.50,
-        cap_height=0.18,
-        lean_x=0.025,
-        lean_z=0.014,
+        stem_height=stem_h,
+        stem_diam=0.145 * (rng.uniform(0.88, 1.14) if seed != 0 else 1.0),
+        cap_diam=cap_d,
+        cap_height=cap_h,
+        lean_x=lean_x,
+        lean_z=lean_z,
         stem_segs=10,
         stem_bands=6,
         cap_segs=12,
@@ -877,29 +1065,42 @@ def make_mushroom_glow() -> MeshBuilder:
         cap_color_light=NATURE_PALETTE["glow_hi"],
         gill_color=NATURE_PALETTE["glow_gill"],
         gill_alt_color=NATURE_PALETTE["glow_dark"],
-        seed=2.4,
+        seed=2.4 + seed * 1.9,
         speckle_color=NATURE_PALETTE["glow_speck"],
-        add_3d_speckles=9,
-        cap_wobble=0.04,
+        add_3d_speckles=n_speckles,
+        cap_wobble=cap_wobble,
     )
 
-    # Keep exact 0.50 m cap diameter in X & Z, height proportional (~0.56 m), min_y = 0, centered XZ
-    scale_mesh_to_dims(m, target_x=0.50, target_y=None, target_z=0.50, center_xz=True)
+    if seed == 0 and tilt == 0.0 and count is None and abs(n_clamped - 0.35) < 1e-6:
+        scale_mesh_to_dims(m, target_x=0.50 * scale, target_y=None, target_z=0.50 * scale, center_xz=True)
+    else:
+        scale_mesh_uniform(m, scale, center_xz=True)
     return m
 
 
 # ---------------------------------------------------------------------------
-# 5) mushroom_cluster — Группа из 6 грибов (0.15–0.45 м, база Ø0.80 м, ~700 tris)
+# 5) mushroom_cluster — Группа грибов (0.15–0.45 м, база Ø0.80 м, ~700 tris)
 # ---------------------------------------------------------------------------
 
-def make_mushroom_cluster() -> MeshBuilder:
-    """5) Cluster of 6 forest mushrooms (heights 0.15–0.45 m) on a shared Ø0.80 m
+def make_mushroom_cluster(
+    seed: int = 0,
+    scale: float = 1.0,
+    noise: float = 0.35,
+    count: int | None = None,
+    tilt: float = 0.0,
+) -> MeshBuilder:
+    """5) Cluster of forest mushrooms (default 6, heights 0.15–0.45 m) on a shared Ø0.80 m
     mossy ground base, reddish-brown caps (#C8553D) (~700 tris)."""
     m = MeshBuilder("MushroomCluster")
+    rng = random.Random(seed * 223 + 41)
+    n_clamped = _clamp(noise, 0.0, 1.0)
+    tilt_rad = math.radians(_clamp(tilt, 0.0, 45.0))
+    wind_az = rng.uniform(0.0, 2.0 * math.pi) if seed != 0 else 0.5
+    wob_amp = _lerp(0.012, 0.13, n_clamped)
 
-    # --- A) Shared Mossy Forest Floor Base (exact Ø0.80 m, grounded at y = 0) ---
+    # --- A) Shared Mossy Forest Floor Base (Ø0.80 m, grounded at y = 0) ---
     base_segs = 12
-    r_base = 0.40  # Ø0.80 m
+    r_base = 0.40
     base_profile = [
         (r_base * 0.96, 0.00),
         (r_base * 1.00, 0.025),
@@ -911,11 +1112,10 @@ def make_mushroom_cluster() -> MeshBuilder:
         ring: List[Vec3] = []
         for j in range(base_segs):
             theta = -(2.0 * math.pi * j) / base_segs
-            # Organic perimeter undulation
-            wob = 1.0 + 0.055 * math.sin(3.0 * theta + 0.6) + 0.035 * math.cos(5.0 * theta - 1.1)
+            wob = 1.0 + wob_amp * (math.sin(3.0 * theta + 0.6 + seed) + 0.6 * math.cos(5.0 * theta - 1.1 - seed))
             r_j = rad * wob
-            y_j = y if k == 0 else y + 0.008 * math.sin(2.0 * theta + k)
-            ring.append((r_j * math.cos(theta), y_j, r_j * math.sin(theta)))
+            y_j = y if k == 0 else y + 0.012 * (0.4 + n_clamped) * math.sin(2.0 * theta + k + seed)
+            ring.append((r_j * math.cos(theta), max(0.0, y_j), r_j * math.sin(theta)))
         base_rings.append(ring)
 
     base_per_seg: List[List[ColorRGB]] = [
@@ -933,33 +1133,45 @@ def make_mushroom_cluster() -> MeshBuilder:
         per_segment_colors=base_per_seg,
     )
 
-    # --- B) 6 Mushrooms of Varied Heights (0.15 m .. 0.45 m) ---
-    # Each mushroom starts slightly embedded into the mossy pad (y_embed ~ 0.04 m)
-    # so total height from y=0 spans smoothly from 0.15 m to 0.45 m.
-    # Format: (x, z, total_h, stem_diam, cap_diam, cap_h, lean_x, lean_z, stem_segs, cap_segs, seed)
-    cluster_specs = [
-        # 1. Hero tallest mushroom (height 0.45 m)
+    # --- B) Mushrooms of Varied Heights (0.15 m .. 0.45 m) ---
+    default_specs = [
         (-0.04, -0.05, 0.45, 0.088, 0.28, 0.115, -0.020, 0.025, 7, 8, 1.1),
-        # 2. Tall-medium mushroom right-front (height 0.36 m)
         (0.14, 0.07, 0.36, 0.074, 0.23, 0.095, 0.055, 0.032, 6, 8, 2.3),
-        # 3. Medium mushroom left (height 0.31 m)
         (-0.18, 0.09, 0.31, 0.068, 0.21, 0.088, -0.058, 0.036, 6, 8, 3.7),
-        # 4. Medium-small mushroom back-right (height 0.25 m)
         (0.11, -0.17, 0.25, 0.058, 0.17, 0.074, 0.045, -0.048, 6, 7, 4.9),
-        # 5. Small mushroom front (height 0.20 m)
         (-0.02, 0.21, 0.20, 0.050, 0.14, 0.062, -0.012, 0.048, 6, 7, 6.2),
-        # 6. Smallest baby mushroom far-left-back (height 0.15 m)
         (-0.21, -0.14, 0.15, 0.042, 0.11, 0.050, -0.042, -0.035, 6, 7, 7.5),
     ]
+    if count is None and seed == 0 and tilt == 0.0:
+        cluster_specs = default_specs
+    else:
+        n_mush = 6 if count is None else int(_clamp(count, 3, 18))
+        cluster_specs = []
+        base_ang = rng.uniform(0.0, 2.0 * math.pi)
+        for idx in range(n_mush):
+            frac = idx / max(1, n_mush - 1)
+            ang = base_ang + idx * 2.39996 + rng.uniform(-0.22, 0.22)
+            rad = (0.04 + 0.24 * math.sqrt(frac)) * rng.uniform(0.88, 1.08)
+            mx = rad * math.cos(ang)
+            mz = rad * math.sin(ang)
+            total_h = _lerp(0.45, 0.16, frac) * rng.uniform(0.90, 1.12)
+            s_diam = _lerp(0.084, 0.040, frac) * rng.uniform(0.90, 1.10)
+            c_diam = _lerp(0.26, 0.11, frac) * rng.uniform(0.90, 1.12)
+            c_h = c_diam * rng.uniform(0.38, 0.46)
+            out_lean = rad * (0.28 + 0.45 * math.sin(tilt_rad))
+            wind_lean = total_h * math.sin(tilt_rad) * 0.42
+            lx = math.cos(ang) * out_lean + math.cos(wind_az) * wind_lean
+            lz = math.sin(ang) * out_lean + math.sin(wind_az) * wind_lean
+            s_segs = 6 if n_mush > 8 else 7
+            c_segs = 7 if n_mush > 8 else 8
+            cluster_specs.append((mx, mz, total_h, s_diam, c_diam, c_h, lx, lz, s_segs, c_segs, 1.1 + seed * 1.7 + idx * 1.3))
 
-    for idx, (mx, mz, total_h, s_diam, c_diam, c_h, lx, lz, s_segs, c_segs, seed) in enumerate(cluster_specs):
+    for idx, (mx, mz, total_h, s_diam, c_diam, c_h, lx, lz, s_segs, c_segs, m_seed) in enumerate(cluster_specs):
         y_start = 0.042
-        # stem_height chosen so y_start + 0.94 * stem_h + cap_h ≈ total_h
         stem_h = max(0.06, (total_h - y_start - c_h) / 0.94)
-        # Subtle tonal richness across the 6 reddish-brown caps
-        c_main = NATURE_PALETTE["cap_red_main"] if idx % 2 == 0 else NATURE_PALETTE["cap_red_dark"]
-        c_light = NATURE_PALETTE["cap_red_light"] if idx % 3 != 2 else NATURE_PALETTE["cap_red_main"]
-        c_dark = NATURE_PALETTE["cap_red_deep"] if idx % 2 == 1 else NATURE_PALETTE["cap_red_dark"]
+        c_main = NATURE_PALETTE["cap_red_main"] if (idx + seed) % 2 == 0 else NATURE_PALETTE["cap_red_dark"]
+        c_light = NATURE_PALETTE["cap_red_light"] if (idx + seed) % 3 != 2 else NATURE_PALETTE["cap_red_main"]
+        c_dark = NATURE_PALETTE["cap_red_deep"] if (idx + seed) % 2 == 1 else NATURE_PALETTE["cap_red_dark"]
 
         _add_mushroom_unit(
             m,
@@ -978,15 +1190,17 @@ def make_mushroom_cluster() -> MeshBuilder:
             cap_color_light=c_light,
             gill_color=NATURE_PALETTE["gill_warm"],
             gill_alt_color=NATURE_PALETTE["gill_shaded"],
-            seed=seed,
+            seed=m_seed,
             speckle_color=None,
             add_3d_speckles=0,
-            cap_wobble=0.05,
+            cap_wobble=wob_amp,
             compact_cap=True,
         )
 
-    # Enforce exact Ø0.80 m base span & 0.45 m max height, min_y = 0, centered X/Z
-    scale_mesh_to_dims(m, target_x=0.80, target_y=0.45, target_z=0.80, center_xz=True)
+    if seed == 0 and tilt == 0.0 and count is None and abs(n_clamped - 0.35) < 1e-6:
+        scale_mesh_to_dims(m, target_x=0.80 * scale, target_y=0.45 * scale, target_z=0.80 * scale, center_xz=True)
+    else:
+        scale_mesh_uniform(m, scale, center_xz=True)
     return m
 
 
@@ -1004,31 +1218,25 @@ def _add_serrated_fern_frond(
     n_teeth: int,
     seed: float,
     base_y: float = 0.035,
+    noise_level: float = 0.35,
+    wind_shift: Tuple[float, float] = (0.0, 0.0),
 ) -> None:
-    """Build one watertight, arched, deeply serrated 3D fern frond with diamond cross-section.
-
-    `n_teeth` defines the number of serrated pinna lobes along each side of the frond.
-    With `n_teeth = 7`, stations = `2 * 7 + 3 = 17` -> 15 bands × 8 tris + 2 base + 4 tip = 126 tris!
-    """
-    # Build spine stations: 0 = petiole base, 1 = stem collar, then alternating
-    # tooth-peak / notch pairs, ending at a pointed apex.
-    n_rings = n_teeth * 2 + 2  # rings 0 .. n_rings-1, plus tip apex point
+    """Build one watertight, arched, deeply serrated 3D fern frond with diamond cross-section."""
+    n_rings = n_teeth * 2 + 2
     ca, sa = math.cos(yaw), math.sin(yaw)
-    sway = 0.045 * _hash(yaw * 5.0, seed)  # subtle lateral grace curve
+    sway = (0.015 + 0.085 * noise_level) * _hash(yaw * 5.0, seed)
+    tooth_hi = _lerp(0.95, 1.24, noise_level)
+    tooth_lo = _lerp(0.62, 0.32, noise_level)
 
-    # Precompute spine positions and target half-widths / thicknesses
     spine_pts: List[Vec3] = []
     half_ws: List[float] = []
     half_ts: List[float] = []
     ts: List[float] = []
 
     for i in range(n_rings + 1):
-        # Last index (n_rings) is the pointed tip apex
         t = i / n_rings
         ts.append(t)
 
-        # Arching cubic Bezier in radial-vertical plane:
-        # rises strongly near center, arches gracefully across peak_y, droops gently toward tip_y
         p0 = (0.025, base_y)
         p1 = (reach * 0.28, peak_y * 1.18)
         p2 = (reach * 0.72, peak_y * 1.06)
@@ -1038,11 +1246,10 @@ def _add_serrated_fern_frond(
         y = (u ** 3) * p0[1] + 3 * (u ** 2) * t * p1[1] + 3 * u * (t ** 2) * p2[1] + (t ** 3) * p3[1]
 
         lat = sway * math.sin(math.pi * t)
-        px = rad * ca - lat * sa
-        pz = rad * sa + lat * ca
+        px = rad * ca - lat * sa + wind_shift[0] * (t ** 1.4)
+        pz = rad * sa + lat * ca + wind_shift[1] * (t ** 1.4)
         spine_pts.append((px, max(0.015, y), pz))
 
-        # Blade width envelope: narrow stalk at base, broad through mid-frond, tapers to tip
         env = math.sin(math.pi * (t ** 0.76))
         if i == 0:
             w = max_half_w * 0.14
@@ -1054,15 +1261,13 @@ def _add_serrated_fern_frond(
             w = 0.0
             thick = 0.0
         else:
-            # Alternate serrated pinna peaks (even i >= 2) and deep notches (odd i >= 3)
             is_tooth = (i % 2 == 0)
-            tooth_mul = 1.08 if is_tooth else 0.42
+            tooth_mul = tooth_hi if is_tooth else tooth_lo
             w = max(0.014, max_half_w * env * tooth_mul)
             thick = _lerp(0.015, 0.006, t) * (1.05 if is_tooth else 0.85)
         half_ws.append(w)
         half_ts.append(thick)
 
-    # Build 4-vertex diamond cross-section rings along spine[0 .. n_rings-1]
     rings: List[List[Vec3]] = []
     for i in range(n_rings):
         p = spine_pts[i]
@@ -1071,8 +1276,6 @@ def _add_serrated_fern_frond(
         else:
             tang = v_norm(v_sub(spine_pts[i + 1], spine_pts[i - 1]))
 
-        # Right-handed frame (U = right across blade, V = leaf-up normal, T = along frond)
-        # cross(world_up, tang) = right horizontal; V = cross(tang, U) = upward -> U x V = +tang!
         u_vec = v_cross((0.0, 1.0, 0.0), tang)
         if v_len(u_vec) < 1e-5:
             u_vec = (-sa, 0.0, ca)
@@ -1080,27 +1283,23 @@ def _add_serrated_fern_frond(
             u_vec = v_norm(u_vec)
         v_vec = v_norm(v_cross(tang, u_vec))
 
-        # Slight natural roll twist along frond
-        twist = 0.14 * _hash(yaw * 3.0, seed + 2.0) * math.sin(math.pi * ts[i])
+        twist = (0.06 + 0.24 * noise_level) * _hash(yaw * 3.0, seed + 2.0) * math.sin(math.pi * ts[i])
         ct, st = math.cos(twist), math.sin(twist)
         u_rot = v_add(v_scale(u_vec, ct), v_scale(v_vec, st))
         v_rot = v_add(v_scale(u_vec, -st), v_scale(v_vec, ct))
 
         w = half_ws[i]
         th = half_ts[i]
-        # Push serrated tooth tips slightly forward along tang & slightly cupped upward
         is_tooth = (i >= 2 and i % 2 == 0)
         fwd_sweep = (0.022 * w / max(0.01, max_half_w)) if is_tooth else 0.0
         cup_lift = 0.014 * (w / max(0.01, max_half_w))
 
-        # CCW ring order in (U, V): right (+U), top-midrib (+V), left (-U), bottom-midrib (-V)
         p_right = v_add(p, v_add(v_scale(u_rot, w), v_add(v_scale(tang, fwd_sweep), v_scale(v_rot, cup_lift))))
         p_top = v_add(p, v_scale(v_rot, th))
         p_left = v_add(p, v_add(v_scale(u_rot, -w), v_add(v_scale(tang, fwd_sweep), v_scale(v_rot, cup_lift))))
         p_bot = v_add(p, v_scale(v_rot, -th))
         rings.append([p_right, p_top, p_left, p_bot])
 
-    # Color each face along the frond: darker stem & underside, vibrant foliage/grass green on top!
     per_seg: List[List[ColorRGB]] = []
     for b in range(n_rings - 1):
         t_mid = 0.5 * (ts[b] + ts[b + 1])
@@ -1121,9 +1320,6 @@ def _add_serrated_fern_frond(
             top_l = NATURE_PALETTE["grass_main"]
             top_r = NATURE_PALETTE["grass_light"] if is_tooth_band else NATURE_PALETTE["grass_main"]
             bot_c = NATURE_PALETTE["foliage_mid"]
-        # 4 quads around diamond:
-        # j=0 (right->top = upper-right face), j=1 (top->left = upper-left face),
-        # j=2 (left->bot = lower-left face), j=3 (bot->right = lower-right face)
         per_seg.append([top_r, top_l, bot_c, bot_c])
 
     m.add_loft_rings(
@@ -1135,7 +1331,6 @@ def _add_serrated_fern_frond(
         per_segment_colors=per_seg,
     )
 
-    # Close pointed tip apex with 4 triangles (outward CCW: ring[-1][j] -> ring[-1][jn] -> tip)
     tip_pt = spine_pts[-1]
     last_r = rings[-1]
     tip_cols = [
@@ -1149,10 +1344,22 @@ def _add_serrated_fern_frond(
         m.add_tri(last_r[j], last_r[jn], tip_pt, tip_cols[j])
 
 
-def make_fern() -> MeshBuilder:
-    """6) Fantasy forest fern: 7 arched serrated fronds radiating from a mossy root crown,
+def make_fern(
+    seed: int = 0,
+    scale: float = 1.0,
+    noise: float = 0.35,
+    count: int | None = None,
+    tilt: float = 0.0,
+) -> MeshBuilder:
+    """6) Fantasy forest fern: arched serrated fronds radiating from a mossy root crown,
     span 1.20 m, height 0.70 m (~1000 tris)."""
     m = MeshBuilder("Fern")
+    rng = random.Random(seed * 251 + 47)
+    n_clamped = _clamp(noise, 0.0, 1.0)
+    tilt_rad = math.radians(_clamp(tilt, 0.0, 45.0))
+    wind_az = rng.uniform(0.0, 2.0 * math.pi) if seed != 0 else 0.3
+    wind_mag = 0.28 * math.sin(tilt_rad)
+    wind_shift = (math.cos(wind_az) * wind_mag, math.sin(wind_az) * wind_mag)
 
     # --- A) Central Grounded Root Crown / Mossy Rosette Base (y = 0) ---
     m.add_lathe_y(
@@ -1174,11 +1381,8 @@ def make_fern() -> MeshBuilder:
         cap_top_color=NATURE_PALETTE["moss_light"],
     )
 
-    # --- B) 7 Arched Serrated Fronds Radiating From Center ---
-    # 7 fronds distributed around 360° with alternating outer-broad and slightly taller inner arches
-    # (7 × 126 = 882 tris for the 7 fronds)
-    frond_specs = [
-        # (angle_deg, reach, peak_y, tip_y, max_half_w)
+    # --- B) Arched Serrated Fronds Radiating From Center ---
+    default_fronds = [
         (0.0,   0.61, 0.56, 0.34, 0.145),
         (52.0,  0.56, 0.69, 0.48, 0.132),
         (104.0, 0.62, 0.54, 0.31, 0.148),
@@ -1187,6 +1391,24 @@ def make_fern() -> MeshBuilder:
         (260.0, 0.57, 0.66, 0.45, 0.136),
         (312.0, 0.61, 0.52, 0.29, 0.146),
     ]
+    if count is None and seed == 0 and tilt == 0.0:
+        frond_specs = default_fronds
+    else:
+        n_fronds = 7 if count is None else int(_clamp(count, 3, 20))
+        frond_specs = []
+        base_deg = rng.uniform(0.0, 360.0) if seed != 0 else 0.0
+        splay_mul = 1.0 + 0.32 * math.sin(tilt_rad)
+        droop_mul = 1.0 - 0.38 * math.sin(tilt_rad)
+        for idx in range(n_fronds):
+            ang_deg = base_deg + (360.0 * idx) / n_fronds + rng.uniform(-12.0, 12.0) * (0.4 + n_clamped)
+            is_inner = (idx % 2 == 1)
+            reach = (0.55 if is_inner else 0.61) * splay_mul * rng.uniform(0.90, 1.12)
+            peak_y = (0.68 if is_inner else 0.55) * droop_mul * rng.uniform(0.90, 1.12)
+            tip_y = max(0.10, (0.46 if is_inner else 0.32) * droop_mul * rng.uniform(0.85, 1.15))
+            half_w = (0.132 if is_inner else 0.146) * rng.uniform(0.88, 1.12)
+            frond_specs.append((ang_deg, reach, peak_y, tip_y, half_w))
+
+    n_teeth = 5 if len(frond_specs) > 12 else 6
     for idx, (ang_deg, reach, peak_y, tip_y, half_w) in enumerate(frond_specs):
         _add_serrated_fern_frond(
             m,
@@ -1195,27 +1417,31 @@ def make_fern() -> MeshBuilder:
             peak_y=peak_y,
             tip_y=tip_y,
             max_half_w=half_w,
-            n_teeth=6,
-            seed=idx * 2.1 + 0.7,
+            n_teeth=n_teeth,
+            seed=idx * 2.1 + 0.7 + seed * 1.9,
             base_y=0.042,
+            noise_level=n_clamped,
+            wind_shift=wind_shift,
         )
 
-    # --- C) 3 Tiny Central Fiddlehead / Young Sprout Shoots (~42 tris total -> ~1004 tris!) ---
+    # --- C) 3 Tiny Central Fiddlehead / Young Sprout Shoots ---
     for k in range(3):
-        ang = math.radians(k * 120.0 + 25.0)
+        ang = math.radians(k * 120.0 + 25.0 + seed * 19.0)
         p0 = (0.015 * math.cos(ang), 0.055, 0.015 * math.sin(ang))
         p1 = (0.045 * math.cos(ang), 0.145, 0.045 * math.sin(ang))
         p2 = (0.068 * math.cos(ang), 0.205, 0.068 * math.sin(ang))
         m.add_cylinder_between(p0, p1, 0.013, 0.010, 5, NATURE_PALETTE["foliage_dark"])
         m.add_cylinder_between(p1, p2, 0.010, 0.005, 5, NATURE_PALETTE["grass_light"])
 
-    # Enforce exact span 1.20 m × height 0.70 m × 1.20 m, min_y = 0, centered X/Z
-    scale_mesh_to_dims(m, target_x=1.20, target_y=0.70, target_z=1.20, center_xz=True)
+    if seed == 0 and tilt == 0.0 and count is None and abs(n_clamped - 0.35) < 1e-6:
+        scale_mesh_to_dims(m, target_x=1.20 * scale, target_y=0.70 * scale, target_z=1.20 * scale, center_xz=True)
+    else:
+        scale_mesh_uniform(m, scale, center_xz=True)
     return m
 
 
 # ---------------------------------------------------------------------------
-# 7) bush — Куст (1.60 × 1.20 × 1.60 м, 10 комков листвы, два зелёных, ~1100 tris)
+# 7) bush — Куст (1.60 × 1.20 × 1.60 м, комки листвы, два зелёных, ~1100 tris)
 # ---------------------------------------------------------------------------
 
 def _add_foliage_clump(
@@ -1225,24 +1451,23 @@ def _add_foliage_clump(
     tone: str,
     freq: int,
     seed: float,
+    noise_level: float = 0.35,
 ) -> None:
     """Add a sculpted, irregular faceted low-poly foliage clump in dark or light green tone."""
     rx, ry, rz = radii
+    n_mul = _lerp(0.20, 2.2, _clamp(noise_level, 0.0, 1.0))
 
     def deform(d: Vec3) -> Vec3:
         n1 = _trig_noise3((d[0] * 1.9, d[1] * 1.9, d[2] * 1.9), seed)
-        # Subtle leafy lobe bumps so clumps read as organic foliage rather than spheres
-        lobes = 0.085 * math.sin(d[0] * 4.2 + seed) * math.cos(d[2] * 4.2 - seed)
-        r_mod = 1.0 + 0.14 * n1 + lobes
-        # Slightly flatter underside for lush grounded overhang
+        lobes = 0.085 * n_mul * math.sin(d[0] * 4.2 + seed) * math.cos(d[2] * 4.2 - seed)
+        r_mod = max(0.55, 1.0 + 0.14 * n_mul * n1 + lobes)
         sy = ry * (0.82 if d[1] < 0.0 else 1.04)
         px = center[0] + d[0] * rx * r_mod
-        py = max(0.04, center[1] + d[1] * sy * (1.0 + 0.10 * n1))
+        py = max(0.04, center[1] + d[1] * sy * max(0.6, 1.0 + 0.10 * n_mul * n1))
         pz = center[2] + d[2] * rz * r_mod
         return (px, py, pz)
 
     def color(fc: Vec3, fn: Vec3, ti: int) -> ColorRGB:
-        # Two primary foliage shades (#3F6B3A dark, #57874A light) creating rich volume contrast
         if tone == "dark":
             if fn[1] < -0.25:
                 return NATURE_PALETTE["foliage_deep"]
@@ -1250,7 +1475,6 @@ def _add_foliage_clump(
                 return NATURE_PALETTE["foliage_mid"]
             return NATURE_PALETTE["foliage_dark"]
         else:
-            # Sunlit upper / outer foliage clumps
             if fn[1] < -0.30:
                 return NATURE_PALETTE["foliage_dark"]
             if fn[1] > 0.60:
@@ -1260,10 +1484,21 @@ def _add_foliage_clump(
     add_sculpted_geodesic(m, "ico", freq, deform, color)
 
 
-def make_bush() -> MeshBuilder:
-    """7) Lush forest bush: 1.60 × 1.20 × 1.60 m, composed of 10 overlapping foliage
+def make_bush(
+    seed: int = 0,
+    scale: float = 1.0,
+    noise: float = 0.35,
+    count: int | None = None,
+    tilt: float = 0.0,
+) -> MeshBuilder:
+    """7) Lush forest bush: 1.60 × 1.20 × 1.60 m, composed of overlapping foliage
     clumps in two green shades (#3F6B3A / #57874A) over a grounded woody base (~1100 tris)."""
     m = MeshBuilder("Bush")
+    rng = random.Random(seed * 277 + 53)
+    n_clamped = _clamp(noise, 0.0, 1.0)
+    tilt_rad = math.radians(_clamp(tilt, 0.0, 45.0))
+    tilt_az = rng.uniform(0.0, 2.0 * math.pi) if seed != 0 else 0.4
+    lean_k = math.sin(tilt_rad) * 0.55
 
     # --- A) Grounded Woody Root Hub & 4 Short Diverging Stems (resting on y = 0) ---
     m.add_lathe_y(
@@ -1276,34 +1511,68 @@ def make_bush() -> MeshBuilder:
         cap_top_color=NATURE_PALETTE["wood_dark"],
     )
     for k in range(4):
-        ang = math.radians(k * 90.0 + 32.0)
+        ang = math.radians(k * 90.0 + 32.0 + seed * 23.0)
         p0 = (0.06 * math.cos(ang), 0.10, 0.06 * math.sin(ang))
-        p1 = (0.34 * math.cos(ang), 0.44, 0.34 * math.sin(ang))
+        p1 = (
+            0.34 * math.cos(ang) + math.cos(tilt_az) * 0.34 * lean_k,
+            0.44,
+            0.34 * math.sin(ang) + math.sin(tilt_az) * 0.34 * lean_k,
+        )
         m.add_cylinder_between(p0, p1, 0.055, 0.032, 6, NATURE_PALETTE["wood_dark"])
 
-    # --- B) 10 Overlapping Sculpted Foliage Clumps (within 8–10) ---
-    # 2 large hero clumps (freq=3 -> 180 tris each = 360) + 8 outer/shoulder clumps (freq=2 -> 80 tris each = 640)
-    # Total foliage = 1000 tris + ~112 tris woody base = ~1112 tris!
-    clump_specs = [
-        # (center, radii, tone, freq, seed)
-        # 2 Large core & crown clumps
-        ((0.02, 0.78, -0.02), (0.48, 0.44, 0.46), "light", 3, 1.3),   # Top central sunlit crown
-        ((-0.04, 0.46, 0.04), (0.56, 0.40, 0.54), "dark",  3, 2.7),   # Broad shaded lower core
-        # 5 Perimeter lower-mid clumps building the 1.60 × 1.60 m leafy silhouette
+    # --- B) Overlapping Sculpted Foliage Clumps ---
+    default_clumps = [
+        ((0.02, 0.78, -0.02), (0.48, 0.44, 0.46), "light", 3, 1.3),
+        ((-0.04, 0.46, 0.04), (0.56, 0.40, 0.54), "dark",  3, 2.7),
         ((0.46, 0.42, 0.24),  (0.38, 0.34, 0.38), "dark",  2, 4.1),
         ((-0.48, 0.40, 0.20), (0.38, 0.33, 0.36), "dark",  2, 5.5),
         ((0.18, 0.38, -0.48), (0.40, 0.34, 0.36), "dark",  2, 6.9),
         ((-0.34, 0.42, -0.42),(0.36, 0.34, 0.38), "light", 2, 8.2),
         ((0.02, 0.36, 0.48),  (0.42, 0.32, 0.36), "light", 2, 9.6),
-        # 3 Upper-shoulder sunlit clumps for natural layered volume
         ((0.36, 0.74, -0.22), (0.34, 0.30, 0.34), "light", 2, 11.0),
         ((-0.34, 0.72, 0.16), (0.35, 0.31, 0.33), "light", 2, 12.4),
         ((0.14, 0.68, 0.34),  (0.32, 0.28, 0.32), "dark",  2, 13.8),
     ]
-    for center, radii, tone, freq, seed in clump_specs:
-        _add_foliage_clump(m, center, radii, tone, freq, seed)
+    if count is None and seed == 0 and tilt == 0.0:
+        clump_specs = default_clumps
+    else:
+        n_clumps = 10 if count is None else int(_clamp(count, 3, 20))
+        clump_specs = []
+        base_ang = rng.uniform(0.0, 2.0 * math.pi)
+        for i in range(n_clumps):
+            if i == 0:
+                cx, cy, cz = rng.uniform(-0.08, 0.08), rng.uniform(0.70, 0.84), rng.uniform(-0.08, 0.08)
+                rad = (rng.uniform(0.42, 0.52), rng.uniform(0.38, 0.48), rng.uniform(0.42, 0.52))
+                tone, freq = "light", 3
+            elif i == 1:
+                cx, cy, cz = rng.uniform(-0.08, 0.08), rng.uniform(0.42, 0.50), rng.uniform(-0.08, 0.08)
+                rad = (rng.uniform(0.48, 0.58), rng.uniform(0.35, 0.43), rng.uniform(0.48, 0.58))
+                tone, freq = "dark", 3
+            else:
+                k = i - 2
+                n_outer = max(1, n_clumps - 2)
+                ang = base_ang + k * 2.39996 + rng.uniform(-0.25, 0.25)
+                upper = (k % 3 == 2)
+                ring_r = rng.uniform(0.28, 0.42) if upper else rng.uniform(0.38, 0.54)
+                cx = ring_r * math.cos(ang)
+                cz = ring_r * math.sin(ang)
+                cy = rng.uniform(0.64, 0.80) if upper else rng.uniform(0.34, 0.48)
+                r_base = rng.uniform(0.28, 0.36) if upper else rng.uniform(0.32, 0.42)
+                rad = (r_base, r_base * rng.uniform(0.80, 0.94), r_base * rng.uniform(0.88, 1.06))
+                tone = "light" if (upper or k % 3 == 1) else "dark"
+                freq = 2
+            shift = max(0.0, cy - 0.15) * lean_k
+            cx += math.cos(tilt_az) * shift
+            cz += math.sin(tilt_az) * shift
+            clump_specs.append(((cx, cy, cz), rad, tone, freq, 1.3 + seed * 2.3 + i * 1.4))
 
-    scale_mesh_to_dims(m, target_x=1.60, target_y=1.20, target_z=1.60, center_xz=True)
+    for center, radii, tone, freq, c_seed in clump_specs:
+        _add_foliage_clump(m, center, radii, tone, freq, c_seed, noise_level=n_clamped)
+
+    if seed == 0 and tilt == 0.0 and count is None and abs(n_clamped - 0.35) < 1e-6:
+        scale_mesh_to_dims(m, target_x=1.60 * scale, target_y=1.20 * scale, target_z=1.60 * scale, center_xz=True)
+    else:
+        scale_mesh_uniform(m, scale, center_xz=True)
     return m
 
 
@@ -1311,7 +1580,13 @@ def make_bush() -> MeshBuilder:
 # Strict Validation Suite (Volume, Per-Component Volume, Holes, Normals, y=0)
 # ---------------------------------------------------------------------------
 
-def validate_nature_mesh(name: str, m: MeshBuilder, glb_bytes: bytes) -> Dict[str, object]:
+def validate_nature_mesh(
+    name: str,
+    m: MeshBuilder,
+    glb_bytes: bytes,
+    min_tris: int = 200,
+    max_tris: int = 2000,
+) -> Dict[str, object]:
     """Verify positive volume (total & every connected component), 0 holes,
     0 inverted/bad normals, 0 zero-area tris, exact y=0 grounding, XZ centering,
     200–2000 tri budget, and glTF COLOR_0 without UVs/textures."""
@@ -1411,7 +1686,7 @@ def validate_nature_mesh(name: str, m: MeshBuilder, glb_bytes: bytes) -> Dict[st
         and has_color0
         and not has_uv
         and not has_textures
-        and 200 <= tris <= 2000
+        and min_tris <= tris <= max_tris
     )
 
     return {
@@ -1435,7 +1710,7 @@ def validate_nature_mesh(name: str, m: MeshBuilder, glb_bytes: bytes) -> Dict[st
     }
 
 
-NATURE_GENERATORS: Dict[str, Callable[[], MeshBuilder]] = {
+NATURE_GENERATORS: Dict[str, Callable[..., MeshBuilder]] = {
     "boulder_mossy": make_boulder_mossy,
     "rock_large": make_rock_large,
     "rock_small": make_rock_small,
@@ -1445,9 +1720,28 @@ NATURE_GENERATORS: Dict[str, Callable[[], MeshBuilder]] = {
     "bush": make_bush,
 }
 
+ALL_NATURE_GENERATORS: Dict[str, Callable[..., MeshBuilder]] = {
+    **NATURE_GENERATORS,
+    "rock_medium": make_rock_medium,
+}
 
-def build_and_save(prop_type: str, out_path: Path) -> Tuple[MeshBuilder, bytes]:
-    mesh = NATURE_GENERATORS[prop_type]()
+
+def build_and_save(
+    prop_type: str,
+    out_path: Path,
+    seed: int = 0,
+    scale: float = 1.0,
+    noise: float = 0.35,
+    count: int | None = None,
+    tilt: float = 0.0,
+) -> Tuple[MeshBuilder, bytes]:
+    mesh = ALL_NATURE_GENERATORS[prop_type](
+        seed=seed,
+        scale=scale,
+        noise=noise,
+        count=count,
+        tilt=tilt,
+    )
     glb_bytes = mesh.to_glb_bytes()
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_bytes(glb_bytes)
@@ -1456,13 +1750,18 @@ def build_and_save(prop_type: str, out_path: Path) -> Tuple[MeshBuilder, bytes]:
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Generate 7 low-poly fantasy forest nature .glb models (Batch C1) grounded at y = 0."
+        description="Generate low-poly fantasy forest nature .glb models (Batch C1) grounded at y = 0."
     )
     parser.add_argument(
         "--type",
-        choices=list(NATURE_GENERATORS.keys()),
+        choices=list(ALL_NATURE_GENERATORS.keys()),
         help="Single nature model type to generate.",
     )
+    parser.add_argument("--seed", type=int, default=0, help="Procedural RNG seed (default: 0).")
+    parser.add_argument("--scale", type=float, default=1.0, help="Uniform scale multiplier (default: 1.0).")
+    parser.add_argument("--noise", type=float, default=0.35, help="Shape noise intensity 0..1 (default: 0.35).")
+    parser.add_argument("--count", type=int, default=None, help="Element count override (ignored if unsupported).")
+    parser.add_argument("--tilt", type=float, default=0.0, help="Tilt/lean angle in degrees 0..45 (default: 0).")
     parser.add_argument(
         "--out",
         type=Path,
@@ -1471,7 +1770,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--all",
         action="store_true",
-        help="Generate all 7 nature models into props/nature/.",
+        help="Generate all 7 Batch C1 nature models into props/nature/.",
     )
     parser.add_argument(
         "--out-dir",
@@ -1479,7 +1778,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         default=None,
         help="Output directory for --all (default: props/nature/ next to tools/).",
     )
-    args = parser.parse_args(argv)
+    args, _ = parser.parse_known_args(argv)
 
     if not args.all and not args.type:
         args.all = True
@@ -1488,6 +1787,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     out_dir = args.out_dir if args.out_dir is not None else default_dir
 
     targets = list(NATURE_GENERATORS.keys()) if args.all else [args.type]
+    custom_params = (
+        args.seed != 0
+        or abs(args.scale - 1.0) > 1e-6
+        or abs(args.noise - 0.35) > 1e-6
+        or args.count is not None
+        or abs(args.tilt) > 1e-6
+    )
+    min_tris = 1 if custom_params else 200
+    max_tris = 20000 if custom_params else 2000
     all_ok = True
 
     print(
@@ -1498,8 +1806,16 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     for name in targets:
         out_file = args.out if (not args.all and args.out is not None) else (out_dir / f"{name}.glb")
-        mesh, glb_bytes = build_and_save(name, out_file)
-        rep = validate_nature_mesh(name, mesh, glb_bytes)
+        mesh, glb_bytes = build_and_save(
+            name,
+            out_file,
+            seed=args.seed,
+            scale=args.scale,
+            noise=args.noise,
+            count=args.count,
+            tilt=args.tilt,
+        )
+        rep = validate_nature_mesh(name, mesh, glb_bytes, min_tris=min_tris, max_tris=max_tris)
         dx, dy, dz = rep["dims"]  # type: ignore[misc]
         bmin = rep["bmin"]        # type: ignore[misc]
         cx, cz = rep["center_xz"] # type: ignore[misc]

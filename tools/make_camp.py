@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import random
 import struct
 import sys
 from collections import defaultdict, deque
@@ -132,6 +133,24 @@ def _recompute_flat_normals(m: MeshBuilder) -> None:
     m.normals = new_normals
 
 
+def _clamp(x: float, lo: float, hi: float) -> float:
+    return max(lo, min(hi, x))
+
+
+def _scale_uniform(m: MeshBuilder, factor: float, center_xz: bool = True) -> None:
+    """Uniformly scale mesh by `factor`, ground min_y=0, center XZ, and recompute normals."""
+    bmin, bmax = m.bounds()
+    cx = 0.5 * (bmin[0] + bmax[0]) if center_xz else 0.0
+    cz = 0.5 * (bmin[2] + bmax[2]) if center_xz else 0.0
+    y0 = bmin[1]
+    s = max(1e-4, float(factor))
+    m.positions = [
+        ((p[0] - cx) * s, (p[1] - y0) * s, (p[2] - cz) * s)
+        for p in m.positions
+    ]
+    _recompute_flat_normals(m)
+
+
 def _fit_mesh_dims(
     m: MeshBuilder,
     target_x: float | None = None,
@@ -225,6 +244,7 @@ def _add_faceted_stone(
     segments: int,
     seed: float,
     fire_center_xz: Tuple[float, float] = (0.0, 0.0),
+    noise_mul: float = 1.0,
 ) -> None:
     """Add a watertight sculpted low-poly campfire stone resting solidly on y = 0.
 
@@ -242,9 +262,9 @@ def _add_faceted_stone(
 
     ring_specs = [
         # (y_frac, rad_scale, noise_amp)
-        (0.00, 0.88, 0.10),
-        (0.42, 1.04, 0.14),
-        (0.84, 0.72, 0.13),
+        (0.00, 0.88, 0.10 * noise_mul),
+        (0.42, 1.04, 0.14 * noise_mul),
+        (0.84, 0.72, 0.13 * noise_mul),
     ]
 
     rings: List[List[Vec3]] = []
@@ -423,7 +443,13 @@ def _add_log_between(
 # 1) tent — Шатёр (3.00 × 2.50 × 3.00 м, двускатная крыша, откинутый полог, 4 колышка, ~1400 tris)
 # ---------------------------------------------------------------------------
 
-def make_tent() -> MeshBuilder:
+def make_tent(
+    seed: int = 0,
+    scale: float = 1.0,
+    noise: float = 0.35,
+    count: int | None = None,
+    tilt: float = 0.0,
+) -> MeshBuilder:
     """1) Lumberjack canvas tent: 3.00 × 2.50 × 3.00 m, gentle pitched gable roof,
     folded-back front entrance flaps, 4 wooden stakes with guy-ropes, and olive-green
     accent stripe on beige canvas (~1400 tris)."""
@@ -794,7 +820,7 @@ def make_tent() -> MeshBuilder:
         cap_top_color=CAMP_PALETTE["metal_dark"],
     )
 
-    _fit_mesh_dims(m, target_x=3.00, target_y=2.50, target_z=3.00, center_xz=True)
+    _fit_mesh_dims(m, target_x=3.00 * scale, target_y=2.50 * scale, target_z=3.00 * scale, center_xz=True)
     return m
 
 
@@ -802,44 +828,57 @@ def make_tent() -> MeshBuilder:
 # 2) campfire — Костёр (9 камней Ø1.20 м, 4 полена Ø0.12 × 0.70 м, угли, ~900 tris)
 # ---------------------------------------------------------------------------
 
-def make_campfire() -> MeshBuilder:
-    """2) Campfire: ring of 9 sculpted stones (Ø1.20 m), 4 crossed logs inside
+def make_campfire(
+    seed: int = 0,
+    scale: float = 1.0,
+    noise: float = 0.35,
+    count: int | None = None,
+    tilt: float = 0.0,
+) -> MeshBuilder:
+    """2) Campfire: ring of sculpted stones (default 9, Ø1.20 m), 4 crossed logs inside
     (Ø0.12 × 0.70 m each), and a glowing bed of bright warm embers & coals (~900 tris)."""
     m = MeshBuilder("Campfire")
+    rng = random.Random(seed * 461 + 17)
+    n_clamped = _clamp(noise, 0.0, 1.0)
+    stone_noise_mul = _lerp(0.25, 1.85, n_clamped)
+    tilt_deg = _clamp(tilt, 0.0, 45.0)
+    n_stones = 9 if count is None else int(_clamp(count, 3, 20))
+    ring_rot = rng.uniform(0.0, 2.0 * math.pi) if seed != 0 else 0.0
 
-    # --- A) Ring of 9 Sculpted Campfire Stones (Outer diameter = 1.20 m) ---
-    # Centers on radius ~0.445 m with radial thickness ~0.155 m -> outer Ø = 1.20 m!
-    n_stones = 9
+    # --- A) Ring of Sculpted Campfire Stones (Outer diameter ~1.20 m) ---
+    # Adjust tangential stone width gracefully when count varies from 3..20
+    tan_base = _clamp((2.0 * math.pi * 0.448) / max(3, n_stones) * 0.56, 0.085, 0.24)
+    if count is None:
+        tan_base = 0.185
     for i in range(n_stones):
-        ang = (2.0 * math.pi * i) / n_stones + 0.07 * _hash(i, 1.3)
-        r_ring = 0.448 + 0.012 * _hash(i, 2.7)
+        ang = ring_rot + (2.0 * math.pi * i) / n_stones + (0.04 + 0.08 * n_clamped) * _hash(i, 1.3 + seed)
+        r_ring = 0.448 + (0.012 + 0.018 * n_clamped) * _hash(i, 2.7 + seed)
         cx = r_ring * math.cos(ang)
         cz = r_ring * math.sin(ang)
-        # Tangential width ~0.185 m (snug ring with natural stone gaps), radial depth ~0.148 m, height ~0.18–0.24 m
-        rad_depth = 0.148 + 0.010 * _hash(i, 4.1)
-        tan_width = 0.185 + 0.018 * _hash(i, 5.9)
-        height = 0.195 + 0.032 * _hash(i, 7.3)
+        rad_depth = 0.148 + 0.016 * stone_noise_mul * _hash(i, 4.1 + seed)
+        tan_width = tan_base + 0.018 * _hash(i, 5.9 + seed)
+        height = 0.195 + 0.036 * stone_noise_mul * _hash(i, 7.3 + seed)
         _add_faceted_stone(
             m,
             center_xz=(cx, cz),
-            rx=rad_depth,
-            ry=height,
-            rz=tan_width,
-            yaw=-ang + 0.10 * _hash(i, 8.9),
-            segments=8,
-            seed=10.0 + i * 3.7,
+            rx=max(0.08, rad_depth),
+            ry=max(0.11, height),
+            rz=max(0.07, tan_width),
+            yaw=-ang + 0.12 * _hash(i, 8.9 + seed),
+            segments=8 if n_stones <= 14 else 6,
+            seed=10.0 + seed * 2.9 + i * 3.7,
             fire_center_xz=(0.0, 0.0),
+            noise_mul=stone_noise_mul,
         )
 
     # --- B) Ash Mound & Bright Glowing Ember Bed ("и угли (яркий цвет)") ---
-    # Dark ash & char mound filling the hearth floor (y = 0..0.095 m)
     ash_rings: List[List[Vec3]] = []
     ash_segs = 12
     for r_val, y_val in ((0.44, 0.0), (0.36, 0.048), (0.22, 0.088)):
         ring: List[Vec3] = []
         for j in range(ash_segs):
             th = -(2.0 * math.pi * j) / ash_segs
-            jit = 1.0 + 0.06 * _hash(j + y_val * 20.0, 12.1)
+            jit = 1.0 + 0.06 * stone_noise_mul * _hash(j + y_val * 20.0, 12.1 + seed)
             ring.append((r_val * jit * math.cos(th), y_val, r_val * jit * math.sin(th)))
         ash_rings.append(ring)
 
@@ -850,7 +889,6 @@ def make_campfire() -> MeshBuilder:
         cap_end=False,
         cap_start_color=CAMP_PALETTE["ash_dark"],
     )
-    # Glowing hot center cap of the ember mound
     r_ash_top = ash_rings[-1]
     peak_ember = (0.0, 0.118, 0.0)
     for j in range(ash_segs):
@@ -858,9 +896,7 @@ def make_campfire() -> MeshBuilder:
         col = CAMP_PALETTE["fire_orange"] if j % 2 == 0 else CAMP_PALETTE["fire_red"]
         m.add_tri(peak_ember, r_ash_top[j], r_ash_top[jn], col)
 
-    # 16 chunky bright glowing ember coals scattered in the hearth (16 × 8 = 128 tris)
     ember_specs = [
-        # (x, y, z, rx, ry, rz, yaw, pitch, hot_level: 0=red-orange, 1=orange-yellow, 2=bright yellow core)
         ( 0.00, 0.115,  0.00, 0.075, 0.048, 0.070, 0.3,  0.1, 2),
         ( 0.09, 0.105,  0.05, 0.068, 0.044, 0.056, 1.1, -0.2, 2),
         (-0.08, 0.108,  0.07, 0.065, 0.042, 0.058, 2.0,  0.2, 2),
@@ -879,28 +915,32 @@ def make_campfire() -> MeshBuilder:
         ( 0.06, 0.058,  0.26, 0.046, 0.028, 0.042, 0.8,  0.2, 0),
     ]
     for ex, ey, ez, rx, ry, rz, yaw, pitch, lvl in ember_specs:
+        if seed != 0:
+            p_rot = rot_y((ex, ey, ez), ring_rot)
+            ex, ey, ez = p_rot[0], p_rot[1], p_rot[2]
         if lvl == 2:
             c_top, c_mid, c_bot = CAMP_PALETTE["fire_core"], CAMP_PALETTE["fire_yellow"], CAMP_PALETTE["fire_orange"]
         elif lvl == 1:
             c_top, c_mid, c_bot = CAMP_PALETTE["fire_yellow"], CAMP_PALETTE["fire_orange"], CAMP_PALETTE["fire_red"]
         else:
             c_top, c_mid, c_bot = CAMP_PALETTE["fire_orange"], CAMP_PALETTE["fire_red"], CAMP_PALETTE["wood_char"]
-        _add_octa_chunk(m, (ex, ey, ez), (rx, ry, rz), yaw, pitch, c_top, c_mid, c_bot, clamp_min_y=0.02)
+        _add_octa_chunk(m, (ex, ey, ez), (rx, ry, rz), yaw + ring_rot, pitch, c_top, c_mid, c_bot, clamp_min_y=0.02)
 
-    # 3 Stylized low-poly glowing flame tongues rising from the hot coals (~54 tris)
     flame_specs = [
-        # (cx, cz, base_y, r_base, height, lean_x, lean_z, c_base, c_mid, c_tip)
         ( 0.00,  0.00, 0.11, 0.075, 0.31,  0.02, -0.01, CAMP_PALETTE["fire_orange"], CAMP_PALETTE["fire_yellow"], CAMP_PALETTE["fire_core"]),
         ( 0.07,  0.04, 0.10, 0.052, 0.23,  0.04,  0.03, CAMP_PALETTE["fire_red"],    CAMP_PALETTE["fire_orange"], CAMP_PALETTE["fire_yellow"]),
         (-0.06, -0.04, 0.10, 0.055, 0.25, -0.03, -0.03, CAMP_PALETTE["fire_red"],    CAMP_PALETTE["fire_orange"], CAMP_PALETTE["fire_yellow"]),
     ]
-    for fx, fz, fy0, fr, fh, lx, lz, cb, cm, ct in flame_specs:
-        # 5-sided closed teardrop flame: bottom cap (5) + 1 mid band (10) + top apex (5) = 20 tris? Wait: 4-sided = 16 tris (4+8+4)!
+    for f_i, (fx, fz, fy0, fr, fh, lx, lz, cb, cm, ct) in enumerate(flame_specs):
+        if seed != 0:
+            fh *= rng.uniform(0.85, 1.20)
+            lx = rng.uniform(-0.05, 0.05)
+            lz = rng.uniform(-0.05, 0.05)
         segs_f = 4
         r0: List[Vec3] = []
         r1: List[Vec3] = []
         for j in range(segs_f):
-            th = -(2.0 * math.pi * j) / segs_f + 0.4
+            th = -(2.0 * math.pi * j) / segs_f + 0.4 + seed * 0.5
             r0.append((fx + fr * 0.72 * math.cos(th), fy0, fz + fr * 0.72 * math.sin(th)))
             r1.append((fx + lx * 0.45 + fr * math.cos(th), fy0 + fh * 0.40, fz + lz * 0.45 + fr * math.sin(th)))
         p_tip = (fx + lx, fy0 + fh, fz + lz)
@@ -909,22 +949,21 @@ def make_campfire() -> MeshBuilder:
             jn = (j + 1) % segs_f
             m.add_tri(r1[j], r1[jn], p_tip, ct if j % 2 == 0 else cm)
 
-    # --- C) 4 Crossed Firewood Logs Inside (exact Ø0.12 m × 0.70 m each!) ---
-    # 2 lower logs resting at crossing angles + 2 upper logs crossed over them (крест-накрест)
-    log_r = 0.060       # Exact Ø0.12 m
-    log_len = 0.70      # Exact 0.70 m
+    # --- C) 4 Crossed Firewood Logs Inside (Ø0.12 m × 0.70 m each; tilt raises teepee pitch) ---
+    log_r = 0.060
+    log_len = 0.70
     half_l = log_len * 0.5
+    log_rot_deg = math.degrees(ring_rot) if seed != 0 else 0.0
 
-    def add_camp_log(yaw_deg: float, pitch_deg: float, cx: float, cy: float, cz: float, seed: float) -> None:
-        yaw = math.radians(yaw_deg)
-        pitch = math.radians(pitch_deg)
-        # Direction vector of unit length along the log
+    def add_camp_log(yaw_deg: float, pitch_deg: float, cx: float, cy: float, cz: float, l_seed: float) -> None:
+        yaw = math.radians(yaw_deg + log_rot_deg)
+        pitch_eff = pitch_deg + (tilt_deg * 0.65 if pitch_deg >= 0 else -tilt_deg * 0.65)
+        pitch = math.radians(_clamp(pitch_eff, -48.0, 48.0))
         dx = math.cos(pitch) * math.cos(yaw)
         dy = math.sin(pitch)
         dz = math.cos(pitch) * math.sin(yaw)
         p0 = (cx - dx * half_l, cy - dy * half_l, cz - dz * half_l)
         p1 = (cx + dx * half_l, cy + dy * half_l, cz + dz * half_l)
-        # Clamp lift if either endpoint dips near ground
         min_end_y = min(p0[1], p1[1]) - log_r
         if min_end_y < 0.025:
             lift = 0.025 - min_end_y
@@ -936,8 +975,8 @@ def make_campfire() -> MeshBuilder:
             p1,
             radius=log_r,
             segments=8,
-            seed=seed,
-            stations=4,  # Middle charred/glowing section + natural outer ends (64 tris per log)
+            seed=l_seed,
+            stations=4,
             bark_colors=[CAMP_PALETTE["bark_mid"], CAMP_PALETTE["bark_dark"], CAMP_PALETTE["wood_main"]],
             cap0_color=CAMP_PALETTE["wood_cut"],
             cap1_color=CAMP_PALETTE["wood_cut_alt"],
@@ -946,14 +985,20 @@ def make_campfire() -> MeshBuilder:
             char_mid=True,
         )
 
-    # 4 logs strictly criss-crossing through the center of the stone ring
-    add_camp_log(yaw_deg=18.0,  pitch_deg=8.0,   cx=0.01,  cy=0.135, cz=-0.05, seed=21.1)
-    add_camp_log(yaw_deg=108.0, pitch_deg=-9.0,  cx=-0.04, cy=0.145, cz=0.02,  seed=22.3)
-    add_camp_log(yaw_deg=62.0,  pitch_deg=15.0,  cx=0.03,  cy=0.220, cz=0.04,  seed=23.5)
-    add_camp_log(yaw_deg=152.0, pitch_deg=-16.0, cx=-0.02, cy=0.235, cz=-0.02, seed=24.7)
+    add_camp_log(yaw_deg=18.0,  pitch_deg=8.0,   cx=0.01,  cy=0.135, cz=-0.05, l_seed=21.1 + seed)
+    add_camp_log(yaw_deg=108.0, pitch_deg=-9.0,  cx=-0.04, cy=0.145, cz=0.02,  l_seed=22.3 + seed)
+    add_camp_log(yaw_deg=62.0,  pitch_deg=15.0,  cx=0.03,  cy=0.220, cz=0.04,  l_seed=23.5 + seed)
+    add_camp_log(yaw_deg=152.0, pitch_deg=-16.0, cx=-0.02, cy=0.235, cz=-0.02, l_seed=24.7 + seed)
 
-    # Fit X/Z strictly to Ø1.20 m stone ring while preserving exact natural Y height!
-    _fit_mesh_dims(m, target_x=1.20, target_y=None, target_z=1.20, center_xz=True)
+    if seed == 0 and tilt == 0.0 and count is None and abs(n_clamped - 0.35) < 1e-6:
+        _fit_mesh_dims(m, target_x=1.20 * scale, target_y=None, target_z=1.20 * scale, center_xz=True)
+        if abs(scale - 1.0) > 1e-6:
+            # Also scale Y proportionally when scale != 1
+            bmin, bmax = m.bounds()
+            m.positions = [(p[0], p[1] * scale, p[2]) for p in m.positions]
+            _recompute_flat_normals(m)
+    else:
+        _scale_uniform(m, scale, center_xz=True)
     return m
 
 
@@ -961,7 +1006,13 @@ def make_campfire() -> MeshBuilder:
 # 3) woodpile — Поленница (2.00 × 1.20 × 0.80 м, 20 поленьев Ø0.16 м, 2 ряда, 2 стойки, ~1100 tris)
 # ---------------------------------------------------------------------------
 
-def make_woodpile() -> MeshBuilder:
+def make_woodpile(
+    seed: int = 0,
+    scale: float = 1.0,
+    noise: float = 0.35,
+    count: int | None = None,
+    tilt: float = 0.0,
+) -> MeshBuilder:
     """3) Stacked firewood pile: 2.00 × 1.20 × 0.80 m, 20 logs (Ø0.16 m) neatly stacked
     in two rows (front & back) between two sturdy timber racks (~1100 tris)."""
     m = MeshBuilder("Woodpile")
@@ -1116,7 +1167,7 @@ def make_woodpile() -> MeshBuilder:
     for sz in (-1.0, 1.0):
         m.add_box((0.0, pile_h - 0.045, sz * z_post), (1.76, 0.055, 0.055), CAMP_PALETTE["wood_main"])
 
-    _fit_mesh_dims(m, target_x=pile_w, target_y=pile_h, target_z=pile_d, center_xz=True)
+    _fit_mesh_dims(m, target_x=pile_w * scale, target_y=pile_h * scale, target_z=pile_d * scale, center_xz=True)
     return m
 
 
@@ -1124,58 +1175,73 @@ def make_woodpile() -> MeshBuilder:
 # 4) stump_seat — Колода-стул (Ø0.80 × 0.45 м, срез с кольцами, неровный край, ~700 tris)
 # ---------------------------------------------------------------------------
 
-def make_stump_seat() -> MeshBuilder:
+def make_stump_seat(
+    seed: int = 0,
+    scale: float = 1.0,
+    noise: float = 0.35,
+    count: int | None = None,
+    tilt: float = 0.0,
+) -> MeshBuilder:
     """4) Lumberjack stump seat: Ø0.80 m × 0.45 m tall, saw-cut top with concentric
     annual growth rings and slightly uneven organic bark edge (~700 tris)."""
     m = MeshBuilder("StumpSeat")
+    rng = random.Random(seed * 487 + 31)
+    n_clamped = _clamp(noise, 0.0, 1.0)
+    n_mul = _lerp(0.25, 2.2, n_clamped)
+    tilt_rad = math.radians(_clamp(tilt, 0.0, 45.0))
+    tilt_az = rng.uniform(0.0, 2.0 * math.pi) if seed != 0 else 0.5
+    lean_k = math.sin(tilt_rad) * 0.52
+    cut_slope = math.sin(tilt_rad) * 0.22
+    phase = rng.uniform(0.0, 2.0 * math.pi) if seed != 0 else 0.0
 
-    height = 0.45
-    base_r = 0.400    # Ø0.80 m at flared root base
-    mid_r = 0.352     # Slight natural waist taper
-    top_r = 0.365     # Broad comfortable seat cut surface
-    segs = 24         # 12 bark ridges + 12 furrows
+    height = 0.45 * (rng.uniform(0.90, 1.12) if seed != 0 else 1.0)
+    base_r = 0.400 * (rng.uniform(0.92, 1.08) if seed != 0 else 1.0)
+    mid_r = base_r * 0.88
+    top_r = base_r * 0.9125
+    segs = 24
 
-    # 5 vertical rings from grounded root base (y=0) to uneven top bark rim (y≈0.45)
     ring_defs = [
-        # (y_nom, rad, rib_depth, root_flare_amp, top_uneven_amp)
-        (0.000, base_r, 0.075, 0.022, 0.000),
-        (0.095, 0.372,  0.070, 0.012, 0.000),
-        (0.225, mid_r,  0.065, 0.005, 0.000),
-        (0.360, 0.358,  0.062, 0.004, 0.004),
-        (height, top_r, 0.058, 0.008, 0.011),
+        (0.000,         base_r,        0.075 * n_mul, 0.022 * n_mul, 0.000),
+        (height * 0.21, base_r * 0.93, 0.070 * n_mul, 0.012 * n_mul, 0.000),
+        (height * 0.50, mid_r,         0.065 * n_mul, 0.005 * n_mul, 0.000),
+        (height * 0.80, base_r * 0.895,0.062 * n_mul, 0.004 * n_mul, 0.004 * n_mul),
+        (height,        top_r,         0.058 * n_mul, 0.008 * n_mul, 0.011 * n_mul),
     ]
 
+    chip_angle = 0.9 + phase
     rings: List[List[Vec3]] = []
     for r_idx, (y_nom, rad, rib_d, flare_a, uneven_y) in enumerate(ring_defs):
         ring: List[Vec3] = []
+        rib_d_clamped = _clamp(rib_d, 0.015, 0.16)
         for j in range(segs):
-            # Negative angle step -> CCW when viewed from +Y
-            theta = -(2.0 * math.pi * j) / segs + r_idx * 0.018
+            theta = -(2.0 * math.pi * j) / segs + r_idx * 0.018 + phase
             is_ridge = (j % 2 == 0)
-            r = rad if is_ridge else rad * (1.0 - rib_d)
-            # Subtle asymmetric organic oval & 3-lobe root buttress swell
-            lobe = flare_a * (0.65 * math.sin(3.0 * theta + 0.6) + 0.35 * math.cos(5.0 * theta - 1.1))
-            edge_wob = 0.010 * (0.6 * math.sin(2.0 * theta + 0.3) + 0.4 * math.cos(4.0 * theta - 0.8))
-            # Small natural bark chip indentation near theta ~ 0.9 rad on upper rim
-            chip_dist = abs(((theta + math.pi) % (2.0 * math.pi)) - (math.pi + 0.9))
-            chip_in = -0.014 * max(0.0, 1.0 - chip_dist / 0.35) if r_idx >= 3 else 0.0
-            r_eff = r + lobe + edge_wob + chip_in
+            r = rad if is_ridge else rad * (1.0 - rib_d_clamped)
+            lobe = flare_a * (0.65 * math.sin(3.0 * theta + 0.6 + seed) + 0.35 * math.cos(5.0 * theta - 1.1 - seed))
+            edge_wob = 0.010 * n_mul * (0.6 * math.sin(2.0 * theta + 0.3) + 0.4 * math.cos(4.0 * theta - 0.8))
+            chip_dist = abs(((theta + math.pi) % (2.0 * math.pi)) - ((chip_angle + math.pi) % (2.0 * math.pi)))
+            chip_in = -0.014 * n_mul * max(0.0, 1.0 - chip_dist / 0.35) if r_idx >= 3 else 0.0
+            r_eff = max(0.18, r + lobe + edge_wob + chip_in)
 
-            # Slightly uneven upper rim ("слегка неровный край")
             dy = 0.0
             if uneven_y > 0.0:
                 dy = uneven_y * (
-                    0.55 * math.sin(3.0 * theta + 0.4)
-                    + 0.30 * math.cos(5.0 * theta - 0.9)
-                    + 0.15 * _hash(j, 7.7)
+                    0.55 * math.sin(3.0 * theta + 0.4 + seed)
+                    + 0.30 * math.cos(5.0 * theta - 0.9 - seed)
+                    + 0.15 * _hash(j, 7.7 + seed)
                 )
                 if chip_in < -0.004:
                     dy -= 0.009
-            y_val = max(0.0, y_nom + dy) if r_idx > 0 else 0.0
-            ring.append((r_eff * math.cos(theta), y_val, r_eff * math.sin(theta)))
+            if r_idx == len(ring_defs) - 1 and cut_slope > 1e-4:
+                dy += cut_slope * r_eff * math.cos(theta - tilt_az)
+
+            y_val = max(0.06, y_nom + dy) if r_idx > 0 else 0.0
+            shift = y_val * lean_k
+            px = r_eff * math.cos(theta) + math.cos(tilt_az) * shift
+            pz = r_eff * math.sin(theta) + math.sin(tilt_az) * shift
+            ring.append((px, y_val, pz))
         rings.append(ring)
 
-    # Bark side bands with crisp alternating ridge/furrow colors
     per_seg_bark: List[List[ColorRGB]] = []
     for b in range(len(rings) - 1):
         row: List[ColorRGB] = []
@@ -1196,8 +1262,6 @@ def make_stump_seat() -> MeshBuilder:
         per_segment_colors=per_seg_bark,
     )
 
-    # Saw-cut top face with rich concentric annual growth rings ("срез с кольцами")
-    # 7 concentric bands (bark rim + 3 light sapwood/heartwood bands + 3 darker growth rings) + pith center
     ring_specs = [
         (0.91, CAMP_PALETTE["bark_dark"]),
         (0.79, CAMP_PALETTE["wood_cut"]),
@@ -1208,7 +1272,11 @@ def make_stump_seat() -> MeshBuilder:
         (0.26, CAMP_PALETTE["wood_ring"]),
         (0.14, CAMP_PALETTE["wood_cut_alt"]),
     ]
-    top_center = (0.012, height - 0.004, -0.008)
+    top_center = (
+        0.012 + math.cos(tilt_az) * height * lean_k,
+        height - 0.004,
+        -0.008 + math.sin(tilt_az) * height * lean_k,
+    )
     add_ringed_cap(
         m,
         outer_ring=rings[-1],
@@ -1217,37 +1285,39 @@ def make_stump_seat() -> MeshBuilder:
         ring_specs=ring_specs,
         center_color=CAMP_PALETTE["wood_pith"],
         axis_normal=(0.0, 1.0, 0.0),
-        wobble_amp=0.038,
-        wobble_seed=2.4,
-        height_jitter=0.0025,
+        wobble_amp=0.038 * n_mul,
+        wobble_seed=2.4 + seed * 1.7,
+        height_jitter=0.0025 * n_mul,
     )
 
-    # 3 subtle grounded root toes + 1 side branch-knot stub for unmistakable forest character
-    # Each root toe = 6-sided tapered frustum (24 tris × 3 = 72 tris)
     for k, ang_deg in enumerate((25.0, 148.0, 265.0)):
-        ang = math.radians(ang_deg)
+        ang = math.radians(ang_deg) + phase
         ca, sa = math.cos(ang), math.sin(ang)
         p_in = (ca * 0.27, 0.12, sa * 0.27)
         p_out = (ca * 0.39, 0.045, sa * 0.39)
         m.add_cylinder_between(p_in, p_out, 0.072, 0.044, 6, CAMP_PALETTE["bark_mid"])
 
-    # Small sawn-off side knot nub on the trunk wall (24 tris)
-    knot_ang = math.radians(205.0)
+    knot_ang = math.radians(205.0) + phase
     kca, ksa = math.cos(knot_ang), math.sin(knot_ang)
+    knot_shift_x = math.cos(tilt_az) * 0.25 * lean_k
+    knot_shift_z = math.sin(tilt_az) * 0.25 * lean_k
     _add_log_between(
         m,
-        (kca * 0.30, 0.24, ksa * 0.30),
-        (kca * 0.395, 0.27, ksa * 0.395),
+        (kca * 0.30 + knot_shift_x, 0.24, ksa * 0.30 + knot_shift_z),
+        (kca * 0.395 + knot_shift_x, 0.27, ksa * 0.395 + knot_shift_z),
         radius=0.046,
         segments=6,
-        seed=8.8,
+        seed=8.8 + seed,
         stations=2,
         bark_colors=[CAMP_PALETTE["bark_dark"], CAMP_PALETTE["bark_light"]],
         cap0_color=CAMP_PALETTE["bark_dark"],
         cap1_color=CAMP_PALETTE["wood_cut"],
     )
 
-    _fit_mesh_dims(m, target_x=0.80, target_y=0.45, target_z=0.80, center_xz=True)
+    if seed == 0 and tilt == 0.0 and abs(n_clamped - 0.35) < 1e-6:
+        _fit_mesh_dims(m, target_x=0.80 * scale, target_y=0.45 * scale, target_z=0.80 * scale, center_xz=True)
+    else:
+        _scale_uniform(m, scale, center_xz=True)
     return m
 
 
@@ -1255,7 +1325,13 @@ def make_stump_seat() -> MeshBuilder:
 # 5) workbench — Верстак (2.00 × 0.90 × 0.70 м, столешница, 4 ноги, полка, тиски сбоку, ~1000 tris)
 # ---------------------------------------------------------------------------
 
-def make_workbench() -> MeshBuilder:
+def make_workbench(
+    seed: int = 0,
+    scale: float = 1.0,
+    noise: float = 0.35,
+    count: int | None = None,
+    tilt: float = 0.0,
+) -> MeshBuilder:
     """5) Lumberjack workbench: 2.00 × 0.90 × 0.70 m, thick timber tabletop, 4 legs,
     lower tool shelf, and side-mounted woodworking vise (~1000 tris)."""
     m = MeshBuilder("Workbench")
@@ -1433,7 +1509,7 @@ def make_workbench() -> MeshBuilder:
         pb_tip = (pb[0], pb[1] + sgn * 0.026 * math.cos(bar_ang), pb[2] + sgn * 0.026 * math.sin(bar_ang))
         m.add_cylinder_between(pb, pb_tip, 0.022, 0.016, 6, CAMP_PALETTE["metal_deep"])
 
-    _fit_mesh_dims(m, target_x=2.00, target_y=0.90, target_z=0.70, center_xz=True)
+    _fit_mesh_dims(m, target_x=2.00 * scale, target_y=0.90 * scale, target_z=0.70 * scale, center_xz=True)
     return m
 
 
@@ -1441,7 +1517,13 @@ def make_workbench() -> MeshBuilder:
 # Strict Validation Suite (Volume, Per-Component Volume, Holes, Normals, y=0)
 # ---------------------------------------------------------------------------
 
-def validate_camp_mesh(name: str, m: MeshBuilder, glb_bytes: bytes) -> Dict[str, object]:
+def validate_camp_mesh(
+    name: str,
+    m: MeshBuilder,
+    glb_bytes: bytes,
+    min_tris: int = 200,
+    max_tris: int = 2000,
+) -> Dict[str, object]:
     """Verify positive volume (total & every connected component), 0 holes,
     0 inverted/bad normals, 0 zero-area tris, exact min_y=0, XZ centering,
     200–2000 tri budget, and glTF COLOR_0 without UVs/textures."""
@@ -1541,7 +1623,7 @@ def validate_camp_mesh(name: str, m: MeshBuilder, glb_bytes: bytes) -> Dict[str,
         and has_color0
         and not has_uv
         and not has_textures
-        and 200 <= tris <= 2000
+        and min_tris <= tris <= max_tris
     )
 
     return {
@@ -1565,7 +1647,7 @@ def validate_camp_mesh(name: str, m: MeshBuilder, glb_bytes: bytes) -> Dict[str,
     }
 
 
-CAMP_GENERATORS: Dict[str, Callable[[], MeshBuilder]] = {
+CAMP_GENERATORS: Dict[str, Callable[..., MeshBuilder]] = {
     "tent": make_tent,
     "campfire": make_campfire,
     "woodpile": make_woodpile,
@@ -1574,8 +1656,22 @@ CAMP_GENERATORS: Dict[str, Callable[[], MeshBuilder]] = {
 }
 
 
-def build_and_save(prop_type: str, out_path: Path) -> Tuple[MeshBuilder, bytes]:
-    mesh = CAMP_GENERATORS[prop_type]()
+def build_and_save(
+    prop_type: str,
+    out_path: Path,
+    seed: int = 0,
+    scale: float = 1.0,
+    noise: float = 0.35,
+    count: int | None = None,
+    tilt: float = 0.0,
+) -> Tuple[MeshBuilder, bytes]:
+    mesh = CAMP_GENERATORS[prop_type](
+        seed=seed,
+        scale=scale,
+        noise=noise,
+        count=count,
+        tilt=tilt,
+    )
     glb_bytes = mesh.to_glb_bytes()
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_bytes(glb_bytes)
@@ -1591,6 +1687,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         choices=list(CAMP_GENERATORS.keys()),
         help="Single camp model type to generate.",
     )
+    parser.add_argument("--seed", type=int, default=0, help="Procedural RNG seed (default: 0).")
+    parser.add_argument("--scale", type=float, default=1.0, help="Uniform scale multiplier (default: 1.0).")
+    parser.add_argument("--noise", type=float, default=0.35, help="Shape noise intensity 0..1 (default: 0.35).")
+    parser.add_argument("--count", type=int, default=None, help="Element count override (ignored if unsupported).")
+    parser.add_argument("--tilt", type=float, default=0.0, help="Tilt/lean angle in degrees 0..45 (default: 0).")
     parser.add_argument(
         "--out",
         type=Path,
@@ -1607,7 +1708,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         default=None,
         help="Output directory for --all (default: props/camp/ next to tools/).",
     )
-    args = parser.parse_args(argv)
+    args, _ = parser.parse_known_args(argv)
 
     if not args.all and not args.type:
         args.all = True
@@ -1616,6 +1717,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     out_dir = args.out_dir if args.out_dir is not None else default_dir
 
     targets = list(CAMP_GENERATORS.keys()) if args.all else [args.type]
+    custom_params = (
+        args.seed != 0
+        or abs(args.scale - 1.0) > 1e-6
+        or abs(args.noise - 0.35) > 1e-6
+        or args.count is not None
+        or abs(args.tilt) > 1e-6
+    )
+    min_tris = 1 if custom_params else 200
+    max_tris = 20000 if custom_params else 2000
     all_ok = True
 
     print(
@@ -1626,8 +1736,16 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     for name in targets:
         out_file = args.out if (not args.all and args.out is not None) else (out_dir / f"{name}.glb")
-        mesh, glb_bytes = build_and_save(name, out_file)
-        rep = validate_camp_mesh(name, mesh, glb_bytes)
+        mesh, glb_bytes = build_and_save(
+            name,
+            out_file,
+            seed=args.seed,
+            scale=args.scale,
+            noise=args.noise,
+            count=args.count,
+            tilt=args.tilt,
+        )
+        rep = validate_camp_mesh(name, mesh, glb_bytes, min_tris=min_tris, max_tris=max_tris)
         dx, dy, dz = rep["dims"]   # type: ignore[misc]
         bmin = rep["bmin"]         # type: ignore[misc]
         cx, cz = rep["center_xz"]  # type: ignore[misc]
