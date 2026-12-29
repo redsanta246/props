@@ -1,0 +1,186 @@
+#!/usr/bin/env python3
+"""Scan props/*.glb, inspect glTF JSON chunks, and write manifest.json."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import struct
+import sys
+from pathlib import Path
+from typing import Any, Dict, List, Sequence
+
+GLB_MAGIC = b"glTF"
+GLB_CHUNK_JSON = b"JSON"
+
+PROP_NAMES: Dict[str, str] = {
+    "barrel": "Бочка",
+    "crate": "Ящик",
+    "fence": "Забор",
+    "lamppost": "Фонарь",
+    "bench": "Лавка",
+    "bollard": "Столбик",
+    "cone": "Конус",
+    "barrier": "Блок",
+}
+
+PROP_ORDER: Dict[str, int] = {key: idx for idx, key in enumerate(PROP_NAMES)}
+
+
+def read_glb_json(path: Path) -> Dict[str, Any]:
+    """Read and parse the JSON chunk from a binary glTF 2.0 (.glb) file."""
+    data = path.read_bytes()
+    if len(data) < 20:
+        raise ValueError(f"{path}: file is too small to be a valid GLB")
+
+    magic, version, total_length = struct.unpack_from("<4sII", data, 0)
+    if magic != GLB_MAGIC:
+        raise ValueError(f"{path}: invalid GLB magic {magic!r}")
+    if version != 2:
+        raise ValueError(f"{path}: unsupported glTF version {version}")
+    if total_length > len(data):
+        raise ValueError(f"{path}: truncated GLB file")
+
+    offset = 12
+    while offset + 8 <= len(data):
+        chunk_len, chunk_type = struct.unpack_from("<I4s", data, offset)
+        chunk_start = offset + 8
+        chunk_end = chunk_start + chunk_len
+        if chunk_end > len(data):
+            raise ValueError(f"{path}: truncated GLB chunk")
+        if chunk_type == GLB_CHUNK_JSON:
+            return json.loads(data[chunk_start:chunk_end].decode("utf-8"))
+        offset = chunk_end
+
+    raise ValueError(f"{path}: JSON chunk not found")
+
+
+def extract_gltf_metrics(gltf: Dict[str, Any]) -> tuple[int, List[float]]:
+    """Compute triangle count and bounding-box dimensions [X, Y, Z] in meters."""
+    accessors = gltf.get("accessors", [])
+    meshes = gltf.get("meshes", [])
+
+    tris = 0
+    min_bounds: List[float] | None = None
+    max_bounds: List[float] | None = None
+
+    for mesh in meshes:
+        for prim in mesh.get("primitives", []):
+            mode = prim.get("mode", 4)
+            attributes = prim.get("attributes", {})
+
+            count = 0
+            if "indices" in prim:
+                idx_acc = accessors[prim["indices"]]
+                count = int(idx_acc.get("count", 0))
+            elif "POSITION" in attributes:
+                pos_acc = accessors[attributes["POSITION"]]
+                count = int(pos_acc.get("count", 0))
+
+            if mode == 4:  # TRIANGLES
+                tris += count // 3
+            elif mode in (5, 6):  # TRIANGLE_STRIP / TRIANGLE_FAN
+                tris += max(0, count - 2)
+
+            if "POSITION" in attributes:
+                pos_acc = accessors[attributes["POSITION"]]
+                acc_min = pos_acc.get("min")
+                acc_max = pos_acc.get("max")
+                if (
+                    isinstance(acc_min, list)
+                    and isinstance(acc_max, list)
+                    and len(acc_min) >= 3
+                    and len(acc_max) >= 3
+                ):
+                    if min_bounds is None or max_bounds is None:
+                        min_bounds = [float(acc_min[0]), float(acc_min[1]), float(acc_min[2])]
+                        max_bounds = [float(acc_max[0]), float(acc_max[1]), float(acc_max[2])]
+                    else:
+                        for axis in range(3):
+                            min_bounds[axis] = min(min_bounds[axis], float(acc_min[axis]))
+                            max_bounds[axis] = max(max_bounds[axis], float(acc_max[axis]))
+
+    if min_bounds is None or max_bounds is None:
+        dims_m = [0.0, 0.0, 0.0]
+    else:
+        dims_m = [round(max_bounds[i] - min_bounds[i], 2) for i in range(3)]
+
+    return tris, dims_m
+
+
+def human_name(stem: str) -> str:
+    key = stem.lower()
+    if key in PROP_NAMES:
+        return PROP_NAMES[key]
+    return stem.replace("_", " ").replace("-", " ").strip().title()
+
+
+def build_manifest(project_root: Path, props_dir: Path) -> List[Dict[str, Any]]:
+    glb_files = sorted(
+        props_dir.glob("*.glb"),
+        key=lambda p: (PROP_ORDER.get(p.stem.lower(), len(PROP_ORDER)), p.stem.lower()),
+    )
+
+    entries: List[Dict[str, Any]] = []
+    root_resolved = project_root.resolve()
+
+    for glb_path in glb_files:
+        gltf = read_glb_json(glb_path)
+        tris, dims_m = extract_gltf_metrics(gltf)
+        size_kb = round(glb_path.stat().st_size / 1024.0, 1)
+        rel_file = glb_path.resolve().relative_to(root_resolved).as_posix()
+
+        entries.append(
+            {
+                "name": human_name(glb_path.stem),
+                "file": rel_file,
+                "tris": tris,
+                "size_kb": size_kb,
+                "dims_m": dims_m,
+            }
+        )
+
+    return entries
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    default_root = Path(__file__).resolve().parent.parent
+
+    parser = argparse.ArgumentParser(
+        description="Scan props/*.glb and build manifest.json for the 3D gallery."
+    )
+    parser.add_argument(
+        "--props-dir",
+        type=Path,
+        default=default_root / "props",
+        help="Directory with .glb files (default: props/ in project root).",
+    )
+    parser.add_argument(
+        "--out",
+        type=Path,
+        default=default_root / "manifest.json",
+        help="Output manifest path (default: manifest.json in project root).",
+    )
+    args = parser.parse_args(argv)
+
+    project_root = args.out.resolve().parent
+    entries = build_manifest(project_root, args.props_dir)
+
+    args.out.write_text(
+        json.dumps(entries, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+
+    print(f"Manifest written: {args.out} ({len(entries)} models)")
+    for item in entries:
+        dx, dy, dz = item["dims_m"]
+        print(
+            f"  - {item['name']:<10} {item['file']:<22} "
+            f"{item['tris']:>5} tris  {item['size_kb']:>5.1f} KB  "
+            f"{dx:.2f} × {dy:.2f} × {dz:.2f} м"
+        )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,90 @@
+[
+  {
+    "name": "Бочка",
+    "file": "props/barrel.glb",
+    "tris": 552,
+    "size_kb": 62.6,
+    "dims_m": [
+      0.85,
+      1.2,
+      0.87
+    ]
+  },
+  {
+    "name": "Ящик",
+    "file": "props/crate.glb",
+    "tris": 780,
+    "size_kb": 88.0,
+    "dims_m": [
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  {
+    "name": "Забор",
+    "file": "props/fence.glb",
+    "tris": 680,
+    "size_kb": 76.8,
+    "dims_m": [
+      2.0,
+      1.25,
+      0.18
+    ]
+  },
+  {
+    "name": "Фонарь",
+    "file": "props/lamppost.glb",
+    "tris": 836,
+    "size_kb": 94.2,
+    "dims_m": [
+      0.48,
+      4.0,
+      1.39
+    ]
+  },
+  {
+    "name": "Лавка",
+    "file": "props/bench.glb",
+    "tris": 844,
+    "size_kb": 95.1,
+    "dims_m": [
+      1.8,
+      0.86,
+      0.63
+    ]
+  },
+  {
+    "name": "Столбик",
+    "file": "props/bollard.glb",
+    "tris": 600,
+    "size_kb": 67.9,
+    "dims_m": [
+      0.26,
+      0.8,
+      0.26
+    ]
+  },
+  {
+    "name": "Конус",
+    "file": "props/cone.glb",
+    "tris": 544,
+    "size_kb": 61.7,
+    "dims_m": [
+      0.36,
+      0.7,
+      0.36
+    ]
+  },
+  {
+    "name": "Блок",
+    "file": "props/barrier.glb",
+    "tris": 432,
+    "size_kb": 49.2,
+    "dims_m": [
+      2.0,
+      0.8,
+      0.4
+    ]
+  }
+]

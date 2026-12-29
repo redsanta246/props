@@ -1,0 +1,1995 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0b0f">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b0b0f'/%3E%3Cpolygon points='16,5 27,11 27,21 16,27 5,21 5,11' fill='%23e10600'/%3E%3C/svg%3E">
+  <title>Roblox Props — 3D Галерея и Просмотрщик</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: #0b0b0f;
+      --bg-elevated: rgba(20, 20, 28, 0.90);
+      --bg-card: rgba(24, 24, 34, 0.94);
+      --bg-card-soft: rgba(34, 34, 48, 0.92);
+      --bg-stat: rgba(255, 255, 255, 0.04);
+      --accent: #e10600;
+      --accent-hover: #ff241c;
+      --accent-text: #ffffff;
+      --accent-soft: rgba(225, 6, 0, 0.18);
+      --accent-border: rgba(225, 6, 0, 0.55);
+      --text: #f5f5f7;
+      --text-secondary: #b4b8c8;
+      --text-muted: #7b8094;
+      --border: rgba(255, 255, 255, 0.10);
+      --border-strong: rgba(255, 255, 255, 0.18);
+      --ok: #22c55e;
+      --ok-soft: rgba(34, 197, 94, 0.16);
+      --danger: #ff453a;
+      --danger-soft: rgba(255, 69, 58, 0.18);
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.36);
+      --radius: 16px;
+      --radius-sm: 12px;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+    }
+
+    html[data-theme="light"] {
+      --bg-stat: rgba(0, 0, 0, 0.04);
+      --border: rgba(0, 0, 0, 0.10);
+      --border-strong: rgba(0, 0, 0, 0.18);
+      --shadow: 0 8px 24px rgba(0, 0, 0, 0.09);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      max-width: 100%;
+      min-height: 100%;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-size: 15px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    body.mode-gallery {
+      overflow-y: auto;
+      touch-action: pan-y;
+    }
+
+    body.mode-viewer {
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    #fileInput {
+      display: none;
+    }
+
+    /* ================================================================
+       GALLERY VIEW
+    ================================================================ */
+    .gallery-view {
+      width: 100%;
+      max-width: 600px;
+      margin: 0 auto;
+      padding:
+        calc(14px + var(--safe-top))
+        calc(14px + var(--safe-right))
+        calc(28px + var(--safe-bottom))
+        calc(14px + var(--safe-left));
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    body.mode-viewer .gallery-view {
+      display: none;
+    }
+
+    .gallery-header {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 16px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+
+    .gallery-header-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 12px var(--accent-border);
+      flex-shrink: 0;
+    }
+
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .brand-title {
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: 0.01em;
+      color: var(--text);
+      line-height: 1.2;
+    }
+
+    .brand-sub {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+    }
+
+    .gallery-count-pill {
+      flex-shrink: 0;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--bg-stat);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .btn-open-local {
+      width: 100%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      min-height: 50px;
+      padding: 12px 16px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      background: var(--bg-card-soft);
+      color: var(--text);
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.15s ease, filter 0.15s ease;
+    }
+
+    .btn-open-local:active {
+      transform: scale(0.985);
+    }
+
+    .btn-open-local:hover {
+      border-color: var(--accent-border);
+      filter: brightness(1.06);
+    }
+
+    .btn-open-local svg {
+      width: 19px;
+      height: 19px;
+      flex-shrink: 0;
+    }
+
+    /* Gallery Cards — single column for phones */
+    .gallery-list {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      width: 100%;
+    }
+
+    .prop-card {
+      width: 100%;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 16px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+
+    .prop-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .prop-name {
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+    }
+
+    .prop-badges {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .prop-badge {
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: var(--bg-stat);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .prop-badge.ok {
+      background: var(--ok-soft);
+      border-color: rgba(34, 197, 94, 0.35);
+      color: var(--ok);
+    }
+
+    .prop-badge.danger {
+      background: var(--danger-soft);
+      border-color: rgba(255, 69, 58, 0.45);
+      color: var(--danger);
+    }
+
+    .prop-metrics {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+
+    .metric-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-stat);
+      border: 1px solid var(--border);
+      min-width: 0;
+    }
+
+    .metric-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+
+    .metric-val {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+      word-break: break-word;
+      min-width: 0;
+    }
+
+    .metric-val.danger {
+      color: var(--danger);
+    }
+
+    .prop-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      width: 100%;
+    }
+
+    @media (max-width: 340px) {
+      .prop-actions {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .btn-primary,
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-height: 48px;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      font-size: 15px;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+      transition: transform 0.12s ease, filter 0.15s ease, border-color 0.15s ease;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+
+    .btn-primary {
+      border: 1px solid transparent;
+      background: var(--accent);
+      color: var(--accent-text);
+      box-shadow: 0 6px 18px var(--accent-soft);
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.08);
+    }
+
+    .btn-secondary {
+      border: 1px solid var(--border-strong);
+      background: var(--bg-card-soft);
+      color: var(--text);
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--accent-border);
+      filter: brightness(1.06);
+    }
+
+    .btn-primary:active,
+    .btn-secondary:active {
+      transform: scale(0.975);
+    }
+
+    .btn-primary svg,
+    .btn-secondary svg {
+      width: 17px;
+      height: 17px;
+      flex-shrink: 0;
+    }
+
+    /* Notice / Loading Card in Gallery */
+    .gallery-notice {
+      padding: 20px 18px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      text-align: left;
+    }
+
+    .gallery-notice.hidden {
+      display: none;
+    }
+
+    .gallery-notice-title {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--text);
+    }
+
+    .gallery-notice-text {
+      font-size: 14px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    .gallery-notice code {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: var(--bg-stat);
+      border: 1px solid var(--border);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12.5px;
+      color: var(--text);
+      word-break: break-all;
+    }
+
+    .gallery-footer {
+      text-align: center;
+      font-size: 12px;
+      color: var(--text-muted);
+      padding: 4px 8px;
+    }
+
+    /* ================================================================
+       3D VIEWER VIEW
+    ================================================================ */
+    .viewer-view {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: none;
+      z-index: 10;
+      background: var(--bg);
+    }
+
+    body.mode-viewer .viewer-view {
+      display: block;
+    }
+
+    #viewport {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+    }
+
+    #viewport canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Viewer Top Bar */
+    .viewer-topbar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding:
+        calc(10px + var(--safe-top))
+        calc(12px + var(--safe-right))
+        10px
+        calc(12px + var(--safe-left));
+      pointer-events: none;
+    }
+
+    .viewer-topbar > * {
+      pointer-events: auto;
+    }
+
+    .btn-back {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-height: 48px;
+      padding: 0 16px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      background: var(--bg-elevated);
+      color: var(--text);
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: var(--shadow);
+      transition: transform 0.12s ease, border-color 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .btn-back:active {
+      transform: scale(0.97);
+    }
+
+    .btn-back svg {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+    }
+
+    .btn-pick-compact {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-height: 48px;
+      padding: 0 14px;
+      border: 1px solid transparent;
+      border-radius: var(--radius);
+      background: var(--accent);
+      color: var(--accent-text);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 8px 22px var(--accent-soft);
+      transition: transform 0.12s ease, filter 0.15s ease;
+      white-space: nowrap;
+      max-width: 55vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .btn-pick-compact:active {
+      transform: scale(0.97);
+    }
+
+    .btn-pick-compact svg {
+      width: 17px;
+      height: 17px;
+      flex-shrink: 0;
+    }
+
+    /* Info Panel */
+    .info-panel {
+      position: fixed;
+      top: calc(68px + var(--safe-top));
+      left: calc(12px + var(--safe-left));
+      right: calc(12px + var(--safe-right));
+      max-width: 390px;
+      z-index: 18;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      display: none;
+    }
+
+    .info-panel.visible {
+      display: block;
+    }
+
+    .info-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      min-height: 46px;
+    }
+
+    .info-panel.collapsed .info-header {
+      border-bottom: none;
+    }
+
+    .info-head-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .info-filename {
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .info-summary-chip {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--bg-stat);
+      border: 1px solid var(--border);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .info-toggle {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 30px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg-stat);
+      color: var(--text-secondary);
+      font-size: 14px;
+      flex-shrink: 0;
+      transition: transform 0.2s ease;
+    }
+
+    .info-panel.collapsed .info-toggle {
+      transform: rotate(180deg);
+    }
+
+    .info-body {
+      padding: 12px 14px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .info-panel.collapsed .info-body {
+      display: none;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .stat-card {
+      background: var(--bg-stat);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 9px 11px;
+      min-width: 0;
+    }
+
+    .stat-card.full {
+      grid-column: 1 / -1;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      margin-bottom: 3px;
+    }
+
+    .stat-value {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      word-break: break-word;
+    }
+
+    .stat-value.ok {
+      color: var(--ok);
+    }
+
+    .stat-value.danger {
+      color: var(--danger);
+    }
+
+    .limit-warning {
+      display: none;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--danger-soft);
+      border: 1px solid rgba(255, 69, 58, 0.55);
+      color: var(--danger);
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1.35;
+    }
+
+    .limit-warning.visible {
+      display: flex;
+    }
+
+    /* Viewer Loading Overlay */
+    .viewer-loading {
+      position: fixed;
+      inset: 0;
+      z-index: 25;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      pointer-events: none;
+    }
+
+    .viewer-loading.visible {
+      display: flex;
+    }
+
+    .viewer-loading-card {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 20px;
+      border-radius: var(--radius);
+      background: var(--bg-card);
+      border: 1px solid var(--border-strong);
+      box-shadow: var(--shadow);
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .spinner {
+      width: 20px;
+      height: 20px;
+      border: 2.5px solid var(--border-strong);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+      flex-shrink: 0;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* Axis Legend */
+    .axis-legend {
+      position: fixed;
+      right: calc(12px + var(--safe-right));
+      top: calc(68px + var(--safe-top));
+      z-index: 14;
+      display: none;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 11px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 11px;
+      font-weight: 700;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+
+    @media (min-width: 640px) {
+      .axis-legend {
+        display: flex;
+      }
+    }
+
+    .ax-x { color: #ff5b5b; }
+    .ax-y { color: #4ade80; }
+    .ax-z { color: #60a5fa; }
+
+    /* Bottom Touch Toolbar */
+    .toolbar-wrap {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 20;
+      padding:
+        10px
+        calc(12px + var(--safe-right))
+        calc(12px + var(--safe-bottom))
+        calc(12px + var(--safe-left));
+      display: flex;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    .toolbar {
+      width: 100%;
+      max-width: 640px;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      padding: 8px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: var(--shadow);
+      pointer-events: auto;
+    }
+
+    @media (min-width: 560px) {
+      .toolbar {
+        grid-template-columns: repeat(4, 1fr);
+      }
+    }
+
+    .tool-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-height: 48px;
+      padding: 0 10px;
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      background: var(--bg-card-soft);
+      color: var(--text);
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+
+    .tool-btn:active {
+      transform: scale(0.97);
+    }
+
+    .tool-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+      color: var(--text);
+    }
+
+    .tool-btn svg {
+      width: 17px;
+      height: 17px;
+      flex-shrink: 0;
+      opacity: 0.9;
+    }
+
+    /* Drag & Drop Overlay */
+    .drop-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: rgba(11, 11, 15, 0.84);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    .drop-overlay.visible {
+      display: flex;
+    }
+
+    .drop-box {
+      width: 100%;
+      max-width: 420px;
+      padding: 40px 24px;
+      border: 2px dashed var(--accent);
+      border-radius: 24px;
+      background: var(--accent-soft);
+      text-align: center;
+      color: #ffffff;
+    }
+
+    .drop-box-title {
+      font-size: 20px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .drop-box-sub {
+      font-size: 14px;
+      opacity: 0.85;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(136px + var(--safe-bottom));
+      transform: translateX(-50%) translateY(16px);
+      z-index: 35;
+      max-width: min(92vw, 420px);
+      padding: 10px 16px;
+      border-radius: 12px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      font-size: 13.5px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      text-align: center;
+      box-shadow: var(--shadow);
+    }
+
+    body.mode-gallery .toast {
+      bottom: calc(20px + var(--safe-bottom));
+    }
+
+    @media (min-width: 560px) {
+      body.mode-viewer .toast {
+        bottom: calc(92px + var(--safe-bottom));
+      }
+    }
+
+    .toast.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .toast.error {
+      border-color: rgba(255, 69, 58, 0.65);
+      color: var(--danger);
+    }
+  </style>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body class="mode-gallery">
+  <input type="file" id="fileInput" accept=".glb,.gltf,.obj">
+
+  <!-- ================================================================
+       GALLERY SCREEN
+  ================================================================ -->
+  <main class="gallery-view" id="galleryView" aria-label="Галерея 3D-моделей">
+    <header class="gallery-header">
+      <div class="gallery-header-top">
+        <div class="brand-row">
+          <span class="brand-dot" aria-hidden="true"></span>
+          <div class="brand-text">
+            <h1 class="brand-title">Roblox 3D Props</h1>
+            <span class="brand-sub">Галерея моделей · 1 stud = 0.28 м</span>
+          </div>
+        </div>
+        <span class="gallery-count-pill" id="galleryCount">Загрузка…</span>
+      </div>
+
+      <button type="button" class="btn-open-local" id="btnOpenLocal">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="17 8 12 3 7 8"/>
+          <line x1="12" y1="3" x2="12" y2="15"/>
+        </svg>
+        <span>Открыть свой файл</span>
+      </button>
+    </header>
+
+    <section class="gallery-notice hidden" id="galleryNotice" role="status"></section>
+
+    <section class="gallery-list" id="galleryList" aria-label="Список моделей"></section>
+
+    <footer class="gallery-footer">
+      Все модели в формате .glb (COLOR_0, Y вверх, центр основания y = 0). Свои файлы открываются локально в браузере.
+    </footer>
+  </main>
+
+  <!-- ================================================================
+       3D VIEWER SCREEN
+  ================================================================ -->
+  <section class="viewer-view" id="viewerView" aria-label="3D просмотр модели">
+    <div id="viewport" aria-label="3D сцена"></div>
+
+    <header class="viewer-topbar">
+      <button type="button" class="btn-back" id="btnBack">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="19" y1="12" x2="5" y2="12"/>
+          <polyline points="12 19 5 12 12 5"/>
+        </svg>
+        <span>Назад</span>
+      </button>
+
+      <button type="button" class="btn-pick-compact" id="btnPickViewer">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="17 8 12 3 7 8"/>
+          <line x1="12" y1="3" x2="12" y2="15"/>
+        </svg>
+        <span>Свой файл</span>
+      </button>
+    </header>
+
+    <div class="axis-legend" aria-hidden="true">
+      <span class="ax-x">X</span>
+      <span class="ax-y">Y вверх</span>
+      <span class="ax-z">Z вперёд</span>
+    </div>
+
+    <section class="info-panel" id="infoPanel" aria-live="polite">
+      <div class="info-header" id="infoHeader">
+        <div class="info-head-left">
+          <span class="info-filename" id="infoFileName">—</span>
+          <span class="info-summary-chip" id="infoTrisChip">0 треуг.</span>
+        </div>
+        <span class="info-toggle" aria-label="Свернуть или развернуть панель">▾</span>
+      </div>
+      <div class="info-body">
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-label">Треугольники</div>
+            <div class="stat-value" id="infoTris">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Лимит Roblox</div>
+            <div class="stat-value ok" id="infoStatus">OK (≤ 20 000)</div>
+          </div>
+          <div class="stat-card full">
+            <div class="stat-label">Габариты (метры, X × Y × Z)</div>
+            <div class="stat-value" id="infoMeters">0.00 × 0.00 × 0.00 м</div>
+          </div>
+          <div class="stat-card full">
+            <div class="stat-label">Габариты (студы, 1 stud = 0.28 м)</div>
+            <div class="stat-value" id="infoStuds">0.00 × 0.00 × 0.00 stud</div>
+          </div>
+        </div>
+
+        <div class="limit-warning" id="limitWarning" role="alert">
+          <span>⚠</span>
+          <span>Превышен лимит Roblox Studio (20 000 треугольников)! Упростите сетку перед импортом.</span>
+        </div>
+      </div>
+    </section>
+
+    <div class="viewer-loading" id="viewerLoading" role="status">
+      <div class="viewer-loading-card">
+        <span class="spinner" aria-hidden="true"></span>
+        <span id="viewerLoadingText">Загрузка модели…</span>
+      </div>
+    </div>
+
+    <div class="toolbar-wrap">
+      <nav class="toolbar" aria-label="Управление сценой">
+        <button type="button" class="tool-btn" id="btnWireframe" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="12 2 2 7 12 12 22 7 12 2"/>
+            <polyline points="2 17 12 22 22 17"/>
+            <polyline points="2 12 12 17 22 12"/>
+          </svg>
+          <span>Каркас</span>
+        </button>
+
+        <button type="button" class="tool-btn" id="btnRotate" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+            <polyline points="21 3 21 9 15 9"/>
+          </svg>
+          <span>Авто-вращение</span>
+        </button>
+
+        <button type="button" class="tool-btn" id="btnReset">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
+            <polyline points="3 3 3 8 8 8"/>
+          </svg>
+          <span>Сброс камеры</span>
+        </button>
+
+        <button type="button" class="tool-btn active" id="btnGrid" aria-pressed="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="18" height="18" rx="2"/>
+            <line x1="3" y1="9" x2="21" y2="9"/>
+            <line x1="3" y1="15" x2="21" y2="15"/>
+            <line x1="9" y1="3" x2="9" y2="21"/>
+            <line x1="15" y1="3" x2="15" y2="21"/>
+          </svg>
+          <span>Сетка</span>
+        </button>
+      </nav>
+    </div>
+  </section>
+
+  <!-- Drag & Drop Overlay -->
+  <div class="drop-overlay" id="dropOverlay">
+    <div class="drop-box">
+      <div class="drop-box-title">Отпустите файл для просмотра</div>
+      <div class="drop-box-sub">Форматы: .glb, .gltf, .obj (локально, без загрузки в сеть)</div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast" role="status"></div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    const STUD_METERS = 0.28;
+    const ROBLOX_TRI_LIMIT = 20000;
+    const DEFAULT_BG_HEX = '#0b0b0f';
+
+    // DOM Elements
+    const fileInput = document.getElementById('fileInput');
+    const galleryCount = document.getElementById('galleryCount');
+    const galleryList = document.getElementById('galleryList');
+    const galleryNotice = document.getElementById('galleryNotice');
+    const btnOpenLocal = document.getElementById('btnOpenLocal');
+
+    const viewport = document.getElementById('viewport');
+    const btnBack = document.getElementById('btnBack');
+    const btnPickViewer = document.getElementById('btnPickViewer');
+    const viewerLoading = document.getElementById('viewerLoading');
+    const viewerLoadingText = document.getElementById('viewerLoadingText');
+
+    const infoPanel = document.getElementById('infoPanel');
+    const infoHeader = document.getElementById('infoHeader');
+    const infoFileName = document.getElementById('infoFileName');
+    const infoTrisChip = document.getElementById('infoTrisChip');
+    const infoTris = document.getElementById('infoTris');
+    const infoStatus = document.getElementById('infoStatus');
+    const infoMeters = document.getElementById('infoMeters');
+    const infoStuds = document.getElementById('infoStuds');
+    const limitWarning = document.getElementById('limitWarning');
+
+    const btnWireframe = document.getElementById('btnWireframe');
+    const btnRotate = document.getElementById('btnRotate');
+    const btnReset = document.getElementById('btnReset');
+    const btnGrid = document.getElementById('btnGrid');
+    const dropOverlay = document.getElementById('dropOverlay');
+    const toastEl = document.getElementById('toast');
+
+    // View & Scene State
+    let currentView = 'gallery';
+    let sceneBgColor = DEFAULT_BG_HEX;
+    let loadRequestId = 0;
+
+    // Toast helper
+    let toastTimer = null;
+    function showToast(message, isError = false) {
+      toastEl.textContent = message;
+      toastEl.classList.toggle('error', isError);
+      toastEl.classList.add('visible');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove('visible'), 3200);
+    }
+
+    function hexToRgba(hex, alpha) {
+      if (typeof hex !== 'string') return null;
+      const clean = hex.trim().replace(/^#/, '');
+      if (!/^[0-9a-fA-F]{6}$/.test(clean)) return null;
+      const r = parseInt(clean.slice(0, 2), 16);
+      const g = parseInt(clean.slice(2, 4), 16);
+      const b = parseInt(clean.slice(4, 6), 16);
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+
+    // ------------------------------------------------------------------
+    // Telegram Mini App Integration (safe no-op in regular browsers)
+    // ------------------------------------------------------------------
+    const tg = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
+
+    function supportsTgBackButton() {
+      if (!tg || !tg.BackButton) return false;
+      if (typeof tg.isVersionAtLeast === 'function') {
+        return tg.isVersionAtLeast('6.1');
+      }
+      return true;
+    }
+
+    function applyTelegramTheme() {
+      if (!tg) return;
+      const tp = tg.themeParams || {};
+      const hasParams = Object.keys(tp).length > 0;
+      const rootStyle = document.documentElement.style;
+
+      if (hasParams && tg.colorScheme === 'light') {
+        document.documentElement.setAttribute('data-theme', 'light');
+      } else {
+        document.documentElement.removeAttribute('data-theme');
+      }
+
+      if (tp.bg_color) {
+        rootStyle.setProperty('--bg', tp.bg_color);
+        sceneBgColor = tp.bg_color;
+        const metaTheme = document.querySelector('meta[name="theme-color"]');
+        if (metaTheme) metaTheme.setAttribute('content', tp.bg_color);
+      } else {
+        sceneBgColor = DEFAULT_BG_HEX;
+      }
+
+      if (tp.secondary_bg_color) {
+        const cardRgba = hexToRgba(tp.secondary_bg_color, 0.94);
+        const elevRgba = hexToRgba(tp.secondary_bg_color, 0.90);
+        rootStyle.setProperty('--bg-card', cardRgba || tp.secondary_bg_color);
+        rootStyle.setProperty('--bg-elevated', elevRgba || tp.secondary_bg_color);
+      }
+
+      if (tp.section_bg_color) {
+        rootStyle.setProperty('--bg-card-soft', tp.section_bg_color);
+      } else if (tp.bg_color) {
+        rootStyle.setProperty('--bg-card-soft', tp.bg_color);
+      }
+
+      if (tp.text_color) {
+        rootStyle.setProperty('--text', tp.text_color);
+      }
+      if (tp.subtitle_text_color || tp.hint_color) {
+        rootStyle.setProperty('--text-secondary', tp.subtitle_text_color || tp.hint_color);
+      }
+      if (tp.hint_color) {
+        rootStyle.setProperty('--text-muted', tp.hint_color);
+      }
+      if (tp.button_color) {
+        rootStyle.setProperty('--accent', tp.button_color);
+        rootStyle.setProperty('--accent-hover', tp.button_color);
+        const soft = hexToRgba(tp.button_color, 0.18);
+        const border = hexToRgba(tp.button_color, 0.55);
+        if (soft) rootStyle.setProperty('--accent-soft', soft);
+        if (border) rootStyle.setProperty('--accent-border', border);
+      }
+      if (tp.button_text_color) {
+        rootStyle.setProperty('--accent-text', tp.button_text_color);
+      }
+
+      if (threeState && threeState.scene) {
+        threeState.scene.background = new THREE.Color(sceneBgColor);
+      }
+    }
+
+    function syncTgBackButton() {
+      if (!supportsTgBackButton()) return;
+      try {
+        if (currentView === 'viewer') {
+          tg.BackButton.show();
+        } else {
+          tg.BackButton.hide();
+        }
+      } catch (_) {
+        // Ignore in unsupported environments
+      }
+    }
+
+    function initTelegramWebApp() {
+      if (!tg) return;
+      try {
+        if (typeof tg.ready === 'function') tg.ready();
+        if (typeof tg.expand === 'function') tg.expand();
+      } catch (_) {
+        // Safe fallback in non-Telegram browsers
+      }
+
+      applyTelegramTheme();
+
+      if (typeof tg.onEvent === 'function') {
+        try {
+          tg.onEvent('themeChanged', applyTelegramTheme);
+        } catch (_) {
+          // Ignore
+        }
+      }
+
+      if (supportsTgBackButton()) {
+        try {
+          tg.BackButton.onClick(() => showGallery());
+          tg.BackButton.hide();
+        } catch (_) {
+          // Ignore
+        }
+      }
+    }
+
+    // ------------------------------------------------------------------
+    // Three.js Viewer (initialized lazily on first viewer open)
+    // ------------------------------------------------------------------
+    const gltfLoader = new GLTFLoader();
+    const objLoader = new OBJLoader();
+
+    let threeState = null;
+    let currentModel = null;
+    let wireframeEnabled = false;
+    let gridVisible = true;
+    let rafId = null;
+    let defaultCameraState = {
+      position: new THREE.Vector3(2.8, 2.1, 3.2),
+      target: new THREE.Vector3(0, 0.7, 0)
+    };
+
+    function ensureThreeInitialized() {
+      if (threeState) return threeState;
+
+      try {
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(sceneBgColor);
+
+        const w = Math.max(window.innerWidth, 1);
+        const h = Math.max(window.innerHeight, 1);
+
+        const camera = new THREE.PerspectiveCamera(45, w / h, 0.02, 500);
+        camera.position.set(2.8, 2.1, 3.2);
+
+        const renderer = new THREE.WebGLRenderer({
+          antialias: true,
+          powerPreference: 'high-performance'
+        });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(w, h);
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.08;
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        viewport.appendChild(renderer.domElement);
+
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.08;
+        controls.rotateSpeed = 0.85;
+        controls.zoomSpeed = 1.0;
+        controls.panSpeed = 0.85;
+        controls.screenSpacePanning = true;
+        controls.autoRotate = false;
+        controls.autoRotateSpeed = 2.0;
+        controls.touches = {
+          ONE: THREE.TOUCH.ROTATE,
+          TWO: THREE.TOUCH.DOLLY_PAN
+        };
+        controls.target.set(0, 0.7, 0);
+        controls.update();
+
+        const hemiLight = new THREE.HemisphereLight(0xdce6ff, 0x242836, 1.15);
+        hemiLight.position.set(0, 20, 0);
+        scene.add(hemiLight);
+
+        const dirLight = new THREE.DirectionalLight(0xffffff, 1.85);
+        dirLight.position.set(5, 9, 6);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 1024;
+        dirLight.shadow.mapSize.height = 1024;
+        dirLight.shadow.camera.near = 0.5;
+        dirLight.shadow.camera.far = 40;
+        dirLight.shadow.camera.left = -5;
+        dirLight.shadow.camera.right = 5;
+        dirLight.shadow.camera.top = 5;
+        dirLight.shadow.camera.bottom = -5;
+        dirLight.shadow.bias = -0.0005;
+        dirLight.shadow.normalBias = 0.02;
+        scene.add(dirLight);
+        scene.add(dirLight.target);
+
+        const fillLight = new THREE.DirectionalLight(0x88a4db, 0.55);
+        fillLight.position.set(-5, 3, -5);
+        scene.add(fillLight);
+
+        const shadowFloor = new THREE.Mesh(
+          new THREE.PlaneGeometry(40, 40),
+          new THREE.ShadowMaterial({ opacity: 0.32 })
+        );
+        shadowFloor.rotation.x = -Math.PI / 2;
+        shadowFloor.position.y = -0.001;
+        shadowFloor.receiveShadow = true;
+        scene.add(shadowFloor);
+
+        const helpersGroup = new THREE.Group();
+        const gridHelper = new THREE.GridHelper(10, 10, 0x4b536d, 0x262b3a);
+        helpersGroup.add(gridHelper);
+
+        const axesHelper = new THREE.AxesHelper(1.5);
+        axesHelper.position.y = 0.003;
+        helpersGroup.add(axesHelper);
+        helpersGroup.visible = gridVisible;
+        scene.add(helpersGroup);
+
+        threeState = {
+          scene,
+          camera,
+          renderer,
+          controls,
+          dirLight,
+          shadowFloor,
+          helpersGroup
+        };
+        return threeState;
+      } catch (err) {
+        showToast('WebGL недоступен в этом браузере', true);
+        return null;
+      }
+    }
+
+    function startRenderLoop() {
+      if (rafId !== null || !threeState) return;
+      function frame() {
+        if (currentView !== 'viewer' || !threeState) {
+          rafId = null;
+          return;
+        }
+        rafId = requestAnimationFrame(frame);
+        threeState.controls.update();
+        threeState.renderer.render(threeState.scene, threeState.camera);
+      }
+      rafId = requestAnimationFrame(frame);
+    }
+
+    function stopRenderLoop() {
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    }
+
+    function onResize() {
+      if (!threeState || currentView !== 'viewer') return;
+      const w = Math.max(window.innerWidth, 1);
+      const h = Math.max(window.innerHeight, 1);
+      threeState.camera.aspect = w / h;
+      threeState.camera.updateProjectionMatrix();
+      threeState.renderer.setSize(w, h);
+    }
+
+    window.addEventListener('resize', onResize);
+
+    // ------------------------------------------------------------------
+    // View Switching (Gallery <-> 3D Viewer)
+    // ------------------------------------------------------------------
+    function showViewer() {
+      currentView = 'viewer';
+      document.body.classList.remove('mode-gallery');
+      document.body.classList.add('mode-viewer');
+      syncTgBackButton();
+
+      const st = ensureThreeInitialized();
+      if (st) {
+        onResize();
+        startRenderLoop();
+      }
+    }
+
+    function showGallery() {
+      loadRequestId += 1;
+      viewerLoading.classList.remove('visible');
+      currentView = 'gallery';
+      document.body.classList.remove('mode-viewer');
+      document.body.classList.add('mode-gallery');
+      stopRenderLoop();
+      syncTgBackButton();
+    }
+
+    btnBack.addEventListener('click', showGallery);
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && currentView === 'viewer') {
+        showGallery();
+      }
+    });
+
+    // ------------------------------------------------------------------
+    // Model Helpers
+    // ------------------------------------------------------------------
+    function disposeObject(obj) {
+      obj.traverse((child) => {
+        if (!child.isMesh) return;
+        if (child.geometry) child.geometry.dispose();
+        const mats = Array.isArray(child.material) ? child.material : [child.material];
+        for (const mat of mats) {
+          if (!mat) continue;
+          for (const key of Object.keys(mat)) {
+            const val = mat[key];
+            if (val && val.isTexture) val.dispose();
+          }
+          mat.dispose();
+        }
+      });
+    }
+
+    function applyWireframe(obj, enabled) {
+      if (!obj) return;
+      obj.traverse((child) => {
+        if (!child.isMesh || !child.material) return;
+        const mats = Array.isArray(child.material) ? child.material : [child.material];
+        for (const mat of mats) {
+          if ('wireframe' in mat) {
+            mat.wireframe = enabled;
+          }
+        }
+      });
+    }
+
+    function countTriangles(obj) {
+      let total = 0;
+      obj.traverse((child) => {
+        if (!child.isMesh || !child.geometry) return;
+        const geom = child.geometry;
+        if (geom.index) {
+          total += Math.floor(geom.index.count / 3);
+        } else if (geom.attributes && geom.attributes.position) {
+          total += Math.floor(geom.attributes.position.count / 3);
+        }
+      });
+      return total;
+    }
+
+    function fitCameraToObject(obj) {
+      if (!threeState) return;
+      const { camera, controls, dirLight, shadowFloor } = threeState;
+
+      const box = new THREE.Box3().setFromObject(obj);
+      if (box.isEmpty()) return;
+
+      const center = new THREE.Vector3();
+      box.getCenter(center);
+
+      const sphere = new THREE.Sphere();
+      box.getBoundingSphere(sphere);
+      const radius = Math.max(sphere.radius, 0.15);
+
+      const vFov = THREE.MathUtils.degToRad(camera.fov);
+      const hFov = 2 * Math.atan(Math.tan(vFov / 2) * camera.aspect);
+      const minFov = Math.min(vFov, hFov);
+      const dist = (radius / Math.sin(minFov / 2)) * 1.32;
+
+      const viewDir = new THREE.Vector3(0.62, 0.42, 0.85).normalize();
+      const camPos = center.clone().addScaledVector(viewDir, dist);
+
+      camera.near = Math.max(0.01, dist / 200);
+      camera.far = Math.max(100, dist * 20);
+      camera.updateProjectionMatrix();
+
+      camera.position.copy(camPos);
+      controls.target.copy(center);
+      controls.minDistance = Math.max(0.08, radius * 0.25);
+      controls.maxDistance = Math.max(20, dist * 6);
+      controls.update();
+
+      defaultCameraState = {
+        position: camPos.clone(),
+        target: center.clone()
+      };
+
+      const shadowSpan = Math.max(3.5, radius * 2.6);
+      dirLight.position.set(
+        center.x + shadowSpan * 1.1,
+        center.y + shadowSpan * 1.9,
+        center.z + shadowSpan * 1.3
+      );
+      dirLight.target.position.copy(center);
+      dirLight.target.updateMatrixWorld();
+      dirLight.shadow.camera.left = -shadowSpan;
+      dirLight.shadow.camera.right = shadowSpan;
+      dirLight.shadow.camera.top = shadowSpan;
+      dirLight.shadow.camera.bottom = -shadowSpan;
+      dirLight.shadow.camera.near = 0.2;
+      dirLight.shadow.camera.far = shadowSpan * 8;
+      dirLight.shadow.camera.updateProjectionMatrix();
+
+      shadowFloor.position.y = Math.min(0, box.min.y) - 0.001;
+    }
+
+    function updateInfoPanel(displayName, obj) {
+      const tris = countTriangles(obj);
+      const box = new THREE.Box3().setFromObject(obj);
+      const size = new THREE.Vector3();
+      box.getSize(size);
+
+      const overLimit = tris > ROBLOX_TRI_LIMIT;
+
+      infoFileName.textContent = displayName;
+      infoTrisChip.textContent = `${tris.toLocaleString('ru-RU')} треуг.`;
+      infoTris.textContent = tris.toLocaleString('ru-RU');
+      infoTris.classList.toggle('danger', overLimit);
+
+      if (overLimit) {
+        infoStatus.textContent = `Превышен (> ${ROBLOX_TRI_LIMIT.toLocaleString('ru-RU')})`;
+        infoStatus.classList.remove('ok');
+        infoStatus.classList.add('danger');
+      } else {
+        infoStatus.textContent = `OK (≤ ${ROBLOX_TRI_LIMIT.toLocaleString('ru-RU')})`;
+        infoStatus.classList.remove('danger');
+        infoStatus.classList.add('ok');
+      }
+
+      limitWarning.classList.toggle('visible', overLimit);
+
+      infoMeters.textContent = `${size.x.toFixed(2)} × ${size.y.toFixed(2)} × ${size.z.toFixed(2)} м`;
+      infoStuds.textContent =
+        `${(size.x / STUD_METERS).toFixed(2)} × ${(size.y / STUD_METERS).toFixed(2)} × ${(size.z / STUD_METERS).toFixed(2)} stud`;
+
+      infoPanel.classList.add('visible');
+      // On narrow phone screens start compact so the 3D model is immediately visible,
+      // unless there is a Roblox triangle limit warning to highlight.
+      const shouldCollapse = window.innerWidth < 640 && !overLimit;
+      infoPanel.classList.toggle('collapsed', shouldCollapse);
+    }
+
+    function mountModel(root, displayName, isObj = false) {
+      const st = ensureThreeInitialized();
+      if (!st) return;
+
+      if (currentModel) {
+        st.scene.remove(currentModel);
+        disposeObject(currentModel);
+        currentModel = null;
+      }
+
+      root.traverse((child) => {
+        if (!child.isMesh) return;
+        child.castShadow = true;
+        child.receiveShadow = true;
+
+        if (isObj) {
+          const hasVertexColors = Boolean(child.geometry?.attributes?.color);
+          child.material = new THREE.MeshStandardMaterial({
+            color: hasVertexColors ? 0xffffff : 0x9aa2b1,
+            vertexColors: hasVertexColors,
+            roughness: 0.78,
+            metalness: 0.06
+          });
+          if (!child.geometry.attributes.normal) {
+            child.geometry.computeVertexNormals();
+          }
+        }
+      });
+
+      currentModel = root;
+      st.scene.add(currentModel);
+      applyWireframe(currentModel, wireframeEnabled);
+      fitCameraToObject(currentModel);
+      updateInfoPanel(displayName, currentModel);
+      showToast(`Открыто: ${displayName}`);
+    }
+
+    async function openGalleryModel(item) {
+      const reqId = ++loadRequestId;
+      showViewer();
+      infoPanel.classList.remove('visible');
+      viewerLoadingText.textContent = `Загрузка: ${item.name}…`;
+      viewerLoading.classList.add('visible');
+
+      try {
+        const res = await fetch(item.file);
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        const buffer = await res.arrayBuffer();
+        if (reqId !== loadRequestId || currentView !== 'viewer') return;
+
+        gltfLoader.parse(
+          buffer,
+          '',
+          (gltf) => {
+            if (reqId !== loadRequestId || currentView !== 'viewer') return;
+            viewerLoading.classList.remove('visible');
+            const root = gltf.scene || (gltf.scenes && gltf.scenes[0]);
+            if (!root) {
+              showToast('В файле не найдена 3D-сцена', true);
+              return;
+            }
+            mountModel(root, item.name, false);
+          },
+          () => {
+            if (reqId !== loadRequestId) return;
+            viewerLoading.classList.remove('visible');
+            showToast('Ошибка чтения .glb файла', true);
+          }
+        );
+      } catch (_) {
+        if (reqId !== loadRequestId) return;
+        viewerLoading.classList.remove('visible');
+        showToast(`Не удалось загрузить ${item.file}`, true);
+      }
+    }
+
+    async function loadLocalFile(file) {
+      if (!file) return;
+      const name = file.name;
+      const ext = name.split('.').pop().toLowerCase();
+
+      if (!['glb', 'gltf', 'obj'].includes(ext)) {
+        showToast('Неподдерживаемый формат. Нужен .glb, .gltf или .obj', true);
+        return;
+      }
+
+      const reqId = ++loadRequestId;
+      showViewer();
+      viewerLoadingText.textContent = `Чтение: ${name}…`;
+      viewerLoading.classList.add('visible');
+
+      try {
+        if (ext === 'obj') {
+          const text = await file.text();
+          if (reqId !== loadRequestId) return;
+          viewerLoading.classList.remove('visible');
+          const obj = objLoader.parse(text);
+          mountModel(obj, name, true);
+        } else {
+          const buffer = await file.arrayBuffer();
+          if (reqId !== loadRequestId) return;
+          gltfLoader.parse(
+            buffer,
+            '',
+            (gltf) => {
+              if (reqId !== loadRequestId) return;
+              viewerLoading.classList.remove('visible');
+              const root = gltf.scene || (gltf.scenes && gltf.scenes[0]);
+              if (!root) {
+                showToast('В файле не найдена 3D-сцена', true);
+                return;
+              }
+              mountModel(root, name, false);
+            },
+            () => {
+              if (reqId !== loadRequestId) return;
+              viewerLoading.classList.remove('visible');
+              showToast('Ошибка чтения glTF/GLB файла', true);
+            }
+          );
+        }
+      } catch (_) {
+        if (reqId !== loadRequestId) return;
+        viewerLoading.classList.remove('visible');
+        showToast('Не удалось открыть файл', true);
+      }
+    }
+
+    // ------------------------------------------------------------------
+    // Gallery Rendering & Manifest Loading
+    // ------------------------------------------------------------------
+    function formatDimsMeters(dims) {
+      if (!Array.isArray(dims) || dims.length < 3) return '—';
+      const [x, y, z] = dims.map((v) => Number(v) || 0);
+      return `${x.toFixed(2)} × ${y.toFixed(2)} × ${z.toFixed(2)} м`;
+    }
+
+    function formatDimsStuds(dims) {
+      if (!Array.isArray(dims) || dims.length < 3) return '—';
+      const [x, y, z] = dims.map((v) => (Number(v) || 0) / STUD_METERS);
+      return `${x.toFixed(2)} × ${y.toFixed(2)} × ${z.toFixed(2)} stud`;
+    }
+
+    function fileBasename(relPath) {
+      const parts = String(relPath || 'model.glb').split('/');
+      return parts[parts.length - 1] || 'model.glb';
+    }
+
+    function showGalleryNotice(title, htmlBody) {
+      galleryNotice.innerHTML = '';
+      const h = document.createElement('div');
+      h.className = 'gallery-notice-title';
+      h.textContent = title;
+      const p = document.createElement('div');
+      p.className = 'gallery-notice-text';
+      p.innerHTML = htmlBody;
+      galleryNotice.append(h, p);
+      galleryNotice.classList.remove('hidden');
+    }
+
+    function renderGalleryCards(items) {
+      galleryList.innerHTML = '';
+      galleryNotice.classList.add('hidden');
+      galleryCount.textContent = `${items.length} мод.`;
+
+      if (!items.length) {
+        showGalleryNotice(
+          'Каталог пока пуст',
+          'Сгенерируйте модели и выполните <code>python3 tools/build_manifest.py</code>, чтобы заполнить <code>manifest.json</code>.'
+        );
+        return;
+      }
+
+      const frag = document.createDocumentFragment();
+
+      for (const item of items) {
+        const tris = Number(item.tris) || 0;
+        const sizeKb = Number(item.size_kb);
+        const overLimit = tris > ROBLOX_TRI_LIMIT;
+
+        const card = document.createElement('article');
+        card.className = 'prop-card';
+
+        // Header
+        const head = document.createElement('div');
+        head.className = 'prop-card-head';
+
+        const nameEl = document.createElement('h2');
+        nameEl.className = 'prop-name';
+        nameEl.textContent = item.name || fileBasename(item.file);
+
+        const badges = document.createElement('div');
+        badges.className = 'prop-badges';
+
+        if (Number.isFinite(sizeKb)) {
+          const sizeBadge = document.createElement('span');
+          sizeBadge.className = 'prop-badge';
+          sizeBadge.textContent = `${sizeKb.toFixed(1)} KB`;
+          badges.appendChild(sizeBadge);
+        }
+
+        const limitBadge = document.createElement('span');
+        limitBadge.className = `prop-badge ${overLimit ? 'danger' : 'ok'}`;
+        limitBadge.textContent = overLimit ? '> 20k' : 'OK';
+        badges.appendChild(limitBadge);
+
+        head.append(nameEl, badges);
+
+        // Metrics
+        const metrics = document.createElement('div');
+        metrics.className = 'prop-metrics';
+
+        const rows = [
+          ['Треугольники', tris.toLocaleString('ru-RU'), overLimit],
+          ['Габариты (м)', formatDimsMeters(item.dims_m), false],
+          ['Габариты (студы)', formatDimsStuds(item.dims_m), false]
+        ];
+
+        for (const [label, val, isDanger] of rows) {
+          const row = document.createElement('div');
+          row.className = 'metric-row';
+
+          const lbl = document.createElement('span');
+          lbl.className = 'metric-label';
+          lbl.textContent = label;
+
+          const v = document.createElement('span');
+          v.className = isDanger ? 'metric-val danger' : 'metric-val';
+          v.textContent = val;
+
+          row.append(lbl, v);
+          metrics.appendChild(row);
+        }
+
+        // Actions
+        const actions = document.createElement('div');
+        actions.className = 'prop-actions';
+
+        const btnShow = document.createElement('button');
+        btnShow.type = 'button';
+        btnShow.className = 'btn-primary';
+        btnShow.innerHTML = `
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+            <circle cx="12" cy="12" r="3"/>
+          </svg>
+          <span>Показать</span>
+        `;
+        btnShow.addEventListener('click', () => openGalleryModel(item));
+
+        const linkDownload = document.createElement('a');
+        linkDownload.className = 'btn-secondary';
+        linkDownload.href = item.file;
+        linkDownload.download = fileBasename(item.file);
+        linkDownload.innerHTML = `
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/>
+            <line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+          <span>Скачать .glb</span>
+        `;
+
+        actions.append(btnShow, linkDownload);
+
+        card.append(head, metrics, actions);
+        frag.appendChild(card);
+      }
+
+      galleryList.appendChild(frag);
+    }
+
+    async function loadManifest() {
+      try {
+        const res = await fetch('manifest.json');
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        const data = await res.json();
+        if (!Array.isArray(data)) {
+          throw new Error('Invalid manifest format');
+        }
+        renderGalleryCards(data);
+      } catch (_) {
+        galleryCount.textContent = 'Локально';
+        galleryList.innerHTML = '';
+        showGalleryNotice(
+          'Откройте через HTTP или по ссылке Pages',
+          'Не удалось загрузить каталог <code>manifest.json</code> (обычно так происходит, если страница открыта как файл с диска <code>file://</code>). Запустите <code>python3 -m http.server</code> или откройте ссылку GitHub Pages.<br><br>Вы всё равно можете просмотреть любую свою модель кнопкой <strong>«Открыть свой файл»</strong> выше.'
+        );
+      }
+    }
+
+    // ------------------------------------------------------------------
+    // UI & Toolbar Controls
+    // ------------------------------------------------------------------
+    function triggerFilePick() {
+      fileInput.value = '';
+      fileInput.click();
+    }
+
+    btnOpenLocal.addEventListener('click', triggerFilePick);
+    btnPickViewer.addEventListener('click', triggerFilePick);
+
+    fileInput.addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (file) loadLocalFile(file);
+    });
+
+    infoHeader.addEventListener('click', () => {
+      infoPanel.classList.toggle('collapsed');
+    });
+
+    btnWireframe.addEventListener('click', () => {
+      wireframeEnabled = !wireframeEnabled;
+      btnWireframe.classList.toggle('active', wireframeEnabled);
+      btnWireframe.setAttribute('aria-pressed', String(wireframeEnabled));
+      applyWireframe(currentModel, wireframeEnabled);
+    });
+
+    btnRotate.addEventListener('click', () => {
+      if (!threeState) return;
+      threeState.controls.autoRotate = !threeState.controls.autoRotate;
+      btnRotate.classList.toggle('active', threeState.controls.autoRotate);
+      btnRotate.setAttribute('aria-pressed', String(threeState.controls.autoRotate));
+    });
+
+    btnReset.addEventListener('click', () => {
+      if (!threeState) return;
+      if (currentModel) {
+        fitCameraToObject(currentModel);
+      } else {
+        threeState.camera.position.copy(defaultCameraState.position);
+        threeState.controls.target.copy(defaultCameraState.target);
+        threeState.controls.update();
+      }
+    });
+
+    btnGrid.addEventListener('click', () => {
+      gridVisible = !gridVisible;
+      if (threeState) {
+        threeState.helpersGroup.visible = gridVisible;
+      }
+      btnGrid.classList.toggle('active', gridVisible);
+      btnGrid.setAttribute('aria-pressed', String(gridVisible));
+    });
+
+    // Drag & Drop support (works from both gallery and viewer)
+    let dragCounter = 0;
+
+    window.addEventListener('dragenter', (e) => {
+      e.preventDefault();
+      dragCounter += 1;
+      dropOverlay.classList.add('visible');
+    });
+
+    window.addEventListener('dragover', (e) => {
+      e.preventDefault();
+    });
+
+    window.addEventListener('dragleave', (e) => {
+      e.preventDefault();
+      dragCounter = Math.max(0, dragCounter - 1);
+      if (dragCounter === 0) {
+        dropOverlay.classList.remove('visible');
+      }
+    });
+
+    window.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dragCounter = 0;
+      dropOverlay.classList.remove('visible');
+      const file = e.dataTransfer?.files?.[0];
+      if (file) loadLocalFile(file);
+    });
+
+    // Boot
+    initTelegramWebApp();
+    loadManifest();
+  </script>
+</body>
+</html>
