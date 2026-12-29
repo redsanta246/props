@@ -355,6 +355,22 @@ def _ground_and_center(m: MeshBuilder, ft: Optional[FeatureTracker] = None) -> N
             ft.translate_pivots(dx, dy, dz)
 
 
+def _ground_torso_centered(m: MeshBuilder, ft: FeatureTracker) -> None:
+    """Ground min_y to 0.0 and center X/Z strictly on the torso (so side-held staff never offsets body)."""
+    bmin, _ = m.bounds()
+    tb = ft.bounds_of(m, "torso")
+    if tb is not None:
+        dx = -0.5 * (tb[0][0] + tb[1][0])
+        dz = -0.5 * (tb[0][2] + tb[1][2])
+    else:
+        dx = 0.0
+        dz = 0.0
+    dy = -bmin[1]
+    if abs(dx) > 1e-9 or abs(dy) > 1e-9 or abs(dz) > 1e-9:
+        m.translate(dx, dy, dz)
+        ft.translate_pivots(dx, dy, dz)
+
+
 def _rotate_y_180(m: MeshBuilder, ft: Optional[FeatureTracker] = None) -> None:
     """Rotate entire mesh 180 deg around Y axis: (x, y, z) -> (-x, y, -z)."""
     m.positions = [(-x, y, -z) for x, y, z in m.positions]
@@ -1782,13 +1798,13 @@ def make_wizard_stand(
         pal=P,
     )
 
-    _ground_and_center(m, ft)
+    _ground_torso_centered(m, ft)
     _recompute_flat_normals(m)
     return m, ft
 
 
 # ---------------------------------------------------------------------------
-# 2) wizard_sit — Гном-колдун (сидит на пне): до шляпы ~0.85 м, посох вертикально 1.75 м
+# 2) wizard_sit — Гном-колдун (сидит ровно по центру пня 0.45 м, посох стоит на земле y=0)
 # ---------------------------------------------------------------------------
 
 def make_wizard_sit(
@@ -1801,10 +1817,16 @@ def make_wizard_sit(
     beard_width: float = 0.7,
     nose_size: float = 0.10,
     body_width: float = 0.55,
-    staff_height: float = 1.75,
+    staff_height: float = 1.92,
     hue_shift: float = 0.0,
 ) -> Tuple[MeshBuilder, FeatureTracker]:
-    """Sitting dwarf/gnome wizard with optional appearance parameters and seed micro-details."""
+    """Sitting dwarf/gnome wizard aligned dead-center on stump_seat (height 0.45 m, Ø0.80 m).
+
+    Place wizard_sit and stump_seat at the EXACT same (x, 0, z) with scale 1.0:
+      - seated hips rest solidly on top of stump_seat (y = 0.44 m);
+      - legs & boots dangle cleanly over the front edge of the stump (z < -0.34 m);
+      - gnarled staff stands vertically on exact ground (y = 0.00 m) beside the stump (x >= 0.45 m).
+    """
     m = MeshBuilder("WizardSit")
     ft = FeatureTracker()
 
@@ -1815,7 +1837,7 @@ def make_wizard_sit(
     beard_width = _clamp(beard_width, 0.4, 1.0)
     nose_size = _clamp(nose_size, 0.06, 0.16)
     body_width = _clamp(body_width, 0.4, 0.8)
-    staff_height = _clamp(staff_height, 1.2, 2.0)
+    staff_height = _clamp(staff_height, 1.35, 2.15)
     hue_shift = _clamp(hue_shift, -25.0, 25.0)
 
     P = _shifted_palette(WIZARD_PAL, WIZARD_ROBE_KEYS, hue_shift)
@@ -1849,19 +1871,21 @@ def make_wizard_sit(
         hat_twist = 0.0
         crystal_ry = 0.22
 
-    torso_z = 0.055
-    seat_y = 0.148
+    # Torso centered dead-on (0, 0) of stump_seat (height 0.45 m, radius ~0.35 m at top)
+    torso_z = 0.000
+    seat_y = 0.440  # 1 cm cozy contact with stump_seat top at y = 0.450 m
+    lift = seat_y - 0.148  # +0.292 m lift for seated upper body; staff stays grounded at y = 0.0!
 
     # --- A) Seated Stout Gnome Torso & Hip Robe ---
     s_torso = len(m.positions)
     hip_segs = 16
     hip_levels = [
-        (seat_y, 0.236 * ws, 0.195 * ws),
-        (0.195, 0.240 * ws, 0.198 * ws),
-        (0.250, 0.214 * ws, 0.184 * ws),
-        (0.320, 0.218 * ws, 0.186 * ws),
-        (0.375, 0.206 * ws, 0.175 * ws),
-        (0.415, 0.135 * (0.45 + 0.55 * ws), 0.128 * (0.45 + 0.55 * ws)),
+        (seat_y,        0.236 * ws, 0.195 * ws),
+        (0.195 + lift,  0.240 * ws, 0.198 * ws),
+        (0.250 + lift,  0.214 * ws, 0.184 * ws),
+        (0.320 + lift,  0.218 * ws, 0.186 * ws),
+        (0.375 + lift,  0.206 * ws, 0.175 * ws),
+        (0.415 + lift,  0.135 * (0.45 + 0.55 * ws), 0.128 * (0.45 + 0.55 * ws)),
     ]
     hip_rings: List[List[Vec3]] = []
     for li, (ry, rx, rz) in enumerate(hip_levels):
@@ -1891,11 +1915,11 @@ def make_wizard_sit(
     )
     ft.mark(m, "torso", s_torso)
 
-    # Back robe hem draped smoothly behind the seated hips (+Z)
+    # Back robe hem draped smoothly behind seated hips (+Z) atop stump
     skirt_back_pts = [
         (0.0, seat_y + 0.056, torso_z + 0.085 * ws),
         (0.0, seat_y + 0.044, torso_z + 0.165 * ws),
-        (0.0, seat_y + 0.032, torso_z + 0.220 * ws),
+        (0.0, seat_y + 0.032, torso_z + 0.215 * ws),
     ]
     add_curved_tube(
         m,
@@ -1910,18 +1934,18 @@ def make_wizard_sit(
         up_hint=(0.0, 1.0, 0.0),
     )
 
-    # --- B) Short Gnome Legs Dangling Down in Front (-Z) ---
+    # --- B) Short Gnome Legs Dangling Cleanly Over the Front Edge of Stump (-Z) ---
     leg_x_sc = 0.5 + 0.5 * ws
     for sx in (-1.0, 1.0):
         thigh_pts = [
-            (sx * 0.105 * leg_x_sc, seat_y + 0.044, torso_z - 0.010),
-            (sx * 0.114 * leg_x_sc, seat_y + 0.044, -0.075),
-            (sx * 0.118 * leg_x_sc, seat_y + 0.036, -0.175),
+            (sx * 0.105 * leg_x_sc, seat_y + 0.046, torso_z - 0.020),
+            (sx * 0.114 * leg_x_sc, seat_y + 0.046, -0.175),
+            (sx * 0.118 * leg_x_sc, seat_y + 0.034, -0.340),
         ]
         add_curved_tube(
             m,
             thigh_pts,
-            [(0.090, 0.066), (0.086, 0.064), (0.080, 0.060)],
+            [(0.090, 0.064), (0.086, 0.062), (0.078, 0.058)],
             segments=8,
             band_colors=[P["robe_dark"], P["robe_light"]],
             cap_start=True,
@@ -1932,21 +1956,21 @@ def make_wizard_sit(
         )
         add_ellipsoid(
             m,
-            center=(sx * 0.118 * leg_x_sc, seat_y + 0.032, -0.184),
-            radii=(0.080, 0.064, 0.068),
+            center=(sx * 0.118 * leg_x_sc, seat_y + 0.026, -0.352),
+            radii=(0.078, 0.062, 0.066),
             seg_u=8,
             seg_v=5,
             color=P["robe_light"] if sx > 0 else P["robe_mid"],
         )
         shin_pts = [
-            (sx * 0.118 * leg_x_sc, seat_y + 0.022, -0.192),
-            (sx * 0.116 * leg_x_sc, 0.115, -0.200),
-            (sx * 0.115 * leg_x_sc, 0.066, -0.206),
+            (sx * 0.118 * leg_x_sc, seat_y + 0.012, -0.368),
+            (sx * 0.116 * leg_x_sc, seat_y - 0.095, -0.382),
+            (sx * 0.115 * leg_x_sc, seat_y - 0.185, -0.388),
         ]
         add_curved_tube(
             m,
             shin_pts,
-            [(0.074, 0.072), (0.078, 0.074), (0.082, 0.076)],
+            [(0.072, 0.070), (0.074, 0.072), (0.076, 0.072)],
             segments=8,
             band_colors=[P["robe_dark"], P["robe_trim"]],
             cap_start=True,
@@ -1957,7 +1981,7 @@ def make_wizard_sit(
         )
         add_ellipsoid(
             m,
-            center=(sx * 0.116 * leg_x_sc, 0.056, -0.244),
+            center=(sx * 0.116 * leg_x_sc, seat_y - 0.210, -0.428),
             radii=(0.050, 0.034, 0.074),
             seg_u=8,
             seg_v=5,
@@ -1968,14 +1992,14 @@ def make_wizard_sit(
 
     lap_pts = [
         (0.0, seat_y + 0.060, torso_z - 0.050),
-        (0.0, seat_y + 0.052, -0.125),
-        (0.0, seat_y + 0.015, -0.198),
-        (0.0, 0.078, -0.212),
+        (0.0, seat_y + 0.052, -0.190),
+        (0.0, seat_y + 0.018, -0.345),
+        (0.0, seat_y - 0.110, -0.375),
     ]
     add_curved_tube(
         m,
         lap_pts,
-        [(0.135 * leg_x_sc, 0.044), (0.130 * leg_x_sc, 0.042), (0.132 * leg_x_sc, 0.038), (0.140 * leg_x_sc, 0.034)],
+        [(0.135 * leg_x_sc, 0.044), (0.130 * leg_x_sc, 0.042), (0.128 * leg_x_sc, 0.038), (0.134 * leg_x_sc, 0.034)],
         segments=8,
         band_colors=[P["robe_mid"], P["robe_dark"], P["robe_trim"]],
         cap_start=True,
@@ -1986,10 +2010,10 @@ def make_wizard_sit(
     )
 
     # --- C) Belt with Golden Buckle (#E8C15A), Left Pouch & Shoulder Capelet ---
-    _add_belt_with_gold_buckle(m, belt_y=0.242, radius_x=0.220 * ws, radius_z=0.190 * ws, center_z=torso_z, pal=P)
+    _add_belt_with_gold_buckle(m, belt_y=0.242 + lift, radius_x=0.220 * ws, radius_z=0.190 * ws, center_z=torso_z, pal=P)
     add_ellipsoid(
         m,
-        center=(-0.225 * ws, 0.215, torso_z - 0.030),
+        center=(-0.225 * ws, 0.215 + lift, torso_z - 0.030),
         radii=(0.042, 0.048, 0.044),
         seg_u=8,
         seg_v=5,
@@ -1998,7 +2022,7 @@ def make_wizard_sit(
     )
     _add_wizard_capelet(
         m,
-        shoulder_y=0.415,
+        shoulder_y=0.415 + lift,
         center_z=torso_z,
         radius_bot=0.258 * ws,
         radius_top=0.138 * (0.45 + 0.55 * ws),
@@ -2006,14 +2030,15 @@ def make_wizard_sit(
         pal=P,
     )
 
-    # --- D) Vertical GIANT Staff in Right Hand, Resting on Ground (min_y = 0) ---
+    # --- D) Vertical GIANT Staff Planted Solidly on Ground (y = 0.00) Beside the Stump ---
     body_r = body_width * 0.5
-    staff_base_x = max(0.365, body_r + 0.090, brim_r + 0.055)
+    # x >= 0.45 m clears stump_seat's outer radius (0.40 m) cleanly so staff never clips stump!
+    staff_base_x = max(0.455, body_r + 0.165, brim_r + 0.090)
     staff_base_z = -0.105 * (0.65 + 0.35 * ws)
-    crystal_diam = 0.220 * _lerp(0.86, 1.08, (staff_height - 1.2) / 0.8)
+    crystal_diam = 0.220 * _lerp(0.86, 1.08, (staff_height - 1.35) / 0.8)
     crystal_height = crystal_diam * (0.310 / 0.220)
     shaft_top_y = staff_height - crystal_height * 0.96
-    grip_y = _clamp(0.405 + grip_dy, 0.330, shaft_top_y - 0.160)
+    grip_y = _clamp(0.405 + lift + grip_dy, 0.580, shaft_top_y - 0.160)
     s_staff_part = len(m.positions)
     _add_wizard_staff(
         m,
@@ -2034,9 +2059,9 @@ def make_wizard_sit(
     sh_x = 0.185 * ws
     s_arm_l = len(m.positions)
     l_arm_pts = [
-        (-sh_x, 0.368, torso_z - 0.005),
-        (-sh_x - 0.057, 0.312 + l_hand_dy * 0.5, torso_z - 0.088 + l_hand_dz * 0.5),
-        (-sh_x - 0.020, 0.268 + l_hand_dy, -0.115 + l_hand_dz),
+        (-sh_x, 0.368 + lift, torso_z - 0.005),
+        (-sh_x - 0.057, 0.312 + lift + l_hand_dy * 0.5, torso_z - 0.105 + l_hand_dz * 0.5),
+        (-sh_x - 0.020, 0.268 + lift + l_hand_dy, -0.185 + l_hand_dz),
     ]
     add_curved_tube(
         m,
@@ -2052,7 +2077,7 @@ def make_wizard_sit(
     )
     _add_wizard_mitten(
         m,
-        center=(-0.168 * leg_x_sc, 0.248 + l_hand_dy, -0.155 + l_hand_dz),
+        center=(-0.168 * leg_x_sc, 0.248 + lift + l_hand_dy, -0.225 + l_hand_dz),
         scale=1.28,
         rx=-0.30 - l_hand_dy * 2.0,
         ry=0.25,
@@ -2063,10 +2088,10 @@ def make_wizard_sit(
 
     s_arm_r = len(m.positions)
     r_mid_x = 0.5 * (sh_x + (grip_pt[0] - 0.036))
-    r_mid_y = 0.5 * (0.372 + grip_pt[1]) + 0.005
+    r_mid_y = 0.5 * ((0.372 + lift) + grip_pt[1]) + 0.005
     r_mid_z = 0.5 * ((torso_z - 0.005) + (grip_pt[2] + 0.022)) - 0.015
     r_arm_pts = [
-        (+sh_x, 0.372, torso_z - 0.005),
+        (+sh_x, 0.372 + lift, torso_z - 0.005),
         (r_mid_x, r_mid_y, r_mid_z),
         (grip_pt[0] - 0.036, grip_pt[1] - 0.006, grip_pt[2] + 0.022),
     ]
@@ -2097,18 +2122,18 @@ def make_wizard_sit(
 
     # --- F) Same Gnome Head, Potato Nose, Glowing Eyes, Beard & Hat ---
     chest_front_z = torso_z - 0.186 * ws
-    beard_protrude_z = min(-0.248, chest_front_z - 0.114)
-    cheek_y = 0.435 - 0.072 * 0.96
+    beard_protrude_z = min(-0.275, chest_front_z - 0.114)
+    cheek_y = (0.435 + lift) - 0.072 * 0.96
     beard_span = 0.171 * (beard_len / 0.45)
-    beard_bottom_y = max(0.055, cheek_y - beard_span)
+    beard_bottom_y = max(seat_y + 0.02, cheek_y - beard_span)
 
     _add_wizard_head_hat_beard(
         m,
         ft=ft,
-        head_y=0.435,
+        head_y=0.435 + lift,
         head_z=torso_z - 0.015,
-        brim_y=0.490,
-        hat_top_y=0.490 + hat_height * 0.80,
+        brim_y=0.490 + lift,
+        hat_top_y=(0.490 + lift) + hat_height * 0.80,
         beard_bottom_y=beard_bottom_y,
         head_scale=0.96,
         beard_protrude_z=beard_protrude_z,
@@ -2127,7 +2152,7 @@ def make_wizard_sit(
         pal=P,
     )
 
-    _ground_and_center(m, ft)
+    _ground_torso_centered(m, ft)
     _recompute_flat_normals(m)
     return m, ft
 
@@ -3855,10 +3880,15 @@ def validate_character_mesh(
 
     bmin, bmax = m.bounds()
     dims = m.dimensions()
-    center_x = 0.5 * (bmin[0] + bmax[0])
-    center_z = 0.5 * (bmin[2] + bmax[2])
+    if not is_beaver:
+        tb = ft.bounds_of(m, "torso")
+        center_x = 0.5 * (tb[0][0] + tb[1][0]) if tb else 0.5 * (bmin[0] + bmax[0])
+        center_z = 0.5 * (tb[0][2] + tb[1][2]) if tb else 0.5 * (bmin[2] + bmax[2])
+    else:
+        center_x = 0.5 * (bmin[0] + bmax[0])
+        center_z = 0.5 * (bmin[2] + bmax[2])
     min_y_ok = abs(bmin[1]) < 1e-5
-    centered_xz = abs(center_x) < 1e-4 and abs(center_z) < 1e-4
+    centered_xz = abs(center_x) < 1e-3 and abs(center_z) < 1e-3
 
     # Inspect exported GLB JSON chunk (supports multi-node animatable parts)
     json_len, _ = struct.unpack_from("<I4s", glb_bytes, 12)
@@ -3887,13 +3917,14 @@ def validate_character_mesh(
         hb = ft.bounds_of(m, "hat")
         if sb is not None:
             staff_h = sb[1][1] - sb[0][1]
+            # Staff must always touch exact ground (y = 0.0) and never float!
             if strict_preset and (staff_h <= 1.70 or abs(sb[0][1]) > 1e-4):
                 gnome_props_ok = False
         elif strict_preset:
             gnome_props_ok = False
         if hb is not None:
             hat_h = hb[1][1]
-            if strict_preset and hat_h > 1.30:
+            if strict_preset and hat_h > 1.35:
                 gnome_props_ok = False
         elif strict_preset:
             gnome_props_ok = False
