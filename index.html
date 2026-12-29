@@ -766,6 +766,26 @@
       white-space: pre;
     }
 
+    .contribute-link {
+      color: var(--ext);
+      font-weight: 700;
+      text-decoration: none;
+      border-bottom: 1px solid var(--ext-border);
+      transition: filter 0.15s ease, border-color 0.15s ease;
+    }
+
+    .contribute-link:hover {
+      filter: brightness(1.12);
+      border-bottom-color: var(--ext);
+    }
+
+    .contribute-note {
+      font-size: 11.5px;
+      line-height: 1.45;
+      color: var(--text-muted);
+      padding: 0 2px;
+    }
+
     .gallery-footer {
       text-align: center;
       font-size: 12px;
@@ -1348,7 +1368,6 @@
 
     <section class="gallery-list" id="galleryList" aria-label="Список моделей"></section>
 
-    <!-- Замените @username на актуальный username Telegram-бота -->
     <details class="contribute-box" id="contributeBox">
       <summary class="contribute-summary">
         <span>Как добавить свои модели</span>
@@ -1358,7 +1377,7 @@
         <div class="contribute-option">
           <div class="contribute-option-title">Вариант 1 — отправить модель боту</div>
           <div class="contribute-option-text">
-            Отправьте файл <code>.glb</code> боту <code>@username</code> — владелец галереи проверит и подтвердит его, после чего модель появится в общем каталоге.
+            Отправьте файл <code>.glb</code> боту <a class="contribute-link" href="https://t.me/commun_assets_bot" target="_blank" rel="noopener noreferrer">@commun_assets_bot</a> — владелец галереи проверит и подтвердит его, после чего модель появится в общем каталоге.
           </div>
         </div>
         <div class="contribute-option">
@@ -1368,6 +1387,7 @@
           </div>
           <pre class="contribute-code">{"sources":[{"title":"Галерея друга","url":"https://user.github.io/repo/manifest.json"}]}</pre>
         </div>
+        <div class="contribute-note">Файлы проходят проверку и появляются в галерее после подтверждения владельцем.</div>
       </div>
     </details>
 
