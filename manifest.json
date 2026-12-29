@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-29T22:45:26+00:00",
+  "generated": "2026-12-29T23:20:23+00:00",
   "models": [
     {
       "name": "Основание ствола",
@@ -287,7 +287,7 @@
       ]
     },
     {
-      "name": "Пень-основание с корнями (0…1.25 м)",
+      "name": "Пень-основание с корнями (0…1.30 м)",
       "file": "props/destruction/trunk_stump_base.glb",
       "category": "destruction",
       "category_title": "Разрушение",
@@ -297,27 +297,27 @@
       "size_kb": 275.5,
       "dims_m": [
         10.29,
-        1.25,
+        1.3,
         10.06
       ]
     },
     {
-      "name": "Кольцо рубки 360° + шпилька (49 узлов)",
+      "name": "Кольцо рубки 360° + шпилька (24×6, 145 узлов)",
       "file": "props/destruction/trunk_chop_ring.glb",
       "category": "destruction",
       "category_title": "Разрушение",
       "author": "redsanta246",
       "author_title": "redsanta246",
-      "tris": 1776,
-      "size_kb": 236.7,
+      "tris": 3120,
+      "size_kb": 462.3,
       "dims_m": [
         4.83,
-        1.1,
+        0.9,
         4.83
       ]
     },
     {
-      "name": "Верх основания ствола (2.35…8 м)",
+      "name": "Верх основания ствола (2.20…8 м)",
       "file": "props/destruction/trunk_upper_tall.glb",
       "category": "destruction",
       "category_title": "Разрушение",
@@ -326,9 +326,9 @@
       "tris": 1024,
       "size_kb": 115.2,
       "dims_m": [
-        4.78,
-        5.65,
-        4.8
+        4.79,
+        5.8,
+        4.81
       ]
     },
     {
@@ -1913,12 +1913,12 @@
       "category_title": "Персонажи",
       "author": "redsanta246",
       "author_title": "redsanta246",
-      "tris": 2216,
-      "size_kb": 251.1,
+      "tris": 2520,
+      "size_kb": 285.0,
       "dims_m": [
-        0.34,
-        0.67,
-        0.39
+        0.35,
+        0.68,
+        0.45
       ]
     },
     {
@@ -1928,12 +1928,12 @@
       "category_title": "Персонажи",
       "author": "redsanta246",
       "author_title": "redsanta246",
-      "tris": 2246,
-      "size_kb": 254.5,
+      "tris": 2394,
+      "size_kb": 270.9,
       "dims_m": [
-        0.59,
+        0.36,
         0.68,
-        0.79
+        0.44
       ]
     },
     {
@@ -1943,12 +1943,12 @@
       "category_title": "Персонажи",
       "author": "redsanta246",
       "author_title": "redsanta246",
-      "tris": 2226,
-      "size_kb": 252.2,
+      "tris": 2512,
+      "size_kb": 284.1,
       "dims_m": [
-        0.44,
-        0.78,
-        0.56
+        0.36,
+        0.76,
+        0.49
       ]
     }
   ]

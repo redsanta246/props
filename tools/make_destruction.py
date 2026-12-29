@@ -1832,27 +1832,29 @@ def make_chip_debris() -> MeshBuilder:
 #    + trunk_upper_tall (2.35..8.00 m, local 0..5.65 m)
 # ---------------------------------------------------------------------------
 
-RADIAL_Y_BOT = 1.25
-RADIAL_Y_MID = 1.80
-RADIAL_Y_TOP = 2.35
-RADIAL_SECTORS = 12  # 24 trunk segments / 12 = 2 segments (30°) per sector, 0.000 m seam!
-RADIAL_LAYERS = 4    # 4 concentric V-notched depth shells per sector -> 48 removable chunks
+RADIAL_Y_BOT = 1.30
+RADIAL_Y_MID = 1.75
+RADIAL_Y_TOP = 2.20
+RADIAL_SECTORS = 24  # 1 exact trunk segment (15°, ~0.58 m wide!) per sector -> 0.000000 m seam!
+RADIAL_LAYERS = 6    # 6 fine nested V-notched depth shells per sector -> 144 removable chunks!
 
-# Radial fractions (bot, mid, top) defining 4 nested V-notched shells down to the thin spindle
+# Non-uniform radial fractions (bot, mid, top) defining 6 fine V-notched shells down to the thin spindle
 _RADIAL_BOUNDS: List[Tuple[float, float, float]] = [
     (1.000, 1.000, 1.000),  # Outer bark (100% flush with trunk_stump_base & trunk_upper_tall)
-    (0.840, 0.680, 0.840),  # After Layer 0: crisp V-notch ~0.75 m deep
-    (0.640, 0.440, 0.640),  # After Layer 1: deep V-notch ~1.35 m deep
-    (0.420, 0.240, 0.420),  # After Layer 2: deep canyon ~1.82 m deep
-    (0.210, 0.085, 0.210),  # After Layer 3: exposes thin hourglass pencil spindle (Ø~0.38 m!)
+    (0.925, 0.855, 0.925),  # Layer 0: shallow bark chip (~0.17..0.32 m deep)
+    (0.820, 0.700, 0.820),  # Layer 1: outer sapwood
+    (0.685, 0.530, 0.685),  # Layer 2: mid sapwood
+    (0.525, 0.360, 0.525),  # Layer 3: outer heartwood
+    (0.355, 0.205, 0.355),  # Layer 4: deep heartwood
+    (0.185, 0.078, 0.185),  # Layer 5: exposes thin hourglass pencil spindle (waist Ø~0.35 m!)
 ]
 
 
 def make_trunk_stump_base() -> MeshBuilder:
-    """Lower stump base (0.00..1.25 m) with 8 dark-bark buttress roots cleanly below chop zone."""
+    """Lower stump base (0.00..1.30 m) with 8 dark-bark buttress roots cleanly below chop zone."""
     m = MeshBuilder("TrunkStumpBase")
     trunk_h = 8.00
-    ys = [0.0, 0.35, 0.70, 1.00, RADIAL_Y_BOT]
+    ys = [0.0, 0.35, 0.70, 1.02, RADIAL_Y_BOT]
 
     rings: List[List[Vec3]] = []
     for idx, y in enumerate(ys):
@@ -1910,7 +1912,7 @@ def make_trunk_stump_base() -> MeshBuilder:
             attach_height=attach_h,
             width_base=width_b,
             height_mid=0.58,
-            cut_y_ceil=RADIAL_Y_BOT - 0.06,
+            cut_y_ceil=RADIAL_Y_BOT - 0.08,
             stations=9,
             segments=8,
             seed=k * 1.7 + 0.5,
@@ -1937,7 +1939,7 @@ def make_trunk_stump_base() -> MeshBuilder:
 
 
 def make_trunk_upper_tall() -> MeshBuilder:
-    """Upper base trunk (2.35..8.00 m, local Y = 0.00..5.65 m) docking onto chop ring & trunk_mid."""
+    """Upper base trunk (2.20..8.00 m, local Y = 0.00..5.80 m) docking onto chop ring & trunk_mid."""
     m = MeshBuilder("TrunkUpperTall")
     trunk_h = 8.00
     n_bands = 6
@@ -1970,7 +1972,7 @@ def make_trunk_upper_tall() -> MeshBuilder:
         per_segment_colors=per_seg,
     )
 
-    # Ringed wood underside at local Y = 0.0 (world Y = 2.35 m)
+    # Ringed wood underside at local Y = 0.0 (world Y = 2.20 m)
     add_ringed_cap(
         m,
         outer_ring=rings[0],
@@ -1987,7 +1989,7 @@ def make_trunk_upper_tall() -> MeshBuilder:
     # Upper moss cushions cleanly above RADIAL_Y_TOP
     for k in range(5):
         ang = (2.0 * math.pi * k) / 5.0 + 0.4
-        ym_world = 2.95 + 1.3 * (k % 3) * 0.5
+        ym_world = 2.85 + 1.3 * (k % 3) * 0.5
         t_m = ym_world / trunk_h
         r_at = _lerp(DIAM_BASE_BOTTOM, DIAM_BASE_TOP, t_m ** 0.85) * 0.49
         add_moss_cushion(
@@ -2006,11 +2008,11 @@ def make_trunk_upper_tall() -> MeshBuilder:
 
 
 def build_radial_chop_ring() -> List[Tuple[str, MeshBuilder, Vec3]]:
-    """Build 49 watertight multi-node parts for 360° The Forest-style circular chopping:
-      - 1 thin hourglass central pencil core: `trunk_spindle` (Y = 1.25..2.35 m, waist Ø~0.38 m)
-      - 48 directional V-notched wedge chunks: `sec_{00..11}_{0..3}` (12 sectors × 4 depth layers)
-    Each node's pivot is placed at its 3D centroid (spindle at (0, 1.80, 0)) so runtime code
-    can determine sector azimuth directly from node position and animate break-off cleanly.
+    """Build 145 watertight multi-node parts for fine 360° The Forest-style circular chopping:
+      - 1 thin hourglass central pencil core: `trunk_spindle` (Y = 1.30..2.20 m, waist Ø~0.35 m)
+      - 144 fine directional V-notched wedge chunks: `sec_{00..23}_{0..5}` (24 sectors × 6 depth layers)
+    Each node's pivot is placed at its 3D centroid (spindle at (0, 1.75, 0)) so runtime code
+    determines sector azimuth directly from node position with zero rotation ambiguity.
     """
     trunk_h = 8.00
     ys = [RADIAL_Y_BOT, RADIAL_Y_MID, RADIAL_Y_TOP]
@@ -2022,7 +2024,7 @@ def build_radial_chop_ring() -> List[Tuple[str, MeshBuilder, Vec3]]:
 
     # 1) Central thin wooden hourglass spindle ("шпилька") connecting stump to upper trunk
     spindle = MeshBuilder("trunk_spindle")
-    sp_fracs = [0.205, 0.125, 0.082, 0.125, 0.205]
+    sp_fracs = [0.180, 0.112, 0.075, 0.112, 0.180]
     sp_ys = [
         RADIAL_Y_BOT,
         _lerp(RADIAL_Y_BOT, RADIAL_Y_MID, 0.55),
@@ -2036,7 +2038,6 @@ def build_radial_chop_ring() -> List[Tuple[str, MeshBuilder, Vec3]]:
         ring: List[Vec3] = []
         for j in range(TRUNK_SEGMENTS):
             bx, _, bz = ref_r[j]
-            # Slight fibrous jagged grain on the waist of the pencil core
             jag = 1.0 + (0.09 if lvl_i == 2 else 0.04) * _hash(j * 3.1 + lvl_i * 5.7, 4.2)
             ring.append((bx * sf * jag, sy, bz * sf * jag))
         sp_rings.append(ring)
@@ -2064,60 +2065,57 @@ def build_radial_chop_ring() -> List[Tuple[str, MeshBuilder, Vec3]]:
     )
     parts.append(("trunk_spindle", spindle, (0.0, RADIAL_Y_MID, 0.0)))
 
-    # 2) 12 sectors × 4 concentric V-notched depth shells = 48 watertight removable chunks
+    # 2) 24 sectors (15° each, ~0.58 m wide) × 6 concentric V-notched depth shells = 144 chunks
     def scaled_pt(l_idx: int, j_idx: int, frac: float) -> Vec3:
         bx, by, bz = bark_rings[l_idx][j_idx % TRUNK_SEGMENTS]
         return (bx * frac, by, bz * frac)
 
     for s in range(RADIAL_SECTORS):
-        js = [2 * s, 2 * s + 1, (2 * s + 2) % TRUNK_SEGMENTS]
+        j0 = s
+        j1 = (s + 1) % TRUNK_SEGMENTS
         for layer in range(RADIAL_LAYERS):
             f_out = _RADIAL_BOUNDS[layer]
             f_in = _RADIAL_BOUNDS[layer + 1]
             node_name = f"sec_{s:02d}_{layer}"
             cm = MeshBuilder(node_name)
 
-            O = [[scaled_pt(l, js[k], f_out[l]) for k in range(3)] for l in range(3)]
-            I = [[scaled_pt(l, js[k], f_in[l]) for k in range(3)] for l in range(3)]
+            O = [[scaled_pt(l, j0, f_out[l]), scaled_pt(l, j1, f_out[l])] for l in range(3)]
+            I = [[scaled_pt(l, j0, f_in[l]), scaled_pt(l, j1, f_in[l])] for l in range(3)]
 
             wood_outer_a = (
                 TREE_PALETTE["wood_cut"]
-                if layer == 1
-                else (TREE_PALETTE["wood_cut_alt"] if layer == 2 else TREE_PALETTE["wood_ring"])
+                if layer <= 2
+                else (TREE_PALETTE["wood_cut_alt"] if layer <= 4 else TREE_PALETTE["wood_ring"])
             )
             wood_outer_b = (
                 TREE_PALETTE["wood_splinter"]
-                if layer == 1
-                else (TREE_PALETTE["wood_ring"] if layer == 2 else TREE_PALETTE["wood_cut_alt"])
+                if layer <= 2
+                else (TREE_PALETTE["wood_ring"] if layer <= 4 else TREE_PALETTE["wood_cut_alt"])
             )
-            wood_side = TREE_PALETTE["wood_cut_alt"] if layer < 2 else TREE_PALETTE["wood_ring"]
+            wood_side = TREE_PALETTE["wood_cut_alt"] if layer < 3 else TREE_PALETTE["wood_ring"]
             wood_cap = TREE_PALETTE["wood_cut"] if layer % 2 == 0 else TREE_PALETTE["wood_cut_alt"]
 
-            # Outer arc face (Layer 0 = intact ribbed bark, Layers 1..3 = fresh chopped V-wood!)
+            # Outer arc face (Layer 0 = intact ribbed bark, Layers 1..5 = fresh chopped V-wood!)
             for l in range(2):
-                for k in range(2):
-                    if layer == 0:
-                        col = bark_cols_lo[js[k]] if l == 0 else bark_cols_hi[js[k]]
-                    else:
-                        col = wood_outer_a if (l + k + s) % 2 == 0 else wood_outer_b
-                    cm.add_quad(O[l][k], O[l][k + 1], O[l + 1][k + 1], O[l + 1][k], col)
+                if layer == 0:
+                    col = bark_cols_lo[j0] if l == 0 else bark_cols_hi[j0]
+                else:
+                    col = wood_outer_a if (l + s) % 2 == 0 else wood_outer_b
+                cm.add_quad(O[l][0], O[l][1], O[l + 1][1], O[l + 1][0], col)
 
             # Inner arc face (facing inward)
             for l in range(2):
-                for k in range(2):
-                    cm.add_quad(I[l][k + 1], I[l][k], I[l + 1][k], I[l + 1][k + 1], TREE_PALETTE["wood_pith"])
+                cm.add_quad(I[l][1], I[l][0], I[l + 1][0], I[l + 1][1], TREE_PALETTE["wood_pith"])
 
-            # Left radial wall (k = 0) and Right radial wall (k = 2)
+            # Left radial wall (j0) and Right radial wall (j1)
             for l in range(2):
                 cm.add_quad(I[l][0], O[l][0], O[l + 1][0], I[l + 1][0], wood_side)
-                cm.add_quad(O[l][2], I[l][2], I[l + 1][2], O[l + 1][2], wood_side)
+                cm.add_quad(O[l][1], I[l][1], I[l + 1][1], O[l + 1][1], wood_side)
 
             # Top cap (l = 2, +Y) and Bottom cap (l = 0, -Y)
-            for k in range(2):
-                cm.add_quad(I[2][k], O[2][k], O[2][k + 1], I[2][k + 1], wood_cap)
-                cm.add_quad(O[0][k], I[0][k], I[0][k + 1], O[0][k + 1], wood_cap)
+            cm.add_quad(I[2][0], O[2][0], O[2][1], I[2][1], wood_cap)
+            cm.add_quad(O[0][0], I[0][0], I[0][1], O[0][1], wood_cap)
 
-            # Pivot at chunk 3D centroid so runtime knows exact sector angle & position
             bmin, bmax = cm.bounds()
             piv = (
                 0.5 * (bmin[0] + bmax[0]),
@@ -2130,7 +2128,7 @@ def build_radial_chop_ring() -> List[Tuple[str, MeshBuilder, Vec3]]:
 
 
 def build_and_save_radial_chop_ring(out_path: Path) -> Tuple[List[Tuple[str, MeshBuilder, Vec3]], int]:
-    """Export 49-node trunk_chop_ring.glb for 360° directional chopping."""
+    """Export 145-node trunk_chop_ring.glb for fine 360° directional chopping."""
     parts = build_radial_chop_ring()
     glb_bytes = export_multi_node_glb("TrunkChopRing", parts)
     out_path.parent.mkdir(parents=True, exist_ok=True)
