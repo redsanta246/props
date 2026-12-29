@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-29T15:58:28+02:00",
+  "generated": "2026-12-29T16:31:54+02:00",
   "models": [
     {
       "name": "Основание ствола",
@@ -824,6 +824,246 @@
         1.57,
         3.0,
         1.62
+      ]
+    },
+    {
+      "name": "Скальная гряда 1/3",
+      "file": "props/nature/rock_outcrop_01.glb",
+      "category": "nature",
+      "category_title": "Природа",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 1240,
+      "size_kb": 139.2,
+      "dims_m": [
+        3.15,
+        1.84,
+        2.38
+      ]
+    },
+    {
+      "name": "Скальная гряда 2/3",
+      "file": "props/nature/rock_outcrop_02.glb",
+      "category": "nature",
+      "category_title": "Природа",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 1240,
+      "size_kb": 139.2,
+      "dims_m": [
+        2.68,
+        1.96,
+        2.86
+      ]
+    },
+    {
+      "name": "Скальная гряда 3/3",
+      "file": "props/nature/rock_outcrop_03.glb",
+      "category": "nature",
+      "category_title": "Природа",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 1200,
+      "size_kb": 134.7,
+      "dims_m": [
+        3.42,
+        1.58,
+        2.08
+      ]
+    },
+    {
+      "name": "Скала-уступ 1/2",
+      "file": "props/nature/cliff_chunk_01.glb",
+      "category": "nature",
+      "category_title": "Природа",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 1564,
+      "size_kb": 175.3,
+      "dims_m": [
+        4.3,
+        2.72,
+        3.22
+      ]
+    },
+    {
+      "name": "Скала-уступ 2/2",
+      "file": "props/nature/cliff_chunk_02.glb",
+      "category": "nature",
+      "category_title": "Природа",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 1620,
+      "size_kb": 181.5,
+      "dims_m": [
+        3.68,
+        3.42,
+        3.86
+      ]
+    },
+    {
+      "name": "Бревно с мхом 1/3",
+      "file": "props/nature/fallen_log_mossy_01.glb",
+      "category": "nature",
+      "category_title": "Природа",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 940,
+      "size_kb": 105.8,
+      "dims_m": [
+        4.75,
+        0.86,
+        0.9
+      ]
+    },
+    {
+      "name": "Бревно с мхом 2/3",
+      "file": "props/nature/fallen_log_mossy_02.glb",
+      "category": "nature",
+      "category_title": "Природа",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 1124,
+      "size_kb": 126.3,
+      "dims_m": [
+        4.05,
+        1.04,
+        1.02
+      ]
+    },
+    {
+      "name": "Бревно с мхом 3/3",
+      "file": "props/nature/fallen_log_mossy_03.glb",
+      "category": "nature",
+      "category_title": "Природа",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 936,
+      "size_kb": 105.4,
+      "dims_m": [
+        3.58,
+        0.94,
+        1.08
+      ]
+    },
+    {
+      "name": "Пень с дуплом 1/3",
+      "file": "props/nature/stump_hollow_01.glb",
+      "category": "nature",
+      "category_title": "Природа",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 860,
+      "size_kb": 96.9,
+      "dims_m": [
+        1.18,
+        0.74,
+        1.12
+      ]
+    },
+    {
+      "name": "Пень с дуплом 2/3",
+      "file": "props/nature/stump_hollow_02.glb",
+      "category": "nature",
+      "category_title": "Природа",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 812,
+      "size_kb": 91.5,
+      "dims_m": [
+        0.94,
+        0.98,
+        0.96
+      ]
+    },
+    {
+      "name": "Пень с дуплом 3/3",
+      "file": "props/nature/stump_hollow_03.glb",
+      "category": "nature",
+      "category_title": "Природа",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 860,
+      "size_kb": 96.9,
+      "dims_m": [
+        1.06,
+        0.85,
+        1.04
+      ]
+    },
+    {
+      "name": "Молодое дерево 1/3",
+      "file": "props/nature/tree_young_01.glb",
+      "category": "nature",
+      "category_title": "Природа",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 1144,
+      "size_kb": 128.5,
+      "dims_m": [
+        2.78,
+        3.53,
+        2.53
+      ]
+    },
+    {
+      "name": "Молодое дерево 2/3",
+      "file": "props/nature/tree_young_02.glb",
+      "category": "nature",
+      "category_title": "Природа",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 1074,
+      "size_kb": 120.7,
+      "dims_m": [
+        1.9,
+        4.45,
+        1.7
+      ]
+    },
+    {
+      "name": "Молодое дерево 3/3",
+      "file": "props/nature/tree_young_03.glb",
+      "category": "nature",
+      "category_title": "Природа",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 1004,
+      "size_kb": 112.9,
+      "dims_m": [
+        2.53,
+        3.18,
+        2.09
+      ]
+    },
+    {
+      "name": "Муравейник 1/2",
+      "file": "props/nature/anthill_01.glb",
+      "category": "nature",
+      "category_title": "Природа",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 732,
+      "size_kb": 82.6,
+      "dims_m": [
+        1.34,
+        0.68,
+        1.28
+      ]
+    },
+    {
+      "name": "Муравейник 2/2",
+      "file": "props/nature/anthill_02.glb",
+      "category": "nature",
+      "category_title": "Природа",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 692,
+      "size_kb": 78.2,
+      "dims_m": [
+        1.08,
+        0.86,
+        1.12
       ]
     },
     {

@@ -167,9 +167,69 @@ TYPE_SPECS: List[Dict[str, Any]] = [
         "supports_count": False,
         "defaults": {"scale": 1.0, "noise": 0.35, "count": 6, "tilt": 0.0},
     },
+    # Batch F1 — крупные элементы окружения фэнтези-леса
+    {
+        "id": "rock_outcrop",
+        "label": "Скальная гряда",
+        "script": "make_nature_f1.py",
+        "category": "nature",
+        "supports_count": True,
+        "defaults": {"scale": 1.0, "noise": 0.35, "count": 6, "tilt": 0.0},
+    },
+    {
+        "id": "cliff_chunk",
+        "label": "Скала-уступ",
+        "script": "make_nature_f1.py",
+        "category": "nature",
+        "supports_count": True,
+        "defaults": {"scale": 1.0, "noise": 0.35, "count": 9, "tilt": 0.0},
+    },
+    {
+        "id": "fallen_log_mossy",
+        "label": "Бревно с мхом",
+        "script": "make_nature_f1.py",
+        "category": "nature",
+        "supports_count": True,
+        "defaults": {"scale": 1.0, "noise": 0.35, "count": 4, "tilt": 0.0},
+    },
+    {
+        "id": "stump_hollow",
+        "label": "Пень с дуплом",
+        "script": "make_nature_f1.py",
+        "category": "nature",
+        "supports_count": True,
+        "defaults": {"scale": 1.0, "noise": 0.35, "count": 3, "tilt": 0.0},
+    },
+    {
+        "id": "tree_young",
+        "label": "Молодое дерево",
+        "script": "make_nature_f1.py",
+        "category": "nature",
+        "supports_count": True,
+        "defaults": {"scale": 1.0, "noise": 0.35, "count": 11, "tilt": 0.0},
+    },
+    {
+        "id": "anthill",
+        "label": "Муравейник",
+        "script": "make_nature_f1.py",
+        "category": "nature",
+        "supports_count": True,
+        "defaults": {"scale": 1.0, "noise": 0.35, "count": 7, "tilt": 0.0},
+    },
 ]
 
 TYPE_WHITELIST: Dict[str, Dict[str, Any]] = {spec["id"]: spec for spec in TYPE_SPECS}
+for _base_id, _n_var in (
+    ("rock_outcrop", 3),
+    ("cliff_chunk", 2),
+    ("fallen_log_mossy", 3),
+    ("stump_hollow", 3),
+    ("tree_young", 3),
+    ("anthill", 2),
+):
+    _base_spec = TYPE_WHITELIST[_base_id]
+    for _vi in range(1, _n_var + 1):
+        TYPE_WHITELIST[f"{_base_id}_{_vi:02d}"] = _base_spec
 
 CATEGORIES: List[Dict[str, str]] = [
     {"id": "nature", "label": "Природа (nature)"},
