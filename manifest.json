@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-29T12:37:58+02:00",
+  "generated": "2026-12-29T12:46:31+02:00",
   "models": [
     {
       "name": "Основание ствола",
@@ -824,6 +824,81 @@
         1.57,
         3.0,
         1.62
+      ]
+    },
+    {
+      "name": "Шатёр",
+      "file": "props/camp/tent.glb",
+      "category": "camp",
+      "category_title": "Лагерь",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 1470,
+      "size_kb": 164.8,
+      "dims_m": [
+        3.0,
+        2.5,
+        3.0
+      ]
+    },
+    {
+      "name": "Костёр",
+      "file": "props/camp/campfire.glb",
+      "category": "camp",
+      "category_title": "Лагерь",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 936,
+      "size_kb": 105.3,
+      "dims_m": [
+        1.2,
+        0.42,
+        1.2
+      ]
+    },
+    {
+      "name": "Поленница",
+      "file": "props/camp/woodpile.glb",
+      "category": "camp",
+      "category_title": "Лагерь",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 1112,
+      "size_kb": 124.9,
+      "dims_m": [
+        2.0,
+        1.2,
+        0.8
+      ]
+    },
+    {
+      "name": "Колода-стул",
+      "file": "props/camp/stump_seat.glb",
+      "category": "camp",
+      "category_title": "Лагерь",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 720,
+      "size_kb": 81.3,
+      "dims_m": [
+        0.8,
+        0.45,
+        0.8
+      ]
+    },
+    {
+      "name": "Верстак",
+      "file": "props/camp/workbench.glb",
+      "category": "camp",
+      "category_title": "Лагерь",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 1016,
+      "size_kb": 114.2,
+      "dims_m": [
+        2.0,
+        0.9,
+        0.7
       ]
     }
   ]
