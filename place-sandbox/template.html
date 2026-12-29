@@ -1,0 +1,1294 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#141a20">
+<title>Песочница плейса — Гигантское дерево (Roblox)</title>
+<style>
+  :root {
+    --bg: #11161c;
+    --card: rgba(18, 24, 30, 0.92);
+    --card-solid: #161e26;
+    --border: rgba(255, 255, 255, 0.12);
+    --accent: #4ec982;
+    --accent-bg: rgba(46, 128, 82, 0.38);
+    --accent-border: rgba(94, 212, 146, 0.55);
+    --warn: #e89b46;
+    --danger: #df5448;
+    --text: #eaf0f4;
+    --muted: #98a8b4;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; width: 100%; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  #c3d { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+
+  #topbar {
+    position: fixed; top: calc(8px + var(--safe-top)); left: 8px; right: 8px;
+    display: flex; flex-direction: column; gap: 6px; pointer-events: none; z-index: 10;
+  }
+  .top-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  }
+  .pill {
+    pointer-events: auto;
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 6px 10px; font-size: 12px; color: var(--text);
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    white-space: nowrap;
+  }
+  .pill.link { text-decoration: none; color: #a7e4bf; font-weight: 600; }
+
+  .cam-strip {
+    pointer-events: auto;
+    display: flex; gap: 5px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px;
+  }
+  .cam-strip::-webkit-scrollbar { display: none; }
+  .cam-btn {
+    flex: 0 0 auto;
+    background: var(--card); border: 1px solid var(--border); color: var(--text);
+    border-radius: 10px; padding: 7px 11px; font-size: 12px; font-weight: 600;
+    cursor: pointer; backdrop-filter: blur(8px);
+  }
+  .cam-btn.active { background: var(--accent-bg); border-color: var(--accent-border); color: #dffbe9; }
+
+  #banner {
+    position: fixed; top: calc(86px + var(--safe-top)); left: 50%; transform: translateX(-50%);
+    background: rgba(20, 42, 30, 0.92); border: 1px solid var(--accent-border);
+    color: #dffbe9; padding: 6px 14px; border-radius: 12px; font-size: 12px; font-weight: 600;
+    z-index: 12; display: none; text-align: center; max-width: 90vw;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  }
+  #banner.show { display: block; }
+
+  #bottom {
+    position: fixed; left: 0; right: 0; bottom: 0;
+    padding: 8px 8px calc(10px + var(--safe-bottom));
+    background: linear-gradient(to top, rgba(12, 16, 20, 0.96), rgba(12, 16, 20, 0.72) 78%, transparent);
+    z-index: 15; display: flex; flex-direction: column; gap: 7px;
+  }
+
+  #selBar {
+    display: none; flex-direction: column; gap: 6px;
+    background: var(--card); border: 1px solid var(--accent-border);
+    border-radius: 14px; padding: 8px 10px;
+    backdrop-filter: blur(10px);
+  }
+  #selBar.show { display: flex; }
+  .sel-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    font-size: 13px; font-weight: 700;
+  }
+  .sel-coords { font-size: 11px; color: #a7d9bc; font-variant-numeric: tabular-nums; font-weight: 500; }
+  .sel-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+  .sel-grid.four { grid-template-columns: repeat(4, 1fr); }
+
+  .main-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+
+  button.ui {
+    font: inherit; font-size: 12px; font-weight: 600;
+    padding: 9px 5px; min-height: 40px; border-radius: 11px;
+    border: 1px solid var(--border); background: #1c2630; color: var(--text);
+    cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 4px;
+    line-height: 1.15; text-align: center;
+  }
+  button.ui:active { filter: brightness(1.18); }
+  button.ui.hi { background: #264d39; border-color: var(--accent-border); color: #e2f9ea; }
+  button.ui.warn { background: #4c331c; border-color: rgba(232, 155, 70, 0.55); color: #fbe3c4; }
+  button.ui.danger { background: #4b2320; border-color: rgba(223, 84, 72, 0.55); color: #fcd9d6; }
+  button.ui.sm { min-height: 34px; padding: 6px 4px; font-size: 11.5px; }
+
+  .sheet {
+    position: fixed; left: 0; right: 0; bottom: 0; max-height: 76vh;
+    background: var(--card-solid); border-top: 1px solid var(--border);
+    border-radius: 18px 18px 0 0; z-index: 30;
+    display: none; flex-direction: column;
+    padding: 12px 12px calc(14px + var(--safe-bottom));
+    box-shadow: 0 -10px 34px rgba(0, 0, 0, 0.65);
+  }
+  .sheet.open { display: flex; }
+  .sheet-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    margin-bottom: 10px;
+  }
+  .sheet-title { font-size: 15px; font-weight: 700; }
+  .close-btn {
+    background: #273340; border: 1px solid var(--border); color: var(--text);
+    border-radius: 10px; padding: 6px 12px; font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+
+  .cat-strip { display: flex; gap: 5px; overflow-x: auto; scrollbar-width: none; margin-bottom: 8px; }
+  .cat-strip::-webkit-scrollbar { display: none; }
+  .cat-chip {
+    flex: 0 0 auto; padding: 6px 10px; border-radius: 9px; font-size: 12px; font-weight: 600;
+    background: #202b36; border: 1px solid var(--border); color: var(--muted); cursor: pointer;
+  }
+  .cat-chip.active { background: var(--accent-bg); border-color: var(--accent-border); color: #e2f9ea; }
+
+  #catSearch {
+    width: 100%; padding: 9px 11px; border-radius: 10px; margin-bottom: 8px;
+    border: 1px solid var(--border); background: #0e141a; color: var(--text); font-size: 13px;
+  }
+  #catList {
+    overflow-y: auto; display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px;
+    padding-bottom: 6px;
+  }
+  .prop-card {
+    background: #1e2833; border: 1px solid var(--border); border-radius: 11px;
+    padding: 9px 10px; text-align: left; cursor: pointer; color: var(--text);
+    display: flex; flex-direction: column; gap: 3px;
+  }
+  .prop-card:active { background: #293847; }
+  .prop-name { font-size: 12.5px; font-weight: 700; line-height: 1.2; }
+  .prop-meta { font-size: 10.5px; color: var(--muted); }
+
+  .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; }
+  .tab-btn {
+    padding: 8px 6px; border-radius: 10px; border: 1px solid var(--border);
+    background: #202b36; color: var(--muted); font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+  .tab-btn.active { background: var(--accent-bg); border-color: var(--accent-border); color: #e2f9ea; }
+  #exportArea {
+    width: 100%; height: 220px; border-radius: 10px; border: 1px solid var(--border);
+    background: #0b1015; color: #cdebd7; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px; padding: 9px; resize: none;
+  }
+  .export-actions { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-top: 8px; }
+  .scene-opt-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; margin-bottom: 8px; }
+  .hint-box {
+    font-size: 11.5px; color: var(--muted); line-height: 1.4;
+    background: #10161c; border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px;
+  }
+</style>
+</head>
+<body>
+<canvas id="c3d"></canvas>
+
+<div id="topbar">
+  <div class="top-row">
+    <div class="pill" id="statsPill">Загрузка плейса…</div>
+    <div style="display:flex;gap:5px">
+      <a class="pill link" id="lnkAnim" href="./anim-sandbox.html">🪓 Рубка</a>
+      <a class="pill link" id="lnkGallery" href="./index.html">📦 Модели</a>
+    </div>
+  </div>
+  <div class="cam-strip" id="camStrip">
+    <button class="cam-btn active" data-cam="overview">🌲 Обзор</button>
+    <button class="cam-btn" data-cam="spawn">👁 От игрока</button>
+    <button class="cam-btn" data-cam="tree">🪓 Дерево</button>
+    <button class="cam-btn" data-cam="camp">⛺ Лагерь</button>
+    <button class="cam-btn" data-cam="shop">🪙 Магазин</button>
+    <button class="cam-btn" data-cam="elf">🏮 Эльфы</button>
+    <button class="cam-btn" data-cam="top">🗺 Карта</button>
+  </div>
+</div>
+
+<div id="banner"></div>
+
+<div id="bottom">
+  <div id="selBar">
+    <div class="sel-head">
+      <span id="selTitle">Объект</span>
+      <span class="sel-coords" id="selCoords">0, 0, 0</span>
+    </div>
+    <div class="sel-grid">
+      <button class="ui sm hi" id="btnMoveMode">✋ Двигать</button>
+      <button class="ui sm" id="btnRotL">↺ -15°</button>
+      <button class="ui sm" id="btnRotR">+15° ↻</button>
+      <button class="ui sm" id="btnYDown">Y -0.5</button>
+      <button class="ui sm" id="btnYUp">Y +0.5</button>
+    </div>
+    <div class="sel-grid four">
+      <button class="ui sm" id="btnScaleDown">Размер −</button>
+      <button class="ui sm" id="btnScaleUp">Размер +</button>
+      <button class="ui sm warn" id="btnDup">Копия</button>
+      <button class="ui sm danger" id="btnDel">Удалить</button>
+    </div>
+  </div>
+
+  <div class="main-row">
+    <button class="ui hi" id="btnOpenCatalog">➕ Добавить</button>
+    <button class="ui" id="btnOpenScene">🌿 Сцена</button>
+    <button class="ui warn" id="btnOpenExport">📋 В Roblox</button>
+    <button class="ui" id="btnDeselect">✖ Снять</button>
+  </div>
+</div>
+
+<div class="sheet" id="catalogSheet">
+  <div class="sheet-head">
+    <div class="sheet-title">Добавить объект (⚡ сразу / 🌐 из сети)</div>
+    <button class="close-btn" data-close="catalogSheet">Готово</button>
+  </div>
+  <input id="catSearch" type="search" placeholder="Поиск модели (например: шатёр, камень, бобёр, фонарь)…">
+  <div class="cat-strip" id="catTabs"></div>
+  <div id="catList"></div>
+</div>
+
+<div class="sheet" id="sceneSheet">
+  <div class="sheet-head">
+    <div class="sheet-title">Настройки макета Roblox-плейса</div>
+    <button class="close-btn" data-close="sceneSheet">Закрыть</button>
+  </div>
+  <div class="scene-opt-grid">
+    <button class="ui hi" id="btnReseedForest">🌲 Пересеять лес</button>
+    <button class="ui" id="btnToggleForest">🌿 Скрыть/показать лес</button>
+    <button class="ui" id="btnToggleZones">⭕ Зоны Roblox</button>
+    <button class="ui" id="btnToggleGrid">⊞ Сетка 1 м</button>
+    <button class="ui" id="btnToggleDay">🌅 Закат / День</button>
+    <button class="ui danger" id="btnResetPlace">↺ Сбросить макет</button>
+  </div>
+  <div class="hint-box">
+    <b>Как пользоваться с телефона:</b><br>
+    • 1 палец — крутить камеру; 2 пальца — зум и сдвиг по поляне.<br>
+    • Тап по любому объекту — выделить его (появится зелёное кольцо).<br>
+    • Нажми <b>«✋ Двигать»</b> и тапай по земле — объект мгновенно встанет туда.<br>
+    • Все 38 основных моделей вшиты прямо в файл (открывается мгновенно даже из Telegram!), а остальные из 130 подгружаются с GitHub Pages.
+  </div>
+</div>
+
+<div class="sheet" id="exportSheet">
+  <div class="sheet-head">
+    <div class="sheet-title">Экспорт макета в Roblox Studio</div>
+    <button class="close-btn" data-close="exportSheet">Закрыть</button>
+  </div>
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="lua">StudioSetup.lua</button>
+    <button class="tab-btn" data-tab="json">JSON макета</button>
+    <button class="tab-btn" data-tab="import">Импорт JSON</button>
+  </div>
+  <textarea id="exportArea" spellcheck="false"></textarea>
+  <div class="export-actions">
+    <button class="ui hi" id="btnCopyExport">📋 Скопировать</button>
+    <button class="ui warn" id="btnApplyImport" style="display:none">⬇ Загрузить JSON</button>
+    <button class="ui" id="btnToggleIncludeForest">🌲 Без авто-леса</button>
+  </div>
+</div>
+
+<script>/*__THREE__*/</script>
+<script>/*__LOADER__*/</script>
+<script>window.__MANIFEST = /*__MANIFEST__*/;</script>
+<script>window.__BUNDLED = /*__BUNDLED__*/;</script>
+<script>
+(function () {
+'use strict';
+
+var STORAGE_KEY = 'giant_tree_place_layout_v1';
+var REMOTE_BASE = 'https://redsanta246.github.io/props/';
+var IS_HTTP = (location.protocol === 'http:' || location.protocol === 'https:');
+var ASSET_BASE = IS_HTTP ? './' : REMOTE_BASE;
+var BUNDLED = window.__BUNDLED || {};
+
+// Если открыто локально из Telegram (content://), верхние ссылки ведут на живой GitHub Pages
+if (!IS_HTTP) {
+  var a1 = document.getElementById('lnkAnim');
+  var a2 = document.getElementById('lnkGallery');
+  if (a1) a1.href = REMOTE_BASE + 'anim-sandbox.html';
+  if (a2) a2.href = REMOTE_BASE + 'index.html';
+}
+
+// Базовая расстановка плейса Roblox (1-в-1 из sborka-sceny-roblox.md и StudioSetup.lua!)
+var DEFAULT_HERO_LAYOUT = [
+  // Гигантское дерево в центре (0, 0, 0) — 360° рубка + 4 кроны
+  { stem: 'trunk_stump_base', x: 0,    y: 0,    z: 0,    yaw: 0,   scale: 1,    locked: true, label: 'Пень гиганта' },
+  { stem: 'trunk_chop_ring',  x: 0,    y: 0,    z: 0,    yaw: 0,   scale: 1,    locked: true, label: 'Зона рубки 360°', rawOrigin: true },
+  { stem: 'trunk_upper_tall', x: 0,    y: 2.20, z: 0,    yaw: 0,   scale: 1,    locked: true, label: 'Верх основания' },
+  { stem: 'trunk_mid',        x: 0,    y: 8.0,  z: 0,    yaw: 0,   scale: 1,    locked: true, label: 'Середина ствола' },
+  { stem: 'trunk_top',        x: 0,    y: 16.0, z: 0,    yaw: 0,   scale: 1,    locked: true, label: 'Верхушка ствола' },
+  { stem: 'canopy_cluster',   x: 2.5,  y: 19.0, z: 1.5,  yaw: 0,   scale: 1.00, locked: true, label: 'Крона 1' },
+  { stem: 'canopy_cluster',   x: -2.8, y: 20.0, z: 0.5,  yaw: 40,  scale: 0.95, locked: true, label: 'Крона 2' },
+  { stem: 'canopy_cluster',   x: 0.5,  y: 21.5, z: -2.5, yaw: 110, scale: 1.05, locked: true, label: 'Крона 3' },
+  { stem: 'canopy_cluster',   x: -0.5, y: 22.0, z: 2.0,  yaw: 200, scale: 0.90, locked: true, label: 'Крона 4' },
+
+  // Лагерь лесоруба (+12, 0, +7)
+  { stem: 'tent',             x: 12.0, y: 0,    z: 9.5,  yaw: 20,  scale: 1 },
+  { stem: 'campfire',         x: 12.0, y: 0,    z: 5.5,  yaw: 0,   scale: 1 },
+  { stem: 'stump_seat',       x: 13.8, y: 0,    z: 5.2,  yaw: 35,  scale: 1 },
+  { stem: 'wizard_sit',       x: 13.8, y: 0,    z: 5.2,  yaw: 73,  scale: 1, faceTree: true },
+  { stem: 'workbench',        x: 9.0,  y: 0,    z: 7.0,  yaw: -90, scale: 1 },
+  { stem: 'woodpile',         x: 15.0, y: 0,    z: 7.6,  yaw: 90,  scale: 1 },
+
+  // Магазин (-12, 0, +6)
+  { stem: 'merchant_stand',   x: -12.0, y: 0,   z: 6.0,  yaw: 90,  scale: 1 },
+  { stem: 'tool_stand',       x: -14.5, y: 0,   z: 7.8,  yaw: 115, scale: 1 },
+  { stem: 'sign_board',       x: -9.6,  y: 0,   z: 8.6,  yaw: 70,  scale: 1 },
+  { stem: 'log_pile_sale',    x: -15.0, y: 0,   z: 4.2,  yaw: 0,   scale: 1 },
+  { stem: 'coin_pile',        x: -11.4, y: 0,   z: 4.9,  yaw: 0,   scale: 1 },
+  { stem: 'upgrade_pedestal', x: -13.2, y: 0,   z: 3.4,  yaw: 0,   scale: 1 },
+  { stem: 'upgrade_pedestal', x: -11.5, y: 0,   z: 2.8,  yaw: 0,   scale: 1 },
+  { stem: 'upgrade_pedestal', x: -9.8,  y: 0,   z: 3.2,  yaw: 0,   scale: 1 },
+
+  // Эльфийские постройки вплотную к стволу и кроне
+  { stem: 'elf_platform',     x: 3.2,  y: 13.6, z: 0.0,  yaw: 0,   scale: 1 },
+  { stem: 'rope_ladder',      x: 5.15, y: 14.2, z: 0.0,  yaw: 90,  scale: 1, pinTop: true },
+  { stem: 'hanging_lantern',  x: -2.4, y: 19.2, z: 1.5,  yaw: 0,   scale: 1, pinTop: true },
+  { stem: 'log_bridge',       x: 9.0,  y: 0.0,  z: -8.0, yaw: 0,   scale: 1 },
+
+  // 3 милых бобра-помощника вокруг ствола
+  { stem: 'beaver_01',        x: -3.3, y: 0,    z: 2.4,  yaw: 0,   scale: 1, faceTree: true },
+  { stem: 'beaver_02',        x: 3.6,  y: 0,    z: 1.8,  yaw: 0,   scale: 1, faceTree: true },
+  { stem: 'beaver_03',        x: 0.4,  y: 0,    z: -4.0, yaw: 0,   scale: 1, faceTree: true }
+];
+
+var EXCLUSION_ZONES = [
+  { name: 'Гигантское дерево', x: 0,   z: 0,  r: 8.5, color: 0xe6a84c },
+  { name: 'Лагерь',            x: 12,  z: 7,  r: 7.0, color: 0x56c785 },
+  { name: 'Магазин',           x: -12, z: 6,  r: 7.0, color: 0x67b0e8 },
+  { name: 'Спавн игрока',      x: 0,   z: 11, r: 4.0, color: 0xe07070 },
+  { name: 'Мост',              x: 9,   z: -8, r: 4.5, color: 0xc292e8 }
+];
+
+var CAM_PRESETS = {
+  overview: { tx: 0,    ty: 7.0,  tz: 3,   dist: 52,   yaw: 0.22,  pitch: 0.34 },
+  spawn:    { tx: 0,    ty: 5.0,  tz: 0,   dist: 13,   yaw: 0.0,   pitch: -0.18, eyeAt: [0, 1.8, 12.5] },
+  tree:     { tx: 0,    ty: 2.4,  tz: 0,   dist: 13,   yaw: 0.42,  pitch: 0.18 },
+  camp:     { tx: 12.2, ty: 1.2,  tz: 6.4, dist: 10.5, yaw: -0.55, pitch: 0.26 },
+  shop:     { tx: -12,  ty: 1.4,  tz: 5.6, dist: 11,   yaw: 0.85,  pitch: 0.26 },
+  elf:      { tx: 3.2,  ty: 14.0, tz: 0.5, dist: 14,   yaw: 0.55,  pitch: 0.14 },
+  top:      { tx: 0,    ty: 0,    tz: 2,   dist: 62,   yaw: 0.0,   pitch: 1.48 }
+};
+
+// Все 13 моделей леса вшиты в файл — мгновенный оффлайн-генератор без сети!
+var FOREST_POOL = [
+  { stems: ['tree_young_01', 'tree_young_02'], count: 14, rMin: 15, rMax: 44, sc: [0.9, 1.45] },
+  { stems: ['boulder_mossy', 'rock_outcrop_01'], count: 10, rMin: 12, rMax: 42, sc: [0.85, 1.35] },
+  { stems: ['fallen_log_mossy_01', 'stump_hollow_01'], count: 6, rMin: 14, rMax: 38, sc: [0.9, 1.2] },
+  { stems: ['bush', 'berry_bush_01'], count: 12, rMin: 10, rMax: 36, sc: [0.85, 1.25] },
+  { stems: ['fern', 'grass_tuft', 'flower_patch'], count: 18, rMin: 9.5, rMax: 32, sc: [0.9, 1.3] },
+  { stems: ['mushroom_ring_01', 'glow_flora_01'], count: 10, rMin: 10, rMax: 34, sc: [0.85, 1.2] }
+];
+
+var renderer, scene, camera, clock, canvas;
+var sunLight, hemiLight, fireLight, lanternLight;
+var gridHelper, zonesGroup, spawnMarker, selectionRing;
+var placedGroup, forestGroup;
+var manifest = null;
+var propByStem = {};
+var glbCache = {};
+var placedItems = [];
+var forestItems = [];
+var nextId = 1;
+var selectedItem = null;
+var moveMode = false;
+var forestVisible = true;
+var sunsetMode = true;
+var exportTab = 'lua';
+var includeForestInExport = false;
+var forestSeed = 42;
+
+var camTarget = new THREE.Vector3(0, 7.0, 3);
+var camDist = 52, camYaw = 0.22, camPitch = 0.34;
+var camGoal = { tx: 0, ty: 7.0, tz: 3, dist: 52, yaw: 0.22, pitch: 0.34 };
+var povMode = false;
+var pointers = {}, dragMoved = false, pinchStart = 0, pinchDist0 = 0;
+
+var elStats, elBanner, elSelBar, elSelTitle, elSelCoords;
+
+function lerp(a, b, k) { return a + (b - a) * k; }
+function degToRad(d) { return d * Math.PI / 180; }
+function round2(n) { return Math.round(n * 100) / 100; }
+function faceToTreeDeg(x, z) { return Math.round(Math.atan2(-(-x), -(-z)) * 180 / Math.PI); }
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    var t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function b64ToBytes(b64) {
+  var bin = atob(b64);
+  var out = new Uint8Array(bin.length);
+  for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+function gunzip(bytes) {
+  if (typeof DecompressionStream === 'undefined') {
+    return Promise.reject(new Error('Браузер не поддерживает DecompressionStream'));
+  }
+  var stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return new Response(stream).arrayBuffer();
+}
+
+function showBanner(msg, autoHideMs) {
+  if (!elBanner) return;
+  if (!msg) { elBanner.classList.remove('show'); return; }
+  elBanner.textContent = msg;
+  elBanner.classList.add('show');
+  if (autoHideMs) {
+    clearTimeout(showBanner._t);
+    showBanner._t = setTimeout(function () { elBanner.classList.remove('show'); }, autoHideMs);
+  }
+}
+
+function updateStats() {
+  if (!elStats) return;
+  var fCount = forestVisible ? forestItems.length : 0;
+  elStats.textContent = 'Объекты: ' + placedItems.length + ' · Лес: ' + fCount;
+}
+
+// Гибридный загрузчик: сначала мгновенно из встроенного base64+gzip, иначе из сети!
+var gltfLoader = null;
+function finalizeTemplate(root) {
+  var box = new THREE.Box3().setFromObject(root);
+  root.userData.minY = isFinite(box.min.y) ? box.min.y : 0;
+  root.userData.maxY = isFinite(box.max.y) ? box.max.y : 1;
+  root.userData.radius = Math.max(0.45, Math.hypot(box.max.x - box.min.x, box.max.z - box.min.z) * 0.5);
+  return root;
+}
+
+function loadModelTemplate(stem) {
+  if (glbCache[stem]) return glbCache[stem];
+  if (BUNDLED[stem]) {
+    glbCache[stem] = gunzip(b64ToBytes(BUNDLED[stem])).then(function (buf) {
+      return new Promise(function (resolve, reject) {
+        new THREE.GLTFLoader().parse(buf, '', function (gltf) {
+          resolve(finalizeTemplate(gltf.scene));
+        }, reject);
+      });
+    });
+    return glbCache[stem];
+  }
+  var item = propByStem[stem];
+  if (!item) return Promise.reject(new Error('Нет модели: ' + stem));
+  var url = ASSET_BASE + item.file;
+  glbCache[stem] = new Promise(function (resolve, reject) {
+    gltfLoader.load(url, function (gltf) {
+      resolve(finalizeTemplate(gltf.scene));
+    }, undefined, function () {
+      reject(new Error('Не удалось скачать ' + stem + ' (нужен интернет)'));
+    });
+  });
+  return glbCache[stem];
+}
+
+function init() {
+  canvas = document.getElementById('c3d');
+  elStats = document.getElementById('statsPill');
+  elBanner = document.getElementById('banner');
+  elSelBar = document.getElementById('selBar');
+  elSelTitle = document.getElementById('selTitle');
+  elSelCoords = document.getElementById('selCoords');
+
+  gltfLoader = new THREE.GLTFLoader();
+
+  renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight, false);
+
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.15, 360);
+  clock = new THREE.Clock();
+
+  hemiLight = new THREE.HemisphereLight(0xffdfb8, 0x3b5332, 1.05);
+  scene.add(hemiLight);
+  sunLight = new THREE.DirectionalLight(0xffcf92, 1.15);
+  sunLight.position.set(42, 26, 28);
+  scene.add(sunLight);
+  var rimLight = new THREE.DirectionalLight(0x7ca2d6, 0.35);
+  rimLight.position.set(-32, 18, -28);
+  scene.add(rimLight);
+
+  fireLight = new THREE.PointLight(0xff8e3c, 2.2, 14, 1.6);
+  fireLight.position.set(12.0, 1.1, 5.5);
+  scene.add(fireLight);
+
+  lanternLight = new THREE.PointLight(0xffdf88, 1.6, 16, 1.5);
+  lanternLight.position.set(-2.4, 17.8, 1.5);
+  scene.add(lanternLight);
+
+  applyAtmosphere(true);
+
+  var ground = new THREE.Mesh(
+    new THREE.CircleGeometry(105, 64),
+    new THREE.MeshStandardMaterial({ color: 0x567c41, roughness: 1 })
+  );
+  ground.rotation.x = -Math.PI / 2;
+  ground.name = '__GROUND__';
+  scene.add(ground);
+
+  var clearingMat = new THREE.MeshStandardMaterial({ color: 0x766447, roughness: 1 });
+  var clearing = new THREE.Mesh(new THREE.CircleGeometry(7.2, 36), clearingMat);
+  clearing.rotation.x = -Math.PI / 2;
+  clearing.position.y = 0.015;
+  scene.add(clearing);
+
+  function addPath(x1, z1, x2, z2, w) {
+    var len = Math.hypot(x2 - x1, z2 - z1);
+    var p = new THREE.Mesh(new THREE.PlaneGeometry(w, len), clearingMat);
+    p.rotation.x = -Math.PI / 2;
+    p.rotation.z = -Math.atan2(x2 - x1, z2 - z1);
+    p.position.set((x1 + x2) * 0.5, 0.012, (z1 + z2) * 0.5);
+    scene.add(p);
+  }
+  addPath(0, 0, 12, 7, 2.6);
+  addPath(0, 0, -12, 6, 2.6);
+  addPath(0, 0, 0, 12, 2.4);
+
+  gridHelper = new THREE.GridHelper(120, 120, 0x3b4d3b, 0x2a382a);
+  gridHelper.position.y = 0.03;
+  gridHelper.material.transparent = true;
+  gridHelper.material.opacity = 0.30;
+  gridHelper.visible = false;
+  scene.add(gridHelper);
+
+  zonesGroup = new THREE.Group();
+  EXCLUSION_ZONES.forEach(function (z) {
+    var ring = new THREE.Mesh(
+      new THREE.RingGeometry(z.r - 0.14, z.r, 48),
+      new THREE.MeshBasicMaterial({ color: z.color, side: THREE.DoubleSide, transparent: true, opacity: 0.72 })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(z.x, 0.06, z.z);
+    zonesGroup.add(ring);
+  });
+  zonesGroup.visible = false;
+  scene.add(zonesGroup);
+
+  spawnMarker = new THREE.Mesh(
+    new THREE.RingGeometry(0.6, 0.95, 24),
+    new THREE.MeshBasicMaterial({ color: 0x79e2a8, side: THREE.DoubleSide, transparent: true, opacity: 0.65 })
+  );
+  spawnMarker.rotation.x = -Math.PI / 2;
+  spawnMarker.position.set(0, 0.04, 11);
+  scene.add(spawnMarker);
+
+  selectionRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.85, 1.05, 32),
+    new THREE.MeshBasicMaterial({ color: 0x62f29c, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
+  );
+  selectionRing.rotation.x = -Math.PI / 2;
+  selectionRing.visible = false;
+  scene.add(selectionRing);
+
+  placedGroup = new THREE.Group();
+  scene.add(placedGroup);
+  forestGroup = new THREE.Group();
+  scene.add(forestGroup);
+
+  bindUI();
+  bindPointer();
+  updateCamera();
+  animate();
+
+  // Используем встроенный manifest (0 сетевых запросов для старта!)
+  var data = window.__MANIFEST || { models: [] };
+  var list = data.models || data.props || [];
+  var catMap = {};
+  var catArr = [];
+  list.forEach(function (p) {
+    var stem = p.id || p.file.split('/').pop().replace(/\.glb$/i, '');
+    p._stem = stem;
+    propByStem[stem] = p;
+    if (p.category && !catMap[p.category]) {
+      catMap[p.category] = true;
+      catArr.push({ id: p.category, title: p.category_title || p.category });
+    }
+  });
+  manifest = { props: list, categories: catArr };
+  buildCatalogUI();
+
+  loadInitialPlace()
+    .then(function () { return generateForest(forestSeed); })
+    .then(function () {
+      updateStats();
+      showBanner('Плейс готов! Тап по объекту — выделить и двигать', 2600);
+      window.__PLACE_READY = true;
+    })
+    .catch(function (err) {
+      elStats.textContent = 'Ошибка: ' + err.message;
+      showBanner('Ошибка загрузки: ' + err.message);
+    });
+}
+
+function applyAtmosphere(isSunset) {
+  sunsetMode = isSunset;
+  if (isSunset) {
+    scene.background = new THREE.Color(0xc98b63);
+    scene.fog = new THREE.Fog(0xc98b63, 48, 155);
+    hemiLight.color.setHex(0xffdfb8);
+    hemiLight.groundColor.setHex(0x3b5332);
+    hemiLight.intensity = 1.05;
+    sunLight.color.setHex(0xffc985);
+    sunLight.intensity = 1.2;
+    sunLight.position.set(42, 22, 28);
+  } else {
+    scene.background = new THREE.Color(0x88bce8);
+    scene.fog = new THREE.Fog(0x9ac6eb, 58, 175);
+    hemiLight.color.setHex(0xdff0ff);
+    hemiLight.groundColor.setHex(0x466639);
+    hemiLight.intensity = 1.15;
+    sunLight.color.setHex(0xfff4dd);
+    sunLight.intensity = 1.05;
+    sunLight.position.set(28, 48, 22);
+  }
+}
+
+function applyItemTransform(rec) {
+  if (!rec.mesh) return;
+  var sc = rec.scale || 1;
+  rec.mesh.scale.setScalar(sc);
+  var yawDeg = rec.faceTree ? faceToTreeDeg(rec.x, rec.z) : (rec.yaw || 0);
+  rec.yaw = yawDeg;
+  rec.mesh.rotation.set(0, degToRad(yawDeg), 0);
+
+  var minY = (rec.mesh.userData.tplMinY || 0) * sc;
+  var maxY = (rec.mesh.userData.tplMaxY || 1) * sc;
+  var posY = rec.y;
+  if (rec.rawOrigin) {
+    posY = rec.y;
+  } else if (rec.pinTop) {
+    posY = rec.y - maxY;
+  } else {
+    posY = rec.y - minY;
+  }
+  rec.mesh.position.set(rec.x, posY, rec.z);
+}
+
+function spawnRecord(spec, targetGroup, targetList) {
+  var rec = {
+    id: nextId++,
+    stem: spec.stem,
+    x: round2(spec.x || 0),
+    y: round2(spec.y || 0),
+    z: round2(spec.z || 0),
+    yaw: Math.round(spec.yaw || 0),
+    scale: round2(spec.scale || 1),
+    locked: !!spec.locked,
+    pinTop: !!spec.pinTop,
+    rawOrigin: !!spec.rawOrigin,
+    faceTree: !!spec.faceTree,
+    label: spec.label || (propByStem[spec.stem] ? propByStem[spec.stem].name : spec.stem),
+    mesh: null
+  };
+  return loadModelTemplate(rec.stem).then(function (tpl) {
+    var clone = tpl.clone(true);
+    clone.userData.record = rec;
+    clone.userData.tplMinY = tpl.userData.minY;
+    clone.userData.tplMaxY = tpl.userData.maxY;
+    clone.userData.radius = tpl.userData.radius;
+    clone.traverse(function (o) { if (o.isMesh) o.userData.record = rec; });
+    rec.mesh = clone;
+    applyItemTransform(rec);
+    targetGroup.add(clone);
+    targetList.push(rec);
+    return rec;
+  });
+}
+
+function loadInitialPlace() {
+  var saved = null;
+  try {
+    var raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) saved = JSON.parse(raw);
+  } catch (e) {}
+  var layout = (Array.isArray(saved) && saved.length > 0) ? saved : DEFAULT_HERO_LAYOUT;
+  return loadHeroLayout(layout);
+}
+
+function loadHeroLayout(layout) {
+  clearGroup(placedGroup, placedItems);
+  selectItem(null);
+  var done = 0;
+  // Загружаем последовательно небольшими пачками, чтобы телефон не фризил и сразу показывал прогресс!
+  var seq = Promise.resolve();
+  layout.forEach(function (spec) {
+    if (!propByStem[spec.stem] && !BUNDLED[spec.stem]) return;
+    seq = seq.then(function () {
+      return spawnRecord(spec, placedGroup, placedItems).then(function () {
+        done++;
+        elStats.textContent = 'Сборка плейса: ' + done + '/' + layout.length;
+      }).catch(function () {});
+    });
+  });
+  return seq.then(function () { updateStats(); });
+}
+
+function clearGroup(group, list) {
+  while (group.children.length) group.remove(group.children[0]);
+  list.length = 0;
+}
+
+function saveLayoutLocal() {
+  try {
+    var clean = placedItems.map(function (r) {
+      var o = { stem: r.stem, x: round2(r.x), y: round2(r.y), z: round2(r.z), yaw: Math.round(r.yaw), scale: round2(r.scale) };
+      if (r.locked) o.locked = true;
+      if (r.pinTop) o.pinTop = true;
+      if (r.rawOrigin) o.rawOrigin = true;
+      if (r.faceTree) o.faceTree = true;
+      return o;
+    });
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(clean));
+  } catch (e) {}
+}
+
+function isInsideExclusion(x, z) {
+  for (var i = 0; i < EXCLUSION_ZONES.length; i++) {
+    var ez = EXCLUSION_ZONES[i];
+    if (Math.hypot(x - ez.x, z - ez.z) < ez.r) return true;
+  }
+  return false;
+}
+
+function generateForest(seed) {
+  clearGroup(forestGroup, forestItems);
+  var rng = mulberry32(seed);
+  var specs = [];
+  FOREST_POOL.forEach(function (group) {
+    var validStems = group.stems.filter(function (s) { return !!(BUNDLED[s] || propByStem[s]); });
+    if (!validStems.length) return;
+    for (var i = 0; i < group.count; i++) {
+      for (var tries = 0; tries < 24; tries++) {
+        var ang = rng() * Math.PI * 2;
+        var rad = group.rMin + Math.sqrt(rng()) * (group.rMax - group.rMin);
+        var x = Math.cos(ang) * rad;
+        var z = Math.sin(ang) * rad;
+        if (isInsideExclusion(x, z)) continue;
+        var stem = validStems[Math.floor(rng() * validStems.length)];
+        var sc = group.sc[0] + rng() * (group.sc[1] - group.sc[0]);
+        var yaw = Math.floor(rng() * 360);
+        specs.push({ stem: stem, x: x, y: 0, z: z, yaw: yaw, scale: sc });
+        break;
+      }
+    }
+  });
+  // Сначала прогреваем уникальные шаблоны леса (13 шт.), потом мгновенно клонируем 70 объектов!
+  var unique = {};
+  specs.forEach(function (sp) { unique[sp.stem] = true; });
+  var seq = Promise.resolve();
+  var uKeys = Object.keys(unique);
+  var uDone = 0;
+  uKeys.forEach(function (st) {
+    seq = seq.then(function () {
+      return loadModelTemplate(st).then(function () {
+        uDone++;
+        elStats.textContent = 'Засев леса: ' + uDone + '/' + uKeys.length;
+      }).catch(function () {});
+    });
+  });
+  return seq.then(function () {
+    return Promise.all(specs.map(function (sp) {
+      return spawnRecord(sp, forestGroup, forestItems).catch(function () {});
+    }));
+  }).then(function () {
+    forestGroup.visible = forestVisible;
+    updateStats();
+  });
+}
+
+function selectItem(rec) {
+  selectedItem = rec;
+  moveMode = false;
+  document.getElementById('btnMoveMode').classList.remove('warn');
+  document.getElementById('btnMoveMode').classList.add('hi');
+  document.getElementById('btnMoveMode').textContent = '✋ Двигать';
+
+  if (!rec || !rec.mesh) {
+    selectionRing.visible = false;
+    elSelBar.classList.remove('show');
+    showBanner('');
+    return;
+  }
+  elSelBar.classList.add('show');
+  updateSelectionUI();
+}
+
+function updateSelectionUI() {
+  if (!selectedItem || !selectedItem.mesh) return;
+  elSelTitle.textContent = selectedItem.label + (selectedItem.locked ? ' (дерево)' : '');
+  elSelCoords.textContent =
+    'X:' + round2(selectedItem.x) + ' Y:' + round2(selectedItem.y) + ' Z:' + round2(selectedItem.z) +
+    ' · ' + Math.round(selectedItem.yaw) + '° · ' + round2(selectedItem.scale) + '×';
+  var r = Math.max(0.55, (selectedItem.mesh.userData.radius || 0.8) * (selectedItem.scale || 1));
+  selectionRing.scale.setScalar(r);
+  selectionRing.position.set(selectedItem.x, Math.max(0.05, selectedItem.y + 0.05), selectedItem.z);
+  selectionRing.visible = true;
+}
+
+function setMoveMode(on) {
+  if (!selectedItem) return;
+  moveMode = on;
+  var btn = document.getElementById('btnMoveMode');
+  if (on) {
+    btn.classList.remove('hi');
+    btn.classList.add('warn');
+    btn.textContent = '📍 Тап по земле';
+    showBanner('Тапни по земле, куда переставить «' + selectedItem.label + '»');
+  } else {
+    btn.classList.remove('warn');
+    btn.classList.add('hi');
+    btn.textContent = '✋ Двигать';
+    showBanner('');
+  }
+}
+
+var activeCat = 'all';
+function buildCatalogUI() {
+  var tabs = document.getElementById('catTabs');
+  tabs.innerHTML = '';
+  var cats = [{ id: 'all', title: 'Все (' + manifest.props.length + ')' }].concat(manifest.categories || []);
+  cats.forEach(function (c) {
+    var b = document.createElement('button');
+    b.className = 'cat-chip' + (c.id === activeCat ? ' active' : '');
+    b.textContent = c.title;
+    b.addEventListener('click', function () {
+      activeCat = c.id;
+      Array.prototype.forEach.call(tabs.children, function (el) { el.classList.remove('active'); });
+      b.classList.add('active');
+      renderCatalogList();
+    });
+    tabs.appendChild(b);
+  });
+  document.getElementById('catSearch').addEventListener('input', renderCatalogList);
+  renderCatalogList();
+}
+
+function renderCatalogList() {
+  var list = document.getElementById('catList');
+  var q = (document.getElementById('catSearch').value || '').trim().toLowerCase();
+  list.innerHTML = '';
+  var items = (manifest.props || []).filter(function (p) {
+    if (activeCat !== 'all' && p.category !== activeCat) return false;
+    if (q && p.name.toLowerCase().indexOf(q) === -1 && p._stem.toLowerCase().indexOf(q) === -1) return false;
+    return true;
+  });
+  items.forEach(function (p) {
+    var card = document.createElement('button');
+    card.className = 'prop-card';
+    var badge = BUNDLED[p._stem] ? '⚡' : '🌐';
+    var d = p.dims_m ? (p.dims_m[0] + '×' + p.dims_m[1] + '×' + p.dims_m[2] + ' м') : '';
+    card.innerHTML =
+      '<div class="prop-name">' + badge + ' ' + p.name + '</div>' +
+      '<div class="prop-meta">' + p._stem + (d ? ' · ' + d : '') + '</div>';
+    card.addEventListener('click', function () {
+      closeAllSheets();
+      var sx = round2(camTarget.x + Math.sin(camYaw) * 2.5);
+      var sz = round2(camTarget.z + Math.cos(camYaw) * 2.5);
+      showBanner('Загружаю ' + p.name + '…');
+      spawnRecord({ stem: p._stem, x: sx, y: 0, z: sz, yaw: 0, scale: 1 }, placedGroup, placedItems)
+        .then(function (rec) {
+          saveLayoutLocal();
+          updateStats();
+          selectItem(rec);
+          setMoveMode(true);
+        })
+        .catch(function (err) {
+          showBanner(err.message, 2800);
+        });
+    });
+    list.appendChild(card);
+  });
+}
+
+function buildExportText() {
+  var list = includeForestInExport ? placedItems.concat(forestItems) : placedItems;
+  if (exportTab === 'lua') {
+    var lines = [
+      '-- Сгенерировано в place-sandbox.html (координаты в метрах -> StudioSetup.lua)',
+      'local heroLayout = {'
+    ];
+    list.forEach(function (r) {
+      if (r.locked) return;
+      lines.push(
+        '\t{ stem = "' + r.stem + '", pos = Vector3.new(' +
+        round2(r.x) + ', ' + round2(r.y) + ', ' + round2(r.z) +
+        '), yaw = ' + Math.round(r.yaw) +
+        (Math.abs((r.scale || 1) - 1) > 0.01 ? ', scale = ' + round2(r.scale) : '') +
+        ', top = ' + (r.pinTop ? 'true' : 'false') + ' },'
+      );
+    });
+    lines.push('}');
+    return lines.join('\n');
+  }
+  var clean = list.map(function (r) {
+    return {
+      stem: r.stem, x: round2(r.x), y: round2(r.y), z: round2(r.z),
+      yaw: Math.round(r.yaw), scale: round2(r.scale),
+      locked: r.locked || undefined, pinTop: r.pinTop || undefined,
+      rawOrigin: r.rawOrigin || undefined, faceTree: r.faceTree || undefined
+    };
+  });
+  return JSON.stringify(clean, null, 2);
+}
+
+function refreshExportArea() {
+  var ta = document.getElementById('exportArea');
+  var btnApply = document.getElementById('btnApplyImport');
+  var btnCopy = document.getElementById('btnCopyExport');
+  if (exportTab === 'import') {
+    ta.value = '';
+    ta.placeholder = 'Вставь сюда JSON макета и нажми «Загрузить JSON»…';
+    btnApply.style.display = 'flex';
+    btnCopy.style.display = 'none';
+  } else {
+    ta.value = buildExportText();
+    btnApply.style.display = 'none';
+    btnCopy.style.display = 'flex';
+  }
+}
+
+function closeAllSheets() {
+  ['catalogSheet', 'sceneSheet', 'exportSheet'].forEach(function (id) {
+    document.getElementById(id).classList.remove('open');
+  });
+}
+
+function setCameraPreset(key) {
+  var p = CAM_PRESETS[key];
+  if (!p) return;
+  povMode = (key === 'spawn');
+  if (povMode && p.eyeAt) {
+    camTarget.set(p.tx, p.ty, p.tz);
+    camGoal.tx = p.tx; camGoal.ty = p.ty; camGoal.tz = p.tz;
+    camDist = Math.hypot(p.eyeAt[0] - p.tx, p.eyeAt[2] - p.tz);
+    camYaw = Math.atan2(p.eyeAt[0] - p.tx, p.eyeAt[2] - p.tz);
+    camPitch = Math.atan2(p.eyeAt[1] - p.ty, camDist);
+    camGoal.dist = camDist; camGoal.yaw = camYaw; camGoal.pitch = camPitch;
+  } else {
+    camGoal.tx = p.tx; camGoal.ty = p.ty; camGoal.tz = p.tz;
+    camGoal.dist = p.dist; camGoal.yaw = p.yaw; camGoal.pitch = p.pitch;
+  }
+  var strip = document.getElementById('camStrip');
+  Array.prototype.forEach.call(strip.children, function (b) {
+    b.classList.toggle('active', b.dataset.cam === key);
+  });
+}
+
+function bindUI() {
+  document.getElementById('camStrip').addEventListener('click', function (e) {
+    var b = e.target.closest('.cam-btn');
+    if (b && b.dataset.cam) setCameraPreset(b.dataset.cam);
+  });
+
+  document.querySelectorAll('[data-close]').forEach(function (b) {
+    b.addEventListener('click', closeAllSheets);
+  });
+
+  document.getElementById('btnOpenCatalog').addEventListener('click', function () {
+    closeAllSheets();
+    document.getElementById('catalogSheet').classList.add('open');
+  });
+  document.getElementById('btnOpenScene').addEventListener('click', function () {
+    closeAllSheets();
+    document.getElementById('sceneSheet').classList.add('open');
+  });
+  document.getElementById('btnOpenExport').addEventListener('click', function () {
+    closeAllSheets();
+    document.getElementById('exportSheet').classList.add('open');
+    refreshExportArea();
+  });
+  document.getElementById('btnDeselect').addEventListener('click', function () { selectItem(null); });
+
+  document.getElementById('btnMoveMode').addEventListener('click', function () { setMoveMode(!moveMode); });
+  document.getElementById('btnRotL').addEventListener('click', function () {
+    if (!selectedItem) return;
+    selectedItem.faceTree = false;
+    selectedItem.yaw = (selectedItem.yaw - 15 + 360) % 360;
+    applyItemTransform(selectedItem); updateSelectionUI(); saveLayoutLocal();
+  });
+  document.getElementById('btnRotR').addEventListener('click', function () {
+    if (!selectedItem) return;
+    selectedItem.faceTree = false;
+    selectedItem.yaw = (selectedItem.yaw + 15) % 360;
+    applyItemTransform(selectedItem); updateSelectionUI(); saveLayoutLocal();
+  });
+  document.getElementById('btnYDown').addEventListener('click', function () {
+    if (!selectedItem) return;
+    selectedItem.y = round2(Math.max(0, selectedItem.y - 0.5));
+    applyItemTransform(selectedItem); updateSelectionUI(); saveLayoutLocal();
+  });
+  document.getElementById('btnYUp').addEventListener('click', function () {
+    if (!selectedItem) return;
+    selectedItem.y = round2(selectedItem.y + 0.5);
+    applyItemTransform(selectedItem); updateSelectionUI(); saveLayoutLocal();
+  });
+  document.getElementById('btnScaleDown').addEventListener('click', function () {
+    if (!selectedItem) return;
+    selectedItem.scale = round2(Math.max(0.25, (selectedItem.scale || 1) - 0.15));
+    applyItemTransform(selectedItem); updateSelectionUI(); saveLayoutLocal();
+  });
+  document.getElementById('btnScaleUp').addEventListener('click', function () {
+    if (!selectedItem) return;
+    selectedItem.scale = round2(Math.min(4.0, (selectedItem.scale || 1) + 0.15));
+    applyItemTransform(selectedItem); updateSelectionUI(); saveLayoutLocal();
+  });
+  document.getElementById('btnDup').addEventListener('click', function () {
+    if (!selectedItem) return;
+    spawnRecord({
+      stem: selectedItem.stem,
+      x: selectedItem.x + 1.4, y: selectedItem.y, z: selectedItem.z + 1.0,
+      yaw: selectedItem.yaw, scale: selectedItem.scale, pinTop: selectedItem.pinTop
+    }, placedGroup, placedItems).then(function (rec) {
+      saveLayoutLocal(); updateStats(); selectItem(rec); setMoveMode(true);
+    });
+  });
+  document.getElementById('btnDel').addEventListener('click', function () {
+    if (!selectedItem) return;
+    if (selectedItem.locked) {
+      showBanner('Главное дерево защищено от случайного удаления', 2000);
+      return;
+    }
+    var idx = placedItems.indexOf(selectedItem);
+    if (idx >= 0) {
+      placedGroup.remove(selectedItem.mesh);
+      placedItems.splice(idx, 1);
+      saveLayoutLocal();
+    } else {
+      var fidx = forestItems.indexOf(selectedItem);
+      if (fidx >= 0) {
+        forestGroup.remove(selectedItem.mesh);
+        forestItems.splice(fidx, 1);
+      }
+    }
+    selectItem(null);
+    updateStats();
+  });
+
+  document.getElementById('btnReseedForest').addEventListener('click', function () {
+    forestSeed += 7;
+    forestVisible = true;
+    generateForest(forestSeed).then(function () {
+      showBanner('Лес пересеян (seed ' + forestSeed + ')', 1600);
+    });
+  });
+  document.getElementById('btnToggleForest').addEventListener('click', function () {
+    forestVisible = !forestVisible;
+    forestGroup.visible = forestVisible;
+    updateStats();
+  });
+  document.getElementById('btnToggleZones').addEventListener('click', function () {
+    zonesGroup.visible = !zonesGroup.visible;
+  });
+  document.getElementById('btnToggleGrid').addEventListener('click', function () {
+    gridHelper.visible = !gridHelper.visible;
+  });
+  document.getElementById('btnToggleDay').addEventListener('click', function () {
+    applyAtmosphere(!sunsetMode);
+  });
+  document.getElementById('btnResetPlace').addEventListener('click', function () {
+    try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+    closeAllSheets();
+    loadHeroLayout(DEFAULT_HERO_LAYOUT).then(function () {
+      showBanner('Макет сброшен к базовому плейсу Roblox', 2000);
+    });
+  });
+
+  document.querySelectorAll('.tab-btn').forEach(function (b) {
+    b.addEventListener('click', function () {
+      exportTab = b.dataset.tab;
+      document.querySelectorAll('.tab-btn').forEach(function (x) { x.classList.toggle('active', x === b); });
+      refreshExportArea();
+    });
+  });
+  document.getElementById('btnToggleIncludeForest').addEventListener('click', function (e) {
+    includeForestInExport = !includeForestInExport;
+    e.currentTarget.textContent = includeForestInExport ? '🌲 + авто-лес' : '🌲 Без авто-леса';
+    refreshExportArea();
+  });
+  document.getElementById('btnCopyExport').addEventListener('click', function () {
+    var ta = document.getElementById('exportArea');
+    ta.select();
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(ta.value).then(function () { showBanner('Скопировано в буфер!', 1800); });
+    } else {
+      document.execCommand('copy');
+      showBanner('Скопировано!', 1800);
+    }
+  });
+  document.getElementById('btnApplyImport').addEventListener('click', function () {
+    try {
+      var parsed = JSON.parse(document.getElementById('exportArea').value);
+      if (!Array.isArray(parsed)) throw new Error('Ожидался JSON-массив');
+      closeAllSheets();
+      loadHeroLayout(parsed).then(function () {
+        saveLayoutLocal();
+        showBanner('Загружено объектов: ' + parsed.length, 2200);
+      });
+    } catch (err) {
+      showBanner('Ошибка JSON: ' + err.message, 2500);
+    }
+  });
+}
+
+function bindPointer() {
+  var raycaster = new THREE.Raycaster();
+  var groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+
+  canvas.addEventListener('pointerdown', function (e) {
+    pointers[e.pointerId] = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY };
+    dragMoved = false;
+    var keys = Object.keys(pointers);
+    if (keys.length === 2) { pinchStart = pinchDist(); pinchDist0 = camDist; }
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+  });
+
+  canvas.addEventListener('pointermove', function (e) {
+    var p = pointers[e.pointerId];
+    if (!p) return;
+    var dx = e.clientX - p.x, dy = e.clientY - p.y;
+    if (Math.hypot(e.clientX - p.sx, e.clientY - p.sy) > 8) dragMoved = true;
+    p.x = e.clientX; p.y = e.clientY;
+
+    var keys = Object.keys(pointers);
+    if (keys.length === 2) {
+      var d = pinchDist();
+      if (pinchStart > 0) {
+        camDist = Math.max(4, Math.min(110, pinchDist0 * (pinchStart / d)));
+        camGoal.dist = camDist;
+      }
+      var panSpeed = camDist * 0.0014;
+      var rightX = Math.cos(camYaw), rightZ = -Math.sin(camYaw);
+      var fwdX = -Math.sin(camYaw), fwdZ = -Math.cos(camYaw);
+      camGoal.tx -= (rightX * dx - fwdX * dy) * panSpeed;
+      camGoal.tz -= (rightZ * dx - fwdZ * dy) * panSpeed;
+      camTarget.x = camGoal.tx; camTarget.z = camGoal.tz;
+      updateCamera();
+      return;
+    }
+    if (keys.length === 1 && dragMoved) {
+      povMode = false;
+      camGoal.yaw -= dx * 0.006;
+      camGoal.pitch = Math.max(0.05, Math.min(1.50, camGoal.pitch + dy * 0.005));
+      camYaw = camGoal.yaw; camPitch = camGoal.pitch;
+      updateCamera();
+    }
+  });
+
+  function handleTap(clientX, clientY) {
+    var ndc = new THREE.Vector2(
+      (clientX / window.innerWidth) * 2 - 1,
+      -(clientY / window.innerHeight) * 2 + 1
+    );
+    raycaster.setFromCamera(ndc, camera);
+
+    if (moveMode && selectedItem) {
+      var pt = new THREE.Vector3();
+      if (raycaster.ray.intersectPlane(groundPlane, pt)) {
+        selectedItem.x = round2(Math.max(-90, Math.min(90, pt.x)));
+        selectedItem.z = round2(Math.max(-90, Math.min(90, pt.z)));
+        applyItemTransform(selectedItem);
+        updateSelectionUI();
+        saveLayoutLocal();
+      }
+      return;
+    }
+
+    var candidates = placedGroup.children.concat(forestVisible ? forestGroup.children : []);
+    var hits = raycaster.intersectObjects(candidates, true);
+    if (hits.length) {
+      var cur = hits[0].object;
+      while (cur && !cur.userData.record) cur = cur.parent;
+      if (cur && cur.userData.record) { selectItem(cur.userData.record); return; }
+    }
+    selectItem(null);
+  }
+
+  function endPointer(e) {
+    var p = pointers[e.pointerId];
+    var wasSingleTap = p && !dragMoved && Object.keys(pointers).length === 1;
+    delete pointers[e.pointerId];
+    if (wasSingleTap) handleTap(e.clientX, e.clientY);
+  }
+
+  canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('pointercancel', endPointer);
+  canvas.addEventListener('wheel', function (e) {
+    e.preventDefault();
+    camGoal.dist = Math.max(4, Math.min(110, camGoal.dist + e.deltaY * 0.03));
+    camDist = camGoal.dist;
+    updateCamera();
+  }, { passive: false });
+
+  function pinchDist() {
+    var k = Object.keys(pointers);
+    if (k.length < 2) return 0;
+    return Math.hypot(pointers[k[0]].x - pointers[k[1]].x, pointers[k[0]].y - pointers[k[1]].y);
+  }
+}
+
+function updateCamera() {
+  var x = Math.sin(camYaw) * Math.cos(camPitch) * camDist;
+  var z = Math.cos(camYaw) * Math.cos(camPitch) * camDist;
+  var y = camTarget.y + Math.sin(camPitch) * camDist;
+  camera.position.set(camTarget.x + x, Math.max(1.2, y), camTarget.z + z);
+  camera.lookAt(camTarget);
+}
+
+window.__placeSetCam = function (key) {
+  setCameraPreset(key);
+  camTarget.set(camGoal.tx, camGoal.ty, camGoal.tz);
+  camDist = camGoal.dist; camYaw = camGoal.yaw; camPitch = camGoal.pitch;
+  updateCamera();
+};
+window.__placeSelect = function (stem) {
+  for (var i = 0; i < placedItems.length; i++) {
+    if (placedItems[i].stem === stem) { selectItem(placedItems[i]); return true; }
+  }
+  return false;
+};
+window.__placeStats = function () {
+  return { hero: placedItems.length, forest: forestItems.length, totalModels: manifest ? manifest.props.length : 0 };
+};
+
+var tAnim = 0;
+function animate() {
+  requestAnimationFrame(animate);
+  var dt = Math.min(clock.getDelta(), 0.05);
+  tAnim += dt;
+
+  var k = 1 - Math.pow(0.001, dt);
+  camDist = lerp(camDist, camGoal.dist, k);
+  camYaw = lerp(camYaw, camGoal.yaw, k);
+  camPitch = lerp(camPitch, camGoal.pitch, k);
+  camTarget.x = lerp(camTarget.x, camGoal.tx, k);
+  camTarget.y = lerp(camTarget.y, camGoal.ty, k);
+  camTarget.z = lerp(camTarget.z, camGoal.tz, k);
+  updateCamera();
+
+  if (fireLight) fireLight.intensity = 2.0 + Math.sin(tAnim * 9.5) * 0.35 + Math.sin(tAnim * 17.3) * 0.18;
+  if (lanternLight) lanternLight.intensity = 1.55 + Math.sin(tAnim * 2.4) * 0.15;
+
+  for (var i = 0; i < placedItems.length; i++) {
+    var rec = placedItems[i];
+    if (!rec.mesh) continue;
+    if (rec.stem.indexOf('beaver_') === 0) {
+      var head = rec.mesh.getObjectByName('beaver_head');
+      if (head) head.rotation.x = Math.sin(tAnim * 4.5 + i * 1.7) * 0.14;
+      var tail = rec.mesh.getObjectByName('beaver_tail');
+      if (tail) tail.rotation.x = Math.sin(tAnim * 3.0 + i) * 0.08;
+    } else if (rec.stem === 'wizard_sit') {
+      var wHead = rec.mesh.getObjectByName('wizard_head');
+      if (wHead) wHead.rotation.y = Math.sin(tAnim * 0.85) * 0.18;
+    }
+  }
+
+  if (selectionRing.visible) {
+    var sp = 1 + 0.05 * Math.sin(tAnim * 6);
+    var baseR = Math.max(0.55, (selectedItem && selectedItem.mesh ? selectedItem.mesh.userData.radius : 0.8) * (selectedItem ? selectedItem.scale : 1));
+    selectionRing.scale.setScalar(baseR * sp);
+  }
+
+  renderer.render(scene, camera);
+}
+
+window.addEventListener('resize', function () {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight, false);
+});
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', init);
+} else {
+  init();
+}
+})();
+</script>
+</body>
+</html>

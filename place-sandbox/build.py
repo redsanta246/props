@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+"""Собирает полностью самодостаточный place-sandbox.html:
+three.js + GLTFLoader + manifest.json + 38 базовых 3D-моделей (gzip+base64).
+Открывается мгновенно и с GitHub Pages, и локально из Telegram (content://) без сети!
+"""
+from __future__ import annotations
+
+import base64
+import gzip
+import json
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parent
+ASSETS_DIR = REPO / "sandbox" / "assets"
+TEMPLATE = HERE / "template.html"
+OUT = REPO / "place-sandbox.html"
+
+CORE_STEMS = [
+    # Гигантское дерево (6)
+    "trunk_stump_base", "trunk_chop_ring", "trunk_upper_tall",
+    "trunk_mid", "trunk_top", "canopy_cluster",
+    # Лагерь (6)
+    "tent", "campfire", "stump_seat", "wizard_sit", "workbench", "woodpile",
+    # Магазин (6)
+    "merchant_stand", "tool_stand", "sign_board", "log_pile_sale", "coin_pile", "upgrade_pedestal",
+    # Эльфийские постройки (4)
+    "elf_platform", "rope_ladder", "hanging_lantern", "log_bridge",
+    # 3 милых бобра (3)
+    "beaver_01", "beaver_02", "beaver_03",
+    # Базовый лес для мгновенного оффлайн-генератора (13)
+    "tree_young_01", "tree_young_02", "boulder_mossy", "rock_outcrop_01",
+    "fallen_log_mossy_01", "stump_hollow_01", "bush", "berry_bush_01",
+    "fern", "grass_tuft", "flower_patch", "mushroom_ring_01", "glow_flora_01",
+]
+
+
+def main() -> None:
+    manifest_raw = (REPO / "manifest.json").read_text(encoding="utf-8")
+    manifest = json.loads(manifest_raw)
+    by_stem = {Path(m["file"]).stem: m["file"] for m in manifest["models"]}
+
+    bundled = {}
+    total_raw = 0
+    total_gz = 0
+    for stem in CORE_STEMS:
+        rel = by_stem.get(stem)
+        if not rel:
+            raise FileNotFoundError(f"Модель {stem} не найдена в manifest.json")
+        raw = (REPO / rel).read_bytes()
+        gz = gzip.compress(raw, 9)
+        bundled[stem] = base64.b64encode(gz).decode("ascii")
+        total_raw += len(raw)
+        total_gz += len(gz)
+
+    tpl = TEMPLATE.read_text(encoding="utf-8")
+    three = (ASSETS_DIR / "three.min.js").read_text(encoding="utf-8")
+    loader = (ASSETS_DIR / "GLTFLoader.js").read_text(encoding="utf-8")
+
+    out = tpl
+    out = out.replace("/*__THREE__*/", three)
+    out = out.replace("/*__LOADER__*/", loader)
+    out = out.replace("/*__MANIFEST__*/", json.dumps(manifest, separators=(",", ":"), ensure_ascii=False))
+    out = out.replace("/*__BUNDLED__*/", json.dumps(bundled, separators=(",", ":")))
+
+    OUT.write_text(out, encoding="utf-8")
+    size_mb = len(out.encode("utf-8")) / (1024 * 1024)
+    print(
+        f"Готово: {OUT} ({size_mb:.2f} МБ) · {len(CORE_STEMS)} встроенных моделей "
+        f"(raw={total_raw/1024:.0f}K, gz={total_gz/1024:.0f}K)"
+    )
+
+
+if __name__ == "__main__":
+    main()
