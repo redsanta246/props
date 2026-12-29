@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-29T14:50:47+02:00",
+  "generated": "2026-12-29T15:58:28+02:00",
   "models": [
     {
       "name": "Основание ствола",
@@ -914,6 +914,66 @@
         2.0,
         0.9,
         0.7
+      ]
+    },
+    {
+      "name": "Круглый настил-балкон",
+      "file": "props/elf/elf_platform.glb",
+      "category": "elf",
+      "category_title": "Эльфийские постройки",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 1864,
+      "size_kb": 208.7,
+      "dims_m": [
+        4.0,
+        2.2,
+        4.0
+      ]
+    },
+    {
+      "name": "Верёвочная лестница",
+      "file": "props/elf/rope_ladder.glb",
+      "category": "elf",
+      "category_title": "Эльфийские постройки",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 1256,
+      "size_kb": 141.0,
+      "dims_m": [
+        0.53,
+        6.0,
+        0.09
+      ]
+    },
+    {
+      "name": "Мост-бревно",
+      "file": "props/elf/log_bridge.glb",
+      "category": "elf",
+      "category_title": "Эльфийские постройки",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 1652,
+      "size_kb": 185.0,
+      "dims_m": [
+        6.0,
+        1.2,
+        1.2
+      ]
+    },
+    {
+      "name": "Фонарь на верёвке",
+      "file": "props/elf/hanging_lantern.glb",
+      "category": "elf",
+      "category_title": "Эльфийские постройки",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 920,
+      "size_kb": 103.6,
+      "dims_m": [
+        0.3,
+        1.65,
+        0.3
       ]
     }
   ]
