@@ -36,6 +36,7 @@ from make_prop import (  # noqa: E402
     ColorRGB,
     MeshBuilder,
     Vec3,
+    export_multi_node_glb,
     hex_to_linear,
     rot_x,
     rot_y,
@@ -234,15 +235,43 @@ def _rotate_mesh_range(
 # ---------------------------------------------------------------------------
 
 class FeatureTracker:
-    """Tracks vertex index ranges for named character parts (eyes, nose, teeth, tail)."""
+    """Tracks vertex index ranges for named character parts (eyes, nose, teeth, tail)
+    and animatable sub-node ranges + anatomical pivots for multi-part GLB export."""
 
     def __init__(self) -> None:
         self.ranges: Dict[str, List[Tuple[int, int]]] = defaultdict(list)
+        self.parts: Dict[str, List[Tuple[int, int]]] = defaultdict(list)
+        self.pivots: Dict[str, Vec3] = {}
 
     def mark(self, m: MeshBuilder, tag: str, start_idx: int) -> None:
         end_idx = len(m.positions)
         if end_idx > start_idx:
             self.ranges[tag].append((start_idx, end_idx))
+
+    def mark_part(
+        self,
+        m: MeshBuilder,
+        part_name: str,
+        start_idx: int,
+        pivot: Optional[Vec3] = None,
+    ) -> None:
+        end_idx = len(m.positions)
+        if end_idx > start_idx:
+            self.parts[part_name].append((start_idx, end_idx))
+        if pivot is not None:
+            self.pivots[part_name] = pivot
+
+    def translate_pivots(self, dx: float, dy: float, dz: float) -> None:
+        for k, (px, py, pz) in list(self.pivots.items()):
+            self.pivots[k] = (px + dx, py + dy, pz + dz)
+
+    def scale_and_shift_pivots(self, cx: float, y0: float, cz: float, s: float) -> None:
+        for k, (px, py, pz) in list(self.pivots.items()):
+            self.pivots[k] = ((px - cx) * s, (py - y0) * s, (pz - cz) * s)
+
+    def rotate_y_180_pivots(self) -> None:
+        for k, (px, py, pz) in list(self.pivots.items()):
+            self.pivots[k] = (-px, py, -pz)
 
     def z_stats(self, m: MeshBuilder, tag: str) -> Optional[Tuple[float, float, float]]:
         """Return (min_z, mean_z, max_z) for vertices tagged with `tag`, or None."""
@@ -314,13 +343,31 @@ def _recompute_flat_normals(m: MeshBuilder) -> None:
     m.normals = new_normals
 
 
-def _rotate_y_180(m: MeshBuilder) -> None:
+def _ground_and_center(m: MeshBuilder, ft: Optional[FeatureTracker] = None) -> None:
+    """Ground min_y to 0.0 and center X/Z, transforming tracked part pivots identically."""
+    bmin, bmax = m.bounds()
+    dx = -0.5 * (bmin[0] + bmax[0])
+    dy = -bmin[1]
+    dz = -0.5 * (bmin[2] + bmax[2])
+    if abs(dx) > 1e-9 or abs(dy) > 1e-9 or abs(dz) > 1e-9:
+        m.translate(dx, dy, dz)
+        if ft is not None:
+            ft.translate_pivots(dx, dy, dz)
+
+
+def _rotate_y_180(m: MeshBuilder, ft: Optional[FeatureTracker] = None) -> None:
     """Rotate entire mesh 180 deg around Y axis: (x, y, z) -> (-x, y, -z)."""
     m.positions = [(-x, y, -z) for x, y, z in m.positions]
+    if ft is not None:
+        ft.rotate_y_180_pivots()
     _recompute_flat_normals(m)
 
 
-def _scale_to_height(m: MeshBuilder, target_y: float) -> None:
+def _scale_to_height(
+    m: MeshBuilder,
+    target_y: float,
+    ft: Optional[FeatureTracker] = None,
+) -> None:
     """Uniformly scale mesh so height == target_y, min_y = 0, centered in X/Z."""
     bmin, bmax = m.bounds()
     dy = bmax[1] - bmin[1]
@@ -331,6 +378,8 @@ def _scale_to_height(m: MeshBuilder, target_y: float) -> None:
     cz = 0.5 * (bmin[2] + bmax[2])
     y0 = bmin[1]
     m.positions = [((x - cx) * s, (y - y0) * s, (z - cz) * s) for x, y, z in m.positions]
+    if ft is not None:
+        ft.scale_and_shift_pivots(cx, y0, cz, s)
     _recompute_flat_normals(m)
 
 
@@ -1146,6 +1195,7 @@ def _add_wizard_head_hat_beard(
         ry=head_yaw,
         rz=head_roll,
     )
+    ft.mark_part(m, "wizard_head", s_head_group, pivot=(0.0, head_y - head_r * 0.90, head_z))
 
 
 def _add_wizard_mitten(
@@ -1617,6 +1667,7 @@ def make_wizard_stand(
     crystal_height = crystal_diam * (0.310 / 0.220)
     shaft_top_y = staff_height - crystal_height * 0.96
     grip_y = _clamp(0.650 + grip_dy, 0.540, shaft_top_y - 0.160)
+    s_staff_part = len(m.positions)
     _add_wizard_staff(
         m,
         ft=ft,
@@ -1630,9 +1681,11 @@ def make_wizard_stand(
         pal=P,
     )
     grip_pt = _gnome_staff_center_at_y(staff_base_x, staff_base_z, grip_y, shaft_top_y=shaft_top_y)
+    ft.mark_part(m, "wizard_staff", s_staff_part, pivot=grip_pt)
 
     # --- E) Short Stubby Arms + BIG Chunky Mittens ---
     sh_x = 0.190 * ws
+    s_arm_l = len(m.positions)
     l_arm_pts = [
         (-sh_x, 0.580, 0.000),
         (-sh_x - 0.072, 0.525 + l_hand_dy * 0.5, -0.040 + l_hand_dz * 0.5),
@@ -1659,7 +1712,9 @@ def make_wizard_stand(
         rz=-0.20,
         side=-1.0,
     )
+    ft.mark_part(m, "wizard_arm_l", s_arm_l, pivot=l_arm_pts[0])
 
+    s_arm_r = len(m.positions)
     r_mid_x = 0.5 * (sh_x + (grip_pt[0] - 0.036))
     r_mid_y = 0.5 * (0.585 + grip_pt[1]) + 0.006
     r_mid_z = 0.5 * (0.000 + grip_pt[2] + 0.024) - 0.016
@@ -1691,6 +1746,7 @@ def make_wizard_stand(
         side=+1.0,
     )
     ft.mark(m, "right_hand", s_rhand)
+    ft.mark_part(m, "wizard_arm_r", s_arm_r, pivot=r_arm_pts[0])
 
     # --- F) Gnome Head, Potato Nose, Glowing Eyes, Volumetric Beard, Giant Hat ---
     # Chest front surface at y = 0.45 is z ≈ -0.195 * ws
@@ -1726,7 +1782,7 @@ def make_wizard_stand(
         pal=P,
     )
 
-    m.ground_to_zero(center_xz=True)
+    _ground_and_center(m, ft)
     _recompute_flat_normals(m)
     return m, ft
 
@@ -1958,6 +2014,7 @@ def make_wizard_sit(
     crystal_height = crystal_diam * (0.310 / 0.220)
     shaft_top_y = staff_height - crystal_height * 0.96
     grip_y = _clamp(0.405 + grip_dy, 0.330, shaft_top_y - 0.160)
+    s_staff_part = len(m.positions)
     _add_wizard_staff(
         m,
         ft=ft,
@@ -1971,9 +2028,11 @@ def make_wizard_sit(
         pal=P,
     )
     grip_pt = _gnome_staff_center_at_y(staff_base_x, staff_base_z, grip_y, shaft_top_y=shaft_top_y)
+    ft.mark_part(m, "wizard_staff", s_staff_part, pivot=grip_pt)
 
     # --- E) Short Arms + BIG Chunky Mittens ---
     sh_x = 0.185 * ws
+    s_arm_l = len(m.positions)
     l_arm_pts = [
         (-sh_x, 0.368, torso_z - 0.005),
         (-sh_x - 0.057, 0.312 + l_hand_dy * 0.5, torso_z - 0.088 + l_hand_dz * 0.5),
@@ -2000,7 +2059,9 @@ def make_wizard_sit(
         rz=-0.12,
         side=-1.0,
     )
+    ft.mark_part(m, "wizard_arm_l", s_arm_l, pivot=l_arm_pts[0])
 
+    s_arm_r = len(m.positions)
     r_mid_x = 0.5 * (sh_x + (grip_pt[0] - 0.036))
     r_mid_y = 0.5 * (0.372 + grip_pt[1]) + 0.005
     r_mid_z = 0.5 * ((torso_z - 0.005) + (grip_pt[2] + 0.022)) - 0.015
@@ -2032,6 +2093,7 @@ def make_wizard_sit(
         side=+1.0,
     )
     ft.mark(m, "right_hand", s_rhand)
+    ft.mark_part(m, "wizard_arm_r", s_arm_r, pivot=r_arm_pts[0])
 
     # --- F) Same Gnome Head, Potato Nose, Glowing Eyes, Beard & Hat ---
     chest_front_z = torso_z - 0.186 * ws
@@ -2065,7 +2127,7 @@ def make_wizard_sit(
         pal=P,
     )
 
-    m.ground_to_zero(center_xz=True)
+    _ground_and_center(m, ft)
     _recompute_flat_normals(m)
     return m, ft
 
@@ -2619,9 +2681,11 @@ def _add_beaver_body(
         num_notches=tail_notches,
     )
     ft.mark(m, "tail", s_tail)
+    ft.mark_part(m, "beaver_tail", s_tail, pivot=(0.0, tail_root_y, tail_root_z))
 
     # --- D) Short Stubby Front Arms + Cute Mitten Paws (all 3 raised to tree in -Z!) ---
     for sx in (-1.0, 1.0):
+        s_arm = len(m.positions)
         # Subtle playful height asymmetry on chubby beaver_02 matching its tilted head
         y_asym = (0.020 if sx > 0 else -0.012) if variant == "beaver_02" else (0.010 if sx > 0 else -0.006)
         sh_x = sx * (body_r[0] * 0.68)
@@ -2667,6 +2731,8 @@ def _add_beaver_body(
             ry=sx * 0.24,
             rz=sx * -0.14,
         )
+        arm_name = "beaver_arm_l" if sx < 0 else "beaver_arm_r"
+        ft.mark_part(m, arm_name, s_arm, pivot=(sh_x, sh_y, sh_z))
 
     # --- E) HUGE Almost-Spherical Cartoon Head (Ø~0.34 m, >= 40% height, facing -Z!) ---
     s_head = len(m.positions)
@@ -2867,6 +2933,7 @@ def _add_beaver_body(
         ry=head_yaw,
         rz=head_roll,
     )
+    ft.mark_part(m, "beaver_head", s_head, pivot=(0.0, head_c[1] - head_r[1] * 0.85, head_c[2]))
 
 
 def _add_beaver_01_cute_v2(
@@ -3046,10 +3113,12 @@ def _add_beaver_01_cute_v2(
         )
         ft.mark(m, f"tooth_{idx_t}", s_one_t)
     ft.mark(m, "teeth", s_teeth)
+    ft.mark_part(m, "beaver_head", s_head, pivot=(0.0, head_c[1] - head_r * 0.88, head_c[2]))
 
     # --- 6) FRONT PAWS: attached solidly to body, raised toward -Z, mittens Ø0.07 at x=±0.12, y=0.30, z=-0.12 ---
     s_fpaws = len(m.positions)
     for sx in (-1.0, 1.0):
+        s_arm = len(m.positions)
         # Short stubby arm anchored deep inside the body sphere -> wrist at mitten back
         arm_pts = [
             (sx * 0.092, 0.252, -0.012),
@@ -3092,6 +3161,7 @@ def _add_beaver_01_cute_v2(
             rx=0.22,
             ry=sx * 0.20 - sx * 0.30,
         )
+        ft.mark_part(m, "beaver_arm_l" if sx < 0 else "beaver_arm_r", s_arm, pivot=arm_pts[0])
     ft.mark(m, "front_paws", s_fpaws)
 
     # --- 7) HIND FEET: two small feet Ø0.07 at x = ±0.09, y = 0.03 (grounded flat at y = 0.000) ---
@@ -3190,6 +3260,7 @@ def _add_beaver_01_cute_v2(
         up_hint=(0.0, 1.0, 0.0),
     )
     ft.mark(m, "tail", s_tail)
+    ft.mark_part(m, "beaver_tail", s_tail, pivot=(0.0, 0.088, tail_z0))
 
 
 def make_beaver(
@@ -3457,10 +3528,12 @@ def make_beaver(
 
     # Rigidly apply seed-driven head tilt around head_c
     _rotate_mesh_range(m, s_head_group, pivot=head_c, rx=head_pitch, ry=head_yaw, rz=head_roll)
+    ft.mark_part(m, "beaver_head", s_head_group, pivot=(0.0, head_c[1] - head_r * 0.88, head_c[2]))
 
     # --- 4) FRONT PAWS: attached solidly to body, position slightly varied by seed ---
     s_fpaws = len(m.positions)
     for idx_f, sx in enumerate((-1.0, 1.0)):
+        s_arm = len(m.positions)
         mx = sx * 0.118 + paw_dx[idx_f]
         my = 0.295 + paw_dy[idx_f]
         mz = -0.118 + paw_dz[idx_f]
@@ -3505,6 +3578,7 @@ def make_beaver(
             rx=m_rx,
             ry=m_ry - sx * 0.30,
         )
+        ft.mark_part(m, "beaver_arm_l" if sx < 0 else "beaver_arm_r", s_arm, pivot=arm_pts[0])
     ft.mark(m, "front_paws", s_fpaws)
 
     # --- 5) HIND FEET: grounded flat at y = 0.000 ---
@@ -3598,8 +3672,9 @@ def make_beaver(
     )
     _rotate_mesh_range(m, s_tail, pivot=(0.0, 0.020, tail_z0), ry=tail_yaw)
     ft.mark(m, "tail", s_tail)
+    ft.mark_part(m, "beaver_tail", s_tail, pivot=(0.0, 0.086, tail_z0))
 
-    m.ground_to_zero(center_xz=True)
+    _ground_and_center(m, ft)
     _recompute_flat_normals(m)
     return m, ft
 
@@ -3609,7 +3684,7 @@ def make_beaver_01() -> Tuple[MeshBuilder, FeatureTracker]:
     m = MeshBuilder("Beaver01")
     ft = FeatureTracker()
     _add_beaver_01_cute_v2(m, ft)
-    m.ground_to_zero(center_xz=True)
+    _ground_and_center(m, ft)
     _recompute_flat_normals(m)
     return m, ft
 
@@ -3619,7 +3694,7 @@ def make_beaver_02() -> Tuple[MeshBuilder, FeatureTracker]:
     m = MeshBuilder("Beaver02")
     ft = FeatureTracker()
     _add_beaver_body(m, ft, "beaver_02")
-    _scale_to_height(m, 0.68)
+    _scale_to_height(m, 0.68, ft)
     return m, ft
 
 
@@ -3628,7 +3703,7 @@ def make_beaver_03() -> Tuple[MeshBuilder, FeatureTracker]:
     m = MeshBuilder("Beaver03")
     ft = FeatureTracker()
     _add_beaver_body(m, ft, "beaver_03")
-    _scale_to_height(m, 0.78)
+    _scale_to_height(m, 0.78, ft)
     return m, ft
 
 
@@ -3682,8 +3757,8 @@ def ensure_orientation_neg_z(
     ok, desc = check_now()
     if not ok:
         # Rotate 180 deg around Y and re-center
-        _rotate_y_180(m)
-        m.ground_to_zero(center_xz=True)
+        _rotate_y_180(m, ft)
+        _ground_and_center(m, ft)
         _recompute_flat_normals(m)
         ok, desc = check_now()
         desc = "[ROT180] " + desc
@@ -3785,13 +3860,19 @@ def validate_character_mesh(
     min_y_ok = abs(bmin[1]) < 1e-5
     centered_xz = abs(center_x) < 1e-4 and abs(center_z) < 1e-4
 
-    # Inspect exported GLB JSON chunk
+    # Inspect exported GLB JSON chunk (supports multi-node animatable parts)
     json_len, _ = struct.unpack_from("<I4s", glb_bytes, 12)
     gltf = json.loads(glb_bytes[20 : 20 + json_len].decode("utf-8"))
-    single_mesh = len(gltf.get("meshes", [])) == 1 and len(gltf["meshes"][0]["primitives"]) == 1
-    attrs = gltf["meshes"][0]["primitives"][0]["attributes"]
-    has_color0 = "COLOR_0" in attrs
-    has_uv = any(k.startswith("TEXCOORD_") for k in attrs)
+    gltf_meshes = gltf.get("meshes", [])
+    single_mesh = len(gltf_meshes) >= 1 and all(len(gm.get("primitives", [])) == 1 for gm in gltf_meshes)
+    has_color0 = bool(gltf_meshes) and all(
+        "COLOR_0" in gm["primitives"][0]["attributes"] for gm in gltf_meshes
+    )
+    has_uv = any(
+        k.startswith("TEXCOORD_")
+        for gm in gltf_meshes
+        for k in gm["primitives"][0]["attributes"]
+    )
     has_textures = bool(gltf.get("textures") or gltf.get("images"))
 
     orient_ok, orient_desc = ensure_orientation_neg_z(name, m, ft, is_beaver=is_beaver)
@@ -3896,6 +3977,105 @@ def validate_character_mesh(
         "beaver_props_ok": beaver_props_ok,
         "ok": ok,
     }
+
+
+def split_character_parts(
+    m: MeshBuilder,
+    ft: FeatureTracker,
+    is_beaver: bool,
+) -> List[Tuple[str, MeshBuilder, Vec3]]:
+    """Split a character MeshBuilder into 5 watertight animatable MeshBuilders with exact pivots."""
+    if is_beaver:
+        body_name = "beaver_body"
+        child_order = ("beaver_head", "beaver_arm_l", "beaver_arm_r", "beaver_tail")
+    else:
+        body_name = "wizard_body"
+        child_order = ("wizard_head", "wizard_arm_l", "wizard_arm_r", "wizard_staff")
+
+    # Map each vertex index -> owning part name (body is default for any unassigned vertices)
+    n_verts = len(m.positions)
+    owner: List[str] = [body_name] * n_verts
+    for pname in child_order:
+        for s, e in ft.parts.get(pname, []):
+            for vi in range(s, min(e, n_verts)):
+                owner[vi] = pname
+
+    builders: Dict[str, MeshBuilder] = {body_name: MeshBuilder(body_name)}
+    for pname in child_order:
+        builders[pname] = MeshBuilder(pname)
+
+    for t in range(m.triangle_count):
+        i0, i1, i2 = m.indices[3 * t], m.indices[3 * t + 1], m.indices[3 * t + 2]
+        pname = owner[i0]
+        dst = builders[pname]
+        base = len(dst.positions)
+        dst.positions.extend((m.positions[i0], m.positions[i1], m.positions[i2]))
+        dst.normals.extend((m.normals[i0], m.normals[i1], m.normals[i2]))
+        dst.colors.extend((m.colors[i0], m.colors[i1], m.colors[i2]))
+        dst.indices.extend((base, base + 1, base + 2))
+
+    result: List[Tuple[str, MeshBuilder, Vec3]] = []
+    for pname in (body_name, *child_order):
+        pm = builders[pname]
+        if pname == body_name:
+            piv = (0.0, 0.0, 0.0)
+        else:
+            piv = ft.pivots.get(pname, (0.0, 0.0, 0.0))
+        result.append((pname, pm, piv))
+    return result
+
+
+def validate_character_parts(
+    name: str,
+    parts: Sequence[Tuple[str, MeshBuilder, Vec3]],
+    is_beaver: bool,
+) -> Tuple[bool, List[str]]:
+    """Verify node count, per-part watertightness/volume, and anatomical pivot invariants."""
+    lines: List[str] = []
+    ok = (len(parts) == 5)
+    head_name = "beaver_head" if is_beaver else "wizard_head"
+
+    for pname, pm, piv in parts:
+        tris = pm.triangle_count
+        pos = pm.positions
+        idx = pm.indices
+        edge_counts: Dict[Tuple[Tuple[int, int, int], Tuple[int, int, int]], int] = defaultdict(int)
+        signed_vol = 0.0
+        for t in range(tris):
+            v0, v1, v2 = pos[idx[3 * t]], pos[idx[3 * t + 1]], pos[idx[3 * t + 2]]
+            signed_vol += v_dot(v0, v_cross(v1, v2)) / 6.0
+            k0 = (round(v0[0] * 1e5), round(v0[1] * 1e5), round(v0[2] * 1e5))
+            k1 = (round(v1[0] * 1e5), round(v1[1] * 1e5), round(v1[2] * 1e5))
+            k2 = (round(v2[0] * 1e5), round(v2[1] * 1e5), round(v2[2] * 1e5))
+            for a, b in ((k0, k1), (k1, k2), (k2, k0)):
+                ek = (a, b) if a < b else (b, a)
+                edge_counts[ek] += 1
+        open_edges = sum(1 for c in edge_counts.values() if c != 2)
+        bmin, bmax = pm.bounds()
+        cy = 0.5 * (bmin[1] + bmax[1])
+        cz = 0.5 * (bmin[2] + bmax[2])
+
+        part_ok = tris > 0 and open_edges == 0 and signed_vol > 0.0
+        note = ""
+        if pname == head_name:
+            if not (piv[1] < cy):
+                part_ok = False
+                note = f" [FAIL head pivot_y={piv[1]:.3f} >= center_y={cy:.3f}]"
+            else:
+                note = f" (neck_y={piv[1]:.3f} < center_y={cy:.3f})"
+        elif pname == "beaver_tail":
+            if not (piv[2] < cz):
+                part_ok = False
+                note = f" [FAIL tail pivot_z={piv[2]:.3f} >= center_z={cz:.3f}]"
+            else:
+                note = f" (root_z={piv[2]:.3f} < center_z={cz:.3f})"
+        if not part_ok:
+            ok = False
+        lines.append(
+            f"    {pname:<14} tris={tris:>4} vol={signed_vol:.5f} open={open_edges} "
+            f"pivot=({piv[0]:+.3f},{piv[1]:+.3f},{piv[2]:+.3f}){note}"
+        )
+    return ok, lines
 
 
 CHARACTER_GENERATORS: Dict[str, Tuple[Callable[[], Tuple[MeshBuilder, FeatureTracker]], bool]] = {
@@ -4004,7 +4184,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
 
         ensure_orientation_neg_z(name, mesh, ft, is_beaver=is_beaver)
-        glb_bytes = mesh.to_glb_bytes()
+        parts = split_character_parts(mesh, ft, is_beaver=is_beaver)
+        parts_ok, part_lines = validate_character_parts(name, parts, is_beaver=is_beaver)
+        glb_bytes = export_multi_node_glb(mesh.name, parts)
         if args.out is not None:
             out_file = args.out
             out_file.parent.mkdir(parents=True, exist_ok=True)
@@ -4014,22 +4196,25 @@ def main(argv: Sequence[str] | None = None) -> int:
         out_file.write_bytes(glb_bytes)
 
         rep = validate_character_mesh(name, mesh, glb_bytes, ft, is_beaver=is_beaver, strict_preset=False)
+        ok_final = bool(rep["ok"]) and parts_ok
         dx, dy, dz = rep["dims"]  # type: ignore[misc]
         bmin = rep["bmin"]        # type: ignore[misc]
         cx, cz = rep["center_xz"] # type: ignore[misc]
-        ok_s = "OK" if rep["ok"] else "FAIL"
+        ok_s = "OK" if ok_final else "FAIL"
         print(
             f"{name:<14} {rep['tris']:>6} {dx:.2f} × {dy:.2f} × {dz:.2f} м   "
             f"{bmin[1]:>7.4f} {cx:+.3f},{cz:+.3f} {rep['signed_vol']:>8.4f} "
             f"{rep['inverted_parts']:>3} {rep['boundary_edges']:>3} "
-            f"{rep['bad_normal_tris']:>4} {ok_s:>3}  {rep['orient_desc']}"
+            f"{rep['bad_normal_tris']:>4} {ok_s:>3}  {rep['orient_desc']}  [nodes={len(parts)}]"
         )
-        if not rep["ok"]:
+        for pl in part_lines:
+            print(pl)
+        if not ok_final:
             print(f"  [!] Validation detail for {name}: {rep}", file=sys.stderr)
             return 1
         return 0
 
-    # Batch / preset mode (backward compatible)
+    # Batch / preset mode (backward compatible, now multi-part animatable GLBs)
     out_dir.mkdir(parents=True, exist_ok=True)
     targets = [args.type] if args.type else list(CHARACTER_GENERATORS.keys())
     all_ok = True
@@ -4044,24 +4229,29 @@ def main(argv: Sequence[str] | None = None) -> int:
         gen_fn, is_beaver = CHARACTER_GENERATORS[name]
         mesh, ft = gen_fn()
         ensure_orientation_neg_z(name, mesh, ft, is_beaver=is_beaver)
-        glb_bytes = mesh.to_glb_bytes()
+        parts = split_character_parts(mesh, ft, is_beaver=is_beaver)
+        parts_ok, part_lines = validate_character_parts(name, parts, is_beaver=is_beaver)
+        glb_bytes = export_multi_node_glb(mesh.name, parts)
         out_file = args.out if (args.out is not None and len(targets) == 1) else (out_dir / f"{name}.glb")
         out_file.parent.mkdir(parents=True, exist_ok=True)
         out_file.write_bytes(glb_bytes)
 
         rep = validate_character_mesh(name, mesh, glb_bytes, ft, is_beaver=is_beaver, strict_preset=True)
+        ok_final = bool(rep["ok"]) and parts_ok
         dx, dy, dz = rep["dims"]  # type: ignore[misc]
         bmin = rep["bmin"]        # type: ignore[misc]
         cx, cz = rep["center_xz"] # type: ignore[misc]
-        ok_s = "OK" if rep["ok"] else "FAIL"
+        ok_s = "OK" if ok_final else "FAIL"
         head_pct = f"  голова {rep['head_ratio']*100:.1f}%" if rep["head_ratio"] is not None else ""
         print(
             f"{name:<14} {rep['tris']:>6} {dx:.2f} × {dy:.2f} × {dz:.2f} м   "
             f"{bmin[1]:>7.4f} {cx:+.3f},{cz:+.3f} {rep['signed_vol']:>8.4f} "
             f"{rep['inverted_parts']:>3} {rep['boundary_edges']:>3} "
-            f"{rep['bad_normal_tris']:>4} {ok_s:>3}  {rep['orient_desc']}{head_pct}"
+            f"{rep['bad_normal_tris']:>4} {ok_s:>3}  {rep['orient_desc']}{head_pct}  [nodes={len(parts)}]"
         )
-        if not rep["ok"]:
+        for pl in part_lines:
+            print(pl)
+        if not ok_final:
             all_ok = False
             print(f"  [!] Validation detail for {name}: {rep}")
 
