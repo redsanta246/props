@@ -10,7 +10,7 @@ ASSETS_DIR = os.path.join(HERE, "assets")
 OUT = os.path.join(os.path.dirname(HERE), "anim-sandbox.html")
 
 MODELS = [
-    "trunk_base", "trunk_base_vplug", "trunk_lower", "trunk_upper",
+    "trunk_stump_base", "trunk_chop_ring", "trunk_upper_tall",
     "trunk_mid", "trunk_top", "canopy_cluster", "chip_debris",
     "wizard_sit", "beaver_01", "stump_seat", "campfire",
 ]

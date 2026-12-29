@@ -1,4 +1,4 @@
-/* Песочница анимаций v2 — тестируем ощущение игры в браузере.
+/* Песочница анимаций v3 — круговая рубка 360° (The Forest) + тонкая шпилька + трекинг места удара.
    Всё внутри одного файла: three.js, модели, код. Интернет не нужен. */
 (function () {
 'use strict';
@@ -8,35 +8,20 @@ var ASSETS = window.__ASSETS || {};
 // ---------- настройки ----------
 var S = {
   shake: 1.0,
-  tilt: 6.0,
+  tilt: 5.0,
   fallTime: 2.5,
-  leanTime: 0.6,
+  leanTime: 0.9,
   bobPeriod: 1.2,
-  rate: 2.0,
+  rate: 2.4,
   chipSize: 1.0,
   chipCount: 4,
-  hitDamage: 0.006,
+  hitDamage: 0.014,
   slowmo: false
 };
 window.__S = S;
-  window.__scene = scene;
-  window.__treeGroup = treeGroup;
-  window.__upperGroup = upperGroup;
-  window.__dbg = function () {
-    var out = { stump: [], fall: [], tr: treeGroup.children.length, up: upperGroup.children.length };
-    Object.keys(basePairs).forEach(function (k) {
-      out.stump.push(k + ':' + basePairs[k].stump.visible);
-      out.fall.push(k + ':' + basePairs[k].fall.visible);
-    });
-    var bb = new THREE.Box3();
-    out.stumpBox = stumpSeat ? (function(){ bb.setFromObject(stumpSeat); return [bb.min.y.toFixed(2), bb.max.y.toFixed(2), (bb.max.x-bb.min.x).toFixed(2)]; })() : null;
-    out.wizardBox = wizard ? (function(){ bb.setFromObject(wizard); return [bb.min.y.toFixed(2), bb.max.y.toFixed(2)]; })() : null;
-    return out;
-  };
 
 // ---------- утилиты ----------
 function easeInQuad(k) { return k * k; }
-function easeOutCubic(k) { return 1 - Math.pow(1 - k, 3); }
 function clamp01(x) { return Math.max(0, Math.min(1, x)); }
 function lerp(a, b, k) { return a + (b - a) * k; }
 
@@ -69,37 +54,109 @@ function loadGLB(key) {
   });
 }
 
+// ---------- константы 360° рубки ----------
+var BREAK_Y = 1.80;      // центр зоны рубки (1.25..2.35 м) и пивот падения
+var CHOP_TOP_Y = 2.35;   // нижняя граница trunk_upper_tall
+var NUM_SECTORS = 12;    // 12 секторов × 30° по кругу
+var NUM_LAYERS = 4;      // 4 слоя глубины до тонкой шпильки
+var TOTAL_CHUNKS = NUM_SECTORS * NUM_LAYERS;
+
 // ---------- состояние ----------
-var BREAK_Y = 1.80;  // реальная высота среза пня trunk_lower (0..1.80 м) и trunk_upper (1.80..8.00 м)
-var VPLUG_MAX_SLIDE = 2.05;
 var renderer, scene, camera, clock, canvas;
-var treeGroup, upperGroup, upperParts = [], trunkVariants = {}, basePairs = {}, cutCaps = [];
-var trunkIntact = null, trunkVPlug = null, vplugNode = null, vplugBaseZ = 0;
-var trunkLowerMesh = null, trunkUpperMesh = null;
+var treeGroup, upperGroup, upperParts = [], trunkVariants = {};
+var trunkStumpBase = null, trunkChopRing = null, trunkUpperTall = null;
+var spindleNode = null;
+var sectorNodes = [];    // [s][l] -> THREE.Object3D
+var sectorCenters = [];  // [s] -> { x, z }
+var sectorProgress = []; // [s] -> float 0..NUM_LAYERS
+var lastHitDir = new THREE.Vector3(0, 0, 1); // направление стороны последнего удара
+var fallDir = new THREE.Vector3(1, 0, 0);    // куда падает ствол
+var fallAxis = new THREE.Vector3(0, 0, -1);  // ось вращения (up × fallDir)
+var targetMarker = null;
+
 var beaver = null, beaverParts = {}, wizard = null, wizardParts = {}, stumpSeat = null;
 var wizardNodEnd = 0;
 var chips = [], chipPool = [], dust = [], logs = [];
-var damage = 0, stageName = '';
+var damage = 0, removedChunks = 0;
 var phase = 'idle';
 var phaseStart = 0, fallStart = 0, shakeT = 0, landShake = 0;
-var chopTimer = null, chopPoint = new THREE.Vector3(0, 1.35, 2.4);
+var chopTimer = null, chopPoint = new THREE.Vector3(0, BREAK_Y, 2.35);
 var chopMode = false, lastHit = 0;
-var camTarget = new THREE.Vector3(0, 9, 0);
-var camDist = 46, camYaw = 0.38, camPitch = 0.13;
-var camGoal = { dist: 46, yaw: 0.38, pitch: 0.13, tx: 0, ty: 9, tz: 0 };
+var camTarget = new THREE.Vector3(0, 7.5, 0);
+var camDist = 38, camYaw = 0.42, camPitch = 0.14;
+var camGoal = { dist: 38, yaw: 0.42, pitch: 0.14, tx: 0, ty: 7.5, tz: 0 };
 var pointers = {}, pinchStart = 0, pinchDist0 = 0;
 var elHud, elStage, elBig, elBubble, elLog, elStatus;
 
 var PHRASES = [
-  'Дерево само не упадёт.',
-  'Хм. Неплохо для новичка.',
-  'Ты упрямее, чем я думал.',
-  'Бобры работают, пока ты отдыхаешь.',
-  'Осталось немного. Не сдавайся.',
+  'Дерево само не упадёт. Руби по кругу!',
+  'Хм. Неплохо — кора уже летит.',
+  'Обойди ствол с другой стороны!',
+  'Бобры грызут свою сторону, пока ты отдыхаешь.',
+  'Почти до шпильки дорубил!',
   'Руби ровнее, а то щепки в бороду.',
-  'Вот теперь ты лесоруб.'
+  'Вот теперь ты настоящий лесоруб.'
 ];
 var phraseIdx = 0;
+
+for (var si = 0; si < NUM_SECTORS; si++) {
+  sectorNodes.push([null, null, null, null]);
+  sectorCenters.push({ x: 0, z: 1 });
+  sectorProgress.push(0);
+}
+
+// ---------- отладочный API (для автотестов и инспекции) ----------
+window.__dbg = function () {
+  var bb = new THREE.Box3();
+  var out = {
+    phase: phase,
+    damage: Number(damage.toFixed(3)),
+    removedChunks: removedChunks,
+    totalChunks: TOTAL_CHUNKS,
+    spindleVisible: spindleNode ? spindleNode.visible : null,
+    sectorProgress: sectorProgress.map(function (v) { return Number(v.toFixed(2)); }),
+    stumpBox: stumpSeat ? (function () {
+      bb.setFromObject(stumpSeat);
+      return {
+        minY: Number(bb.min.y.toFixed(3)), maxY: Number(bb.max.y.toFixed(3)),
+        cx: Number(((bb.min.x + bb.max.x) * 0.5).toFixed(3)),
+        cz: Number(((bb.min.z + bb.max.z) * 0.5).toFixed(3))
+      };
+    })() : null,
+    wizardBox: wizard ? (function () {
+      bb.setFromObject(wizard);
+      return {
+        minY: Number(bb.min.y.toFixed(3)), maxY: Number(bb.max.y.toFixed(3)),
+        cx: Number(((bb.min.x + bb.max.x) * 0.5).toFixed(3)),
+        cz: Number(((bb.min.z + bb.max.z) * 0.5).toFixed(3))
+      };
+    })() : null
+  };
+  return out;
+};
+window.__setView = function (tx, ty, tz, dist, yaw, pitch) {
+  setView(tx, ty, tz, dist, yaw, pitch, true);
+  updateCamera();
+};
+window.__hitAt = function (x, y, z, times) {
+  var n = times || 1;
+  var p = new THREE.Vector3(x, y, z);
+  for (var i = 0; i < n; i++) {
+    lastHit = 0;
+    hit(p);
+  }
+};
+window.__carveToSpindle = function () {
+  for (var s = 0; s < NUM_SECTORS; s++) sectorProgress[s] = NUM_LAYERS;
+  syncRadialVisuals();
+  updateStageInfo();
+};
+window.__triggerFall = function () {
+  for (var s = 0; s < NUM_SECTORS; s++) sectorProgress[s] = NUM_LAYERS;
+  syncRadialVisuals();
+  updateStageInfo();
+  startFall();
+};
 
 // ---------- инициализация ----------
 function init() {
@@ -110,7 +167,7 @@ function init() {
 
   scene = new THREE.Scene();
   scene.background = new THREE.Color(0x141a20);
-  scene.fog = new THREE.Fog(0x141a20, 70, 190);
+  scene.fog = new THREE.Fog(0x141a20, 75, 195);
 
   camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 600);
   clock = new THREE.Clock();
@@ -142,6 +199,15 @@ function init() {
   upperGroup.position.set(0, BREAK_Y, 0);
   treeGroup.add(upperGroup);
 
+  // Кольцо-индикатор точки удара на коре
+  var ringGeo = new THREE.RingGeometry(0.28, 0.42, 24);
+  var ringMat = new THREE.MeshBasicMaterial({
+    color: 0x86e0a8, side: THREE.DoubleSide, transparent: true, opacity: 0.78, depthTest: false
+  });
+  targetMarker = new THREE.Mesh(ringGeo, ringMat);
+  targetMarker.visible = false;
+  scene.add(targetMarker);
+
   elHud = document.getElementById('hud');
   elStage = document.getElementById('stageInfo');
   elBig = document.getElementById('bigtext');
@@ -154,7 +220,7 @@ function init() {
   updateCamera();
 
   loadAll().then(function () {
-    setStatus('готово — V-пробка + 5-узловые персонажи + пень 1.8 м');
+    setStatus('готово — руби ствол с любой стороны 360°!');
   }).catch(function (e) {
     if (elLog) elLog.textContent = 'Ошибка загрузки: ' + e.message;
     setStatus('ошибка загрузки');
@@ -164,12 +230,16 @@ function init() {
 }
 
 function loadAll() {
-  var keys = ['trunk_base', 'trunk_base_vplug', 'trunk_lower', 'trunk_upper',
-              'trunk_mid', 'trunk_top', 'canopy_cluster', 'chip_debris',
-              'wizard_sit', 'beaver_01', 'stump_seat', 'campfire'];
-  var names = ['ствол', 'V-пробка', 'пень 1.8 м', 'верх ствола',
-               'секция', 'верхушка', 'крона', 'щепка',
-               'гном (5 узлов)', 'бобёр (5 узлов)', 'колода', 'костёр'];
+  var keys = [
+    'trunk_stump_base', 'trunk_chop_ring', 'trunk_upper_tall',
+    'trunk_mid', 'trunk_top', 'canopy_cluster', 'chip_debris',
+    'wizard_sit', 'beaver_01', 'stump_seat', 'campfire'
+  ];
+  var names = [
+    'пень и корни', 'кольцо рубки 360°', 'верх основания',
+    'секция ствола', 'верхушка', 'крона', 'щепка',
+    'гном (5 узлов)', 'бобёр (5 узлов)', 'колода', 'костёр'
+  ];
   var seq = Promise.resolve(), done = 0;
   keys.forEach(function (k, i) {
     seq = seq.then(function () {
@@ -181,31 +251,39 @@ function loadAll() {
 }
 
 function buildScene() {
-  // 1) Целый ствол (до первого удара) и 2-узловой V-plug ствол (надруб смотрит в +Z на игрока)
-  trunkIntact = trunkVariants['trunk_base'];
-  trunkIntact.visible = true;
-  treeGroup.add(trunkIntact);
+  // 1) Нижний пень с 8 тёмно-корыми корнями (0..1.25 м) — всегда стоит в земле
+  trunkStumpBase = trunkVariants['trunk_stump_base'];
+  trunkStumpBase.visible = true;
+  treeGroup.add(trunkStumpBase);
 
-  trunkVPlug = trunkVariants['trunk_base_vplug'];
-  trunkVPlug.visible = false;
-  trunkVPlug.traverse(function (o) {
-    if (o.name === 'trunk_plug') {
-      vplugNode = o;
-      vplugBaseZ = o.position.z;
+  // 2) Кольцо круговой рубки 360° (1.25..2.35 м): 48 выбиваемых кусков + тонкая шпилька в центре
+  trunkChopRing = trunkVariants['trunk_chop_ring'];
+  trunkChopRing.visible = true;
+  trunkChopRing.traverse(function (o) {
+    if (!o.name) return;
+    if (o.name === 'trunk_spindle') {
+      spindleNode = o;
+      return;
+    }
+    var m = /^sec_(\d+)_(\d+)$/.exec(o.name);
+    if (m) {
+      var s = parseInt(m[1], 10);
+      var l = parseInt(m[2], 10);
+      if (s >= 0 && s < NUM_SECTORS && l >= 0 && l < NUM_LAYERS) {
+        sectorNodes[s][l] = o;
+        if (l === 0) {
+          sectorCenters[s] = { x: o.position.x, z: o.position.z };
+        }
+      }
     }
   });
-  treeGroup.add(trunkVPlug);
+  treeGroup.add(trunkChopRing);
 
-  // 2) Реальный разделённый ствол для чистого падения на высоте груди (1.80 м):
-  //    trunk_lower остаётся в земле, trunk_upper падает вместе с mid/top/canopy!
-  trunkLowerMesh = trunkVariants['trunk_lower'];
-  trunkLowerMesh.visible = false;
-  treeGroup.add(trunkLowerMesh);
-
-  trunkUpperMesh = trunkVariants['trunk_upper'];
-  trunkUpperMesh.position.set(0, 0, 0); // upperGroup уже стоит на Y = BREAK_Y = 1.80 м
-  trunkUpperMesh.visible = false;
-  upperGroup.add(trunkUpperMesh);
+  // 3) Падающая верхняя сборка (Y = 2.35..23 м + 4 кроны), вращается вокруг BREAK_Y = 1.80 м
+  trunkUpperTall = trunkVariants['trunk_upper_tall'];
+  trunkUpperTall.position.set(0, CHOP_TOP_Y - BREAK_Y, 0);
+  trunkUpperTall.visible = true;
+  upperGroup.add(trunkUpperTall);
 
   addUpper(trunkVariants['trunk_mid'], 0, 8, 0, 0, 1);
   addUpper(trunkVariants['trunk_top'], 0, 16, 0, 0, 1);
@@ -220,16 +298,15 @@ function buildScene() {
     addUpper(trunkVariants['canopy_cluster'].clone(true), p[0], p[1], p[2], p[3], p[4]);
   });
 
-  // 3) Персонажи с отдельными анимируемыми узлами (голова, лапы, хвост, посох)
+  // 4) Колода-стул (ровно scale 1.0, высота 0.45 м) и сидящий гном (сиденье 0.44 м, посох на земле Y=0)
   var stump = trunkVariants['stump_seat'];
   stumpSeat = stump;
-  stump.scale.multiplyScalar(0.78);
   stump.position.set(-9.6, 0, 1.2);
   stump.rotation.y = 0.5;
   scene.add(stump);
 
   wizard = trunkVariants['wizard_sit'];
-  wizard.position.set(-9.6, 0.13, 1.2);
+  wizard.position.set(-9.6, 0, 1.2);
   wizard.rotation.y = faceTo(wizard.position, new THREE.Vector3(0, 0, 0));
   wizard.traverse(function (o) {
     if (o.name && o.name.indexOf('wizard_') === 0) wizardParts[o.name] = o;
@@ -248,9 +325,9 @@ function buildScene() {
   fire.position.set(-12.5, 0, 5.5);
   scene.add(fire);
 
-  // 4) Пул реальных 3D-щепок chip_debris (до 40 шт.)
+  // 5) Пул реальных 3D-щепок chip_debris (до 48 шт.)
   var chipTemplate = trunkVariants['chip_debris'];
-  for (var i = 0; i < 40; i++) {
+  for (var i = 0; i < 48; i++) {
     var m = chipTemplate ? chipTemplate.clone(true) : new THREE.Mesh(
       new THREE.BoxGeometry(0.13, 0.09, 0.16),
       new THREE.MeshStandardMaterial({ color: pick(RGBA.cut), roughness: 0.95 })
@@ -259,7 +336,8 @@ function buildScene() {
     scene.add(m);
     chipPool.push(m);
   }
-  updateStage();
+
+  syncRadialVisuals();
   updateStageInfo();
 }
 
@@ -275,6 +353,72 @@ function faceTo(from, to) {
   return Math.atan2(-(to.x - from.x), -(to.z - from.z));
 }
 
+function isObjectTrulyVisible(obj) {
+  var cur = obj;
+  while (cur) {
+    if (!cur.visible) return false;
+    cur = cur.parent;
+  }
+  return true;
+}
+
+// ---------- поиск сектора по координатам удара (360°) ----------
+function cameraFacingHitPoint() {
+  // Точка на стороне ствола, обращённой к текущей камере
+  var dx = Math.sin(camYaw);
+  var dz = Math.cos(camYaw);
+  return new THREE.Vector3(dx * 2.32, BREAK_Y, dz * 2.32);
+}
+
+function findBestSectorForPoint(px, pz) {
+  var best = -1;
+  var bestDist = Infinity;
+  for (var s = 0; s < NUM_SECTORS; s++) {
+    if (sectorProgress[s] >= NUM_LAYERS - 1e-4) continue;
+    var c = sectorCenters[s];
+    var dx = px - c.x;
+    var dz = pz - c.z;
+    var d2 = dx * dx + dz * dz;
+    if (d2 < bestDist) {
+      bestDist = d2;
+      best = s;
+    }
+  }
+  return best;
+}
+
+function syncRadialVisuals() {
+  var removed = 0;
+  var totalProg = 0;
+  for (var s = 0; s < NUM_SECTORS; s++) {
+    var prog = Math.max(0, Math.min(NUM_LAYERS, sectorProgress[s]));
+    sectorProgress[s] = prog;
+    totalProg += prog;
+    var layersGone = Math.floor(prog + 1e-5);
+    removed += layersGone;
+    for (var l = 0; l < NUM_LAYERS; l++) {
+      var node = sectorNodes[s][l];
+      if (node) node.visible = (l >= layersGone);
+    }
+  }
+  removedChunks = removed;
+  damage = clamp01(totalProg / TOTAL_CHUNKS);
+  if (spindleNode) {
+    spindleNode.visible = (phase !== 'fall' && phase !== 'landed');
+  }
+}
+
+function placeTargetMarker(point) {
+  if (!targetMarker) return;
+  var dir = new THREE.Vector3(point.x, 0, point.z);
+  if (dir.lengthSq() < 0.001) dir.set(0, 0, 1);
+  dir.normalize();
+  var clampedY = Math.max(1.30, Math.min(2.30, point.y));
+  targetMarker.position.set(point.x + dir.x * 0.08, clampedY, point.z + dir.z * 0.08);
+  targetMarker.lookAt(targetMarker.position.clone().add(dir));
+  targetMarker.visible = true;
+}
+
 // ---------- удары ----------
 function hit(point) {
   if (phase !== 'idle') return;
@@ -282,31 +426,68 @@ function hit(point) {
   if (now - lastHit < 45) return;
   lastHit = now;
 
-  damage = Math.min(1, damage + S.hitDamage);
-  shakeT = Math.min(1, shakeT + 0.55);
-  if (point) chopPoint.copy(point);
+  var p = point ? point.clone() : cameraFacingHitPoint();
+  chopPoint.copy(p);
 
-  for (var i = 0; i < S.chipCount; i++) spawnChip(chopPoint);
-  floatNumber('+' + Math.round(1 + damage * 40), chopPoint);
-  updateStage();
+  var flat = new THREE.Vector3(p.x, 0, p.z);
+  if (flat.lengthSq() > 0.001) {
+    lastHitDir.copy(flat.normalize());
+  }
+
+  var s = findBestSectorForPoint(p.x, p.z);
+  if (s < 0) {
+    startFall();
+    return;
+  }
+
+  var prevLayers = Math.floor(sectorProgress[s] + 1e-5);
+  var step = Math.max(0.20, S.hitDamage * TOTAL_CHUNKS);
+  sectorProgress[s] = Math.min(NUM_LAYERS, sectorProgress[s] + step);
+  var newLayers = Math.floor(sectorProgress[s] + 1e-5);
+
+  syncRadialVisuals();
+  shakeT = Math.min(1, shakeT + (newLayers > prevLayers ? 0.75 : 0.42));
+
+  // Щепки летят от точки удара наружу по нормали этой стороны ствола
+  var outDir = lastHitDir.clone();
+  for (var i = 0; i < S.chipCount; i++) spawnChip(p, outDir);
+
+  if (newLayers > prevLayers) {
+    // Выбит очередной кусок древесины — крупный выброс щепок и пыли!
+    for (var j = 0; j < 7; j++) spawnChip(p, outDir);
+    for (var d = 0; d < 3; d++) spawnDust(p);
+    var layerLabel = newLayers === 1 ? 'кора!' : (newLayers === NUM_LAYERS ? 'до шпильки!' : 'глубже!');
+    floatNumber(layerLabel, p);
+    setStatus('сектор ' + (s + 1) + '/12 · слой ' + newLayers + '/' + NUM_LAYERS);
+  } else {
+    floatNumber('+' + Math.round(1 + damage * 35), p);
+  }
+
   updateStageInfo();
 
-  if (damage >= 1) startFall();
+  if (removedChunks >= TOTAL_CHUNKS) {
+    startFall();
+  }
 }
 
-function spawnChip(p) {
+function spawnChip(p, radialDir) {
   var m = null;
   for (var i = 0; i < chipPool.length; i++) { if (!chipPool[i].visible) { m = chipPool[i]; break; } }
   if (!m) m = chipPool[0];
   m.visible = true;
   m.position.copy(p).add(new THREE.Vector3(
-    (Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.5));
+    (Math.random() - 0.5) * 0.42, (Math.random() - 0.5) * 0.42, (Math.random() - 0.5) * 0.42));
   m.scale.setScalar(S.chipSize * (0.7 + Math.random() * 0.8));
   m.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
+  var out = radialDir ? radialDir : new THREE.Vector3(0, 0, 1);
+  var spd = 2.6 + Math.random() * 3.4;
   m.userData.v = new THREE.Vector3(
-    (Math.random() - 0.5) * 5, 1.8 + Math.random() * 4, 2.0 + Math.random() * 3.5);
+    out.x * spd + (Math.random() - 0.5) * 3.2,
+    2.0 + Math.random() * 3.8,
+    out.z * spd + (Math.random() - 0.5) * 3.2
+  );
   m.userData.spin = new THREE.Vector3(
-    (Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8);
+    (Math.random() - 0.5) * 9, (Math.random() - 0.5) * 9, (Math.random() - 0.5) * 9);
   m.userData.life = 1.0;
   chips.push(m);
 }
@@ -327,76 +508,99 @@ function updateChips(dt) {
   }
 }
 
-function updateStage() {
-  var fallingMode = (phase === 'fall' || phase === 'landed');
-  var showCut = damage > 0.002;
-  if (trunkIntact) trunkIntact.visible = (!fallingMode && !showCut);
-  if (trunkVPlug) trunkVPlug.visible = (!fallingMode && showCut);
-  if (trunkLowerMesh) trunkLowerMesh.visible = fallingMode;
-  if (trunkUpperMesh) trunkUpperMesh.visible = fallingMode;
-
-  if (vplugNode) {
-    vplugNode.position.z = vplugBaseZ - damage * VPLUG_MAX_SLIDE;
-  }
-  stageName = fallingMode ? 'trunk_lower+upper' : (showCut ? 'vplug_' + Math.round(damage * 100) + '%' : 'trunk_base');
-}
-
 function updateStageInfo() {
   if (!elStage) return;
-  var n = damage < 0.02 ? 'целое'
-        : 'V-надруб ' + Math.min(10, Math.max(1, Math.ceil(damage * 10))) + '/10';
-  var extra = phase === 'idle' ? '' : '  ·  ' + phase;
-  elStage.textContent = 'повреждение ' + Math.round(damage * 100) + '%  ·  ' + n + extra;
+  var stateText;
+  if (phase === 'fall') stateText = 'шпилька сломалась — падает!';
+  else if (phase === 'landed') stateText = 'дерево срублено!';
+  else if (phase === 'lean') stateText = 'держится на шпильке…';
+  else if (removedChunks === 0) stateText = 'целое · тапай по любой стороне';
+  else if (removedChunks >= TOTAL_CHUNKS - 4) stateText = 'почти одна шпилька!';
+  else stateText = 'круговая рубка ' + Math.round(damage * 100) + '%';
+  elStage.textContent = 'вырублено ' + removedChunks + '/' + TOTAL_CHUNKS + '  ·  ' + stateText;
 }
 
-// ---------- падение: фазы ----------
+// ---------- падение: шпилька -> хруст -> падение от последнего удара ----------
+function computeFallDirection() {
+  // Падает в сторону, противоположную последнему удару (или в +X если направление нулевое)
+  var d = new THREE.Vector3(-lastHitDir.x, 0, -lastHitDir.z);
+  if (d.lengthSq() < 0.001) d.set(1, 0, 0);
+  d.normalize();
+  fallDir.copy(d);
+  // Ось вращения = up × fallDir = (0,1,0) × (fx,0,fz) = (fz, 0, -fx)
+  fallAxis.set(fallDir.z, 0, -fallDir.x).normalize();
+}
+
 function startFall() {
   if (phase !== 'idle') return;
+  if (targetMarker) targetMarker.visible = false;
+  computeFallDirection();
   phase = 'lean';
   phaseStart = performance.now();
+  syncRadialVisuals();
+  updateStageInfo();
   hideBubble();
-  say('Держись!');
-  setStatus('фаза: крен (срез ровно на 1.80 м)');
+  say('Шпилька трещит — держись!');
+  setStatus('фаза: стоит на тонкой шпильке…');
 }
 
 function beginFalling() {
   phase = 'fall';
   fallStart = performance.now();
-  updateStage(); // мгновенно переключаем на trunk_lower (пень) + trunk_upper (падающий ствол)
-  setStatus('фаза: падение с пня 1.80 м');
+  syncRadialVisuals(); // скрываем сломанную шпильку!
+  updateStageInfo();
+  // Взрыв щепок и пыли от ломающейся шпильки
+  var snapPos = new THREE.Vector3(0, BREAK_Y, 0);
+  for (var i = 0; i < 14; i++) {
+    var ang = Math.random() * Math.PI * 2;
+    spawnChip(snapPos, new THREE.Vector3(Math.cos(ang), 0, Math.sin(ang)));
+  }
+  for (var j = 0; j < 8; j++) spawnDust(snapPos);
+  setStatus('фаза: хруст шпильки — падение!');
 }
 
 function landTree() {
   phase = 'landed';
   phaseStart = performance.now();
   landShake = 1;
-  camGoal.dist = 90;
-  camGoal.ty = 9;
-  camGoal.tx = 8;
+  camGoal.dist = 80;
+  camGoal.ty = 6.5;
+  camGoal.tx = fallDir.x * 7;
+  camGoal.tz = fallDir.z * 7;
   showBigText('ДЕРЕВО СРУБЛЕНО!');
+  updateStageInfo();
   setStatus('фаза: удар о землю');
-  for (var i = 0; i < 26; i++) spawnDust(new THREE.Vector3(7 + Math.random() * 14, 0.4, (Math.random() - 0.5) * 10));
-  for (var j = 0; j < 10; j++) spawnDust(new THREE.Vector3((Math.random() - 0.5) * 3, 0.35, (Math.random() - 0.5) * 3));
+  for (var i = 0; i < 26; i++) {
+    var dist = 5 + Math.random() * 16;
+    var side = (Math.random() - 0.5) * 9;
+    spawnDust(new THREE.Vector3(
+      fallDir.x * dist - fallDir.z * side,
+      0.4,
+      fallDir.z * dist + fallDir.x * side
+    ));
+  }
   for (var k = 0; k < 4; k++) {
     var geo = new THREE.BoxGeometry(0.9, 0.45, 0.6);
     var mat = new THREE.MeshStandardMaterial({ color: pick(RGBA.bark), roughness: 1 });
     var m = new THREE.Mesh(geo, mat);
-    m.position.set(1.5 + Math.random() * 4, 0.22, (Math.random() - 0.5) * 4.5);
+    var d2 = 2.0 + Math.random() * 4.5;
+    var s2 = (Math.random() - 0.5) * 4.5;
+    m.position.set(fallDir.x * d2 - fallDir.z * s2, 0.22, fallDir.z * d2 + fallDir.x * s2);
     m.rotation.set(Math.random() * 0.3, Math.random() * 6, Math.random() * 0.3);
     scene.add(m);
     logs.push(m);
   }
-  say('Вот теперь ты лесоруб.');
+  say('Вот теперь ты настоящий лесоруб.');
 }
 
 function spawnDust(pos) {
-  var geo = new THREE.SphereGeometry(0.22, 6, 5);
-  var mat = new THREE.MeshBasicMaterial({ color: 0xcdbfa4, transparent: true, opacity: 0.32 });
+  var geo = new THREE.SphereGeometry(0.24, 6, 5);
+  var mat = new THREE.MeshBasicMaterial({ color: 0xcdbfa4, transparent: true, opacity: 0.34 });
   var m = new THREE.Mesh(geo, mat);
   m.position.copy(pos);
   m.userData.life = 1.4;
   m.userData.v = new THREE.Vector3(
-    (Math.random() - 0.5) * 5, 0.8 + Math.random() * 2.2, (Math.random() - 0.5) * 5);
+    (Math.random() - 0.5) * 4.5, 0.8 + Math.random() * 2.2, (Math.random() - 0.5) * 4.5);
   scene.add(m);
   dust.push(m);
 }
@@ -408,7 +612,7 @@ function updateDust(dt) {
     d.position.addScaledVector(d.userData.v, dt);
     d.userData.v.multiplyScalar(0.95);
     d.scale.multiplyScalar(1 + dt * 1.6);
-    d.material.opacity = Math.max(0, d.userData.life / 1.4) * 0.32;
+    d.material.opacity = Math.max(0, d.userData.life / 1.4) * 0.34;
     if (d.userData.life <= 0) { scene.remove(d); dust.splice(i, 1); }
   }
 }
@@ -418,24 +622,28 @@ function resetAll() {
   phaseStart = 0;
   fallStart = 0;
   damage = 0;
+  removedChunks = 0;
   shakeT = 0;
   landShake = 0;
-  treeGroup.rotation.set(0, 0, 0);
-  upperGroup.rotation.set(0, 0, 0);
+  for (var s = 0; s < NUM_SECTORS; s++) sectorProgress[s] = 0;
+  treeGroup.quaternion.identity();
+  upperGroup.quaternion.identity();
   upperGroup.position.set(0, BREAK_Y, 0);
-  camGoal.ty = 9;
+  if (targetMarker) targetMarker.visible = false;
   camGoal.tx = 0;
-  camGoal.dist = 46;
+  camGoal.ty = 7.5;
+  camGoal.tz = 0;
+  camGoal.dist = 38;
   chips.forEach(function (c) { c.visible = false; });
   chips.length = 0;
   dust.forEach(function (d) { scene.remove(d); });
   dust.length = 0;
   logs.forEach(function (l) { scene.remove(l); });
   logs.length = 0;
-  updateStage();
+  syncRadialVisuals();
   updateStageInfo();
   hideBigText();
-  setStatus('сброшено');
+  setStatus('сброшено — руби с любой стороны!');
 }
 
 // ---------- всплывающие цифры и реплики ----------
@@ -458,13 +666,13 @@ function say(text) {
   elBubble.textContent = text;
   elBubble.style.display = 'block';
   if (bubbleTimer) clearTimeout(bubbleTimer);
-  bubbleTimer = setTimeout(hideBubble, 3000);
+  bubbleTimer = setTimeout(hideBubble, 3200);
   placeBubble();
 }
 function placeBubble() {
   if (!elBubble || !wizard || elBubble.style.display === 'none') return;
   var p = wizard.position.clone();
-  p.y += 1.7;
+  p.y += 2.05;
   var v = p.project(camera);
   elBubble.style.left = ((v.x * 0.5 + 0.5) * window.innerWidth) + 'px';
   elBubble.style.top = ((-v.y * 0.5 + 0.5) * window.innerHeight) + 'px';
@@ -504,20 +712,52 @@ function bindUI() {
     });
   }
 
-  document.getElementById('btnHit').addEventListener('click', function () { hit(chopPoint); });
+  document.getElementById('btnHit').addEventListener('click', function () {
+    hit(cameraFacingHitPoint());
+  });
   document.getElementById('btnHold').addEventListener('click', function () {
     if (chopTimer) return;
-    chopTimer = setInterval(function () { hit(chopPoint); }, 1000 / S.rate);
+    chopTimer = setInterval(function () { hit(cameraFacingHitPoint()); }, 1000 / S.rate);
     setTimeout(function () { clearInterval(chopTimer); chopTimer = null; }, 3000);
-    setStatus('держим 3 секунды…');
+    setStatus('рубим сторону перед камерой 3 с…');
   });
   document.getElementById('btnStage').addEventListener('click', function () {
-    damage = Math.min(1, damage + 0.12);
-    updateStage(); updateStageInfo();
-    if (damage >= 1) startFall();
+    if (phase !== 'idle') return;
+    // Вырубаем по 6 кусков за нажатие вокруг стороны перед камерой;
+    // предпоследнее нажатие оставляет 47/48 — можно спокойно покрутить камеру и разглядеть тонкую шпильку!
+    var p = cameraFacingHitPoint();
+    lastHitDir.set(p.x, 0, p.z).normalize();
+    if (removedChunks >= TOTAL_CHUNKS - 1) {
+      for (var s = 0; s < NUM_SECTORS; s++) sectorProgress[s] = NUM_LAYERS;
+      syncRadialVisuals();
+      updateStageInfo();
+      startFall();
+      return;
+    }
+    var budget = Math.min(6, (TOTAL_CHUNKS - 1) - removedChunks);
+    for (var k = 0; k < budget; k++) {
+      var idx = findBestSectorForPoint(p.x, p.z);
+      if (idx < 0) break;
+      sectorProgress[idx] = Math.min(NUM_LAYERS, Math.floor(sectorProgress[idx] + 1e-5) + 1);
+      var c = sectorCenters[idx];
+      var out = new THREE.Vector3(c.x, 0, c.z).normalize();
+      spawnChip(new THREE.Vector3(c.x, BREAK_Y, c.z), out);
+    }
+    shakeT = Math.min(1, shakeT + 0.65);
+    syncRadialVisuals();
+    updateStageInfo();
+    if (removedChunks === TOTAL_CHUNKS - 1) {
+      setStatus('почти одна шпилька — покрути камеру, ещё удар и упадёт!');
+    }
   });
   document.getElementById('btnFall').addEventListener('click', function () {
-    damage = 1; updateStage(); updateStageInfo(); startFall();
+    if (phase !== 'idle') return;
+    var p = cameraFacingHitPoint();
+    lastHitDir.set(p.x, 0, p.z).normalize();
+    for (var s = 0; s < NUM_SECTORS; s++) sectorProgress[s] = NUM_LAYERS;
+    syncRadialVisuals();
+    updateStageInfo();
+    startFall();
   });
   document.getElementById('btnReset').addEventListener('click', resetAll);
   document.getElementById('btnSay').addEventListener('click', function () {
@@ -526,7 +766,7 @@ function bindUI() {
   });
   document.getElementById('btnBeaver').addEventListener('click', function () {
     if (beaver) beaver.userData.animOff = !beaver.userData.animOff;
-    setStatus(beaver && beaver.userData.animOff ? 'бобёр стоит' : 'бобёр качается');
+    setStatus(beaver && beaver.userData.animOff ? 'бобёр стоит' : 'бобёр грызёт');
   });
   var btnSlow = document.getElementById('btnSlow');
   if (btnSlow) btnSlow.addEventListener('click', function () {
@@ -539,17 +779,21 @@ function bindUI() {
     document.getElementById('panel').classList.toggle('open');
   });
   document.getElementById('camTree').addEventListener('click', function () {
-    if (phase === 'landed') {          // упавшее дерево длиннее — отъезжаем дальше
-      setView(8, 9, 0, 92, 0.38, 0.13, true); setStatus('обзор · дерево лежит');
+    if (phase === 'landed') {
+      setView(fallDir.x * 7, 6.5, fallDir.z * 7, 80, camYaw, 0.16, true);
+      setStatus('обзор · дерево лежит');
     } else {
-      setView(0, 9, 0, 46, 0.38, 0.13, true); setStatus('обзор');
+      setView(0, 2.2, 0, 14, camYaw, 0.18, true);
+      setStatus('зона рубки 360° (крути и тапай!)');
     }
   });
   document.getElementById('camChars').addEventListener('click', function () {
-    setView(-9.6, 0.85, 1.2, 4.6, 0.80, 0.30, true); setStatus('персонажи (вид сбоку)');
+    setView(-9.6, 0.52, 1.2, 4.3, 1.05, 0.15, true);
+    setStatus('гном на пне + посох на земле');
   });
   document.getElementById('camBeaver').addEventListener('click', function () {
-    setView(-8.9, 0.4, -1.6, 2.9, 0.80, 0.18, true); setStatus('бобёр крупно');
+    setView(-8.9, 0.4, -1.6, 2.9, 0.80, 0.18, true);
+    setStatus('бобёр крупно');
   });
 }
 
@@ -557,23 +801,37 @@ function showJson() {
   elLog.textContent = JSON.stringify({
     shake: S.shake, tilt: S.tilt, fallTime: S.fallTime,
     leanTime: S.leanTime, bobPeriod: S.bobPeriod,
-    rate: S.rate, chipSize: S.chipSize
+    rate: S.rate, chipSize: S.chipSize, hitDamage: S.hitDamage
   });
 }
 
-// ---------- камера и мышь ----------
+// ---------- камера и ввод (тап по стволу = рубка именно этой стороны!) ----------
 function setView(tx, ty, tz, dist, yaw, pitch, snap) {
   camGoal.tx = tx; camGoal.ty = ty; camGoal.tz = tz;
   camGoal.dist = dist; camGoal.yaw = yaw; camGoal.pitch = pitch;
-  if (snap) {                       // кнопки камеры переключают сразу, без полёта
+  if (snap) {
     camTarget.set(tx, ty, tz);
     camDist = dist; camYaw = yaw; camPitch = pitch;
   }
 }
 
+function raycastVisibleTree(raycaster, clientX, clientY) {
+  var ndc = new THREE.Vector2(
+    (clientX / window.innerWidth) * 2 - 1,
+    -(clientY / window.innerHeight) * 2 + 1
+  );
+  raycaster.setFromCamera(ndc, camera);
+  var rawHits = raycaster.intersectObjects(treeGroup.children, true);
+  for (var i = 0; i < rawHits.length; i++) {
+    if (isObjectTrulyVisible(rawHits[i].object)) {
+      return rawHits[i];
+    }
+  }
+  return null;
+}
+
 function bindPointer() {
   var raycaster = new THREE.Raycaster();
-  var ndc = new THREE.Vector2();
 
   canvas.addEventListener('pointerdown', function (e) {
     pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
@@ -581,13 +839,11 @@ function bindPointer() {
     if (count === 2) { pinchStart = pinchDist(); pinchDist0 = camDist; chopMode = false; stopChop(); return; }
     if (count > 2) return;
 
-    ndc.x = (e.clientX / window.innerWidth) * 2 - 1;
-    ndc.y = -(e.clientY / window.innerHeight) * 2 + 1;
-    raycaster.setFromCamera(ndc, camera);
-    var hits = raycaster.intersectObjects(treeGroup.children, true);
-    if (hits.length && phase === 'idle') {
+    var firstHit = raycastVisibleTree(raycaster, e.clientX, e.clientY);
+    if (firstHit && phase === 'idle') {
       chopMode = true;
-      chopPoint.copy(hits[0].point);
+      chopPoint.copy(firstHit.point);
+      placeTargetMarker(chopPoint);
       hit(chopPoint);
       startChop();
     } else {
@@ -603,17 +859,23 @@ function bindPointer() {
     p.x = e.clientX; p.y = e.clientY;
     if (Object.keys(pointers).length === 2) {
       var d = pinchDist();
-      if (pinchStart > 0) camDist = Math.max(8, Math.min(120, pinchDist0 * (pinchStart / d)));
+      if (pinchStart > 0) camDist = Math.max(3.5, Math.min(120, pinchDist0 * (pinchStart / d)));
       camGoal.dist = camDist;
       updateCamera();
       return;
     }
-    if (!chopMode) {
-      camGoal.yaw += dx * 0.006;
-      camGoal.pitch = Math.max(-0.2, Math.min(1.05, camGoal.pitch + dy * 0.004));
-      camYaw = camGoal.yaw; camPitch = camGoal.pitch;
-      updateCamera();
+    if (chopMode && phase === 'idle') {
+      var movedHit = raycastVisibleTree(raycaster, e.clientX, e.clientY);
+      if (movedHit) {
+        chopPoint.copy(movedHit.point);
+        placeTargetMarker(chopPoint);
+      }
+      return;
     }
+    camGoal.yaw += dx * 0.006;
+    camGoal.pitch = Math.max(-0.15, Math.min(1.05, camGoal.pitch + dy * 0.004));
+    camYaw = camGoal.yaw; camPitch = camGoal.pitch;
+    updateCamera();
   });
 
   function endPointer(e) {
@@ -625,7 +887,7 @@ function bindPointer() {
   canvas.addEventListener('pointerleave', endPointer);
   canvas.addEventListener('wheel', function (e) {
     e.preventDefault();
-    camGoal.dist = Math.max(8, Math.min(120, camGoal.dist + e.deltaY * 0.03));
+    camGoal.dist = Math.max(3.5, Math.min(120, camGoal.dist + e.deltaY * 0.025));
     camDist = camGoal.dist;
     updateCamera();
   }, { passive: false });
@@ -645,13 +907,14 @@ function startChop() {
 function stopChop() {
   if (chopTimer) { clearInterval(chopTimer); chopTimer = null; }
   chopMode = false;
+  if (targetMarker) targetMarker.visible = false;
 }
 
 function updateCamera() {
   var x = Math.sin(camYaw) * Math.cos(camPitch) * camDist;
   var z = Math.cos(camYaw) * Math.cos(camPitch) * camDist;
   var y = camTarget.y + Math.sin(camPitch) * camDist;
-  camera.position.set(camTarget.x + x, Math.max(1.2, y), camTarget.z + z);
+  camera.position.set(camTarget.x + x, Math.max(0.7, y), camTarget.z + z);
   camera.lookAt(camTarget);
 }
 
@@ -672,39 +935,61 @@ function animate() {
   camTarget.y = lerp(camTarget.y, camGoal.ty, k0);
   camTarget.z = lerp(camTarget.z, camGoal.tz, k0);
 
+  // пульсация маркера на коре
+  if (targetMarker && targetMarker.visible) {
+    var mp = 1 + 0.16 * Math.sin(performance.now() * 0.012);
+    targetMarker.scale.setScalar(mp);
+  }
+
   // фазы падения
   var slowK = S.slowmo ? 4 : 1;
   if (phase === 'lean') {
+    treeGroup.quaternion.slerp(new THREE.Quaternion(), Math.min(1, dt * 14));
     var kl = clamp01((performance.now() - phaseStart) / (S.leanTime * 1000 * slowK));
-    var lean = easeInQuad(kl) * 2.5; // лёгкий крен всего ствола в сторону надруба
-    treeGroup.rotation.z = -lean * Math.PI / 180;
-    // мелкая дрожь ствола
-    upperGroup.position.x = (Math.random() - 0.5) * 0.06 * kl;
+    var leanRad = easeInQuad(kl) * 4.0 * Math.PI / 180;
+    upperGroup.quaternion.setFromAxisAngle(fallAxis, leanRad);
+    // мелкая дрожь верха на тонкой шпильке
+    upperGroup.position.set(
+      (Math.random() - 0.5) * 0.07 * kl,
+      BREAK_Y,
+      (Math.random() - 0.5) * 0.07 * kl
+    );
     if (kl >= 1) { beginFalling(); }
   } else if (phase === 'fall') {
+    treeGroup.quaternion.slerp(new THREE.Quaternion(), Math.min(1, dt * 14));
     var kf = clamp01((performance.now() - fallStart) / (S.fallTime * 1000 * slowK));
-    // низ (ствол с корнями) возвращаем в вертикаль — он остаётся стоять
-    treeGroup.rotation.z = lerp(treeGroup.rotation.z, 0, Math.min(1, dt * 12));
-    var ang = 2.5 + 87.5 * easeInQuad(kf);   // до 90° — ствол ложится, а не висит
-    upperGroup.rotation.z = -ang * Math.PI / 180;
-    // комель сползает по пню вниз, иначе ствол висит в воздухе на высоте слома
+    var angRad = (4.0 + 86.0 * easeInQuad(kf)) * Math.PI / 180;
+    upperGroup.quaternion.setFromAxisAngle(fallAxis, angRad);
     var kd = easeInQuad(kf);
-    upperGroup.position.y = lerp(BREAK_Y, 2.55, kd);
-    upperGroup.position.x = lerp(0, 3.6, kd);
-    // камера следит за верхушкой
-    camGoal.ty = lerp(9, 4, kf);
+    upperGroup.position.set(
+      fallDir.x * 3.1 * kd,
+      lerp(BREAK_Y, 2.25, kd),
+      fallDir.z * 3.1 * kd
+    );
+    camGoal.ty = lerp(7.5, 4.5, kf);
     if (kf >= 1) { landTree(); }
   } else if (phase === 'landed') {
+    treeGroup.quaternion.slerp(new THREE.Quaternion(), Math.min(1, dt * 14));
     var ku = clamp01((performance.now() - phaseStart) / (600 * slowK));
-    treeGroup.rotation.z = lerp(treeGroup.rotation.z, 0, Math.min(1, dt * 12));
-    upperGroup.rotation.z = -(90 - Math.sin(ku * Math.PI) * 2.0) * Math.PI / 180;
-    upperGroup.position.y = lerp(upperGroup.position.y, 2.55, Math.min(1, dt * 6));
-    upperGroup.position.x = lerp(upperGroup.position.x, 3.6, Math.min(1, dt * 6));
+    var bounceRad = (90 - Math.sin(ku * Math.PI) * 2.2) * Math.PI / 180;
+    upperGroup.quaternion.setFromAxisAngle(fallAxis, bounceRad);
+    upperGroup.position.set(
+      lerp(upperGroup.position.x, fallDir.x * 3.1, Math.min(1, dt * 6)),
+      lerp(upperGroup.position.y, 2.25, Math.min(1, dt * 6)),
+      lerp(upperGroup.position.z, fallDir.z * 3.1, Math.min(1, dt * 6))
+    );
   } else {
-    var tiltDeg = S.tilt * damage;
-    shakeT = Math.max(0, shakeT - dt * 4.0);
-    var wobble = Math.sin(performance.now() * 0.02) * shakeT * 0.35;
-    treeGroup.rotation.z = -(tiltDeg + wobble) * Math.PI / 180;
+    shakeT = Math.max(0, shakeT - dt * 4.2);
+    var wobble = Math.sin(performance.now() * 0.022) * shakeT * 0.42;
+    var tiltDeg = S.tilt * Math.pow(damage, 2.2);
+    var tiltDir = new THREE.Vector3(-lastHitDir.x, 0, -lastHitDir.z);
+    if (tiltDir.lengthSq() < 0.001) tiltDir.set(1, 0, 0);
+    tiltDir.normalize();
+    var idleAxis = new THREE.Vector3(tiltDir.z, 0, -tiltDir.x).normalize();
+    // Во время рубки дрожит весь ствол целиком — шов на 2.35 м всегда герметичен!
+    treeGroup.quaternion.setFromAxisAngle(idleAxis, (tiltDeg + wobble) * Math.PI / 180);
+    upperGroup.quaternion.identity();
+    upperGroup.position.set(0, BREAK_Y, 0);
   }
 
   if (landShake > 0) landShake = Math.max(0, landShake - dt * 1.6);
@@ -714,7 +999,7 @@ function animate() {
     var wBody = beaverPhase * Math.PI * 2 / S.bobPeriod;
     beaver.rotation.x = Math.sin(wBody) * 0.08;
     if (beaverParts.beaver_head) {
-      beaverParts.beaver_head.rotation.x = Math.sin(wBody * 2.0) * 0.17; // ±10° вокруг шеи
+      beaverParts.beaver_head.rotation.x = Math.sin(wBody * 2.0) * 0.17;
     }
     if (beaverParts.beaver_arm_l) {
       beaverParts.beaver_arm_l.rotation.x = Math.sin(wBody * 2.6) * 0.24;
@@ -729,14 +1014,17 @@ function animate() {
     }
   }
 
+  // Гном: посох остаётся намертво на земле Y=0, двигается только голова + лёгкое дыхание тела
   if (wizard) {
     var nowMs = performance.now();
-    var s = 1 + Math.sin(nowMs * 0.0021) * 0.008;
-    wizard.scale.set(s, s, s);
     if (wizardParts.wizard_head) {
       var nod = nowMs < wizardNodEnd ? Math.sin(((wizardNodEnd - nowMs) / 400) * Math.PI) * 0.14 : 0;
       wizardParts.wizard_head.rotation.x = nod;
       wizardParts.wizard_head.rotation.y = Math.sin(nowMs * 0.0009) * 0.16;
+    }
+    if (wizardParts.wizard_body) {
+      var breath = 1 + Math.sin(nowMs * 0.0021) * 0.008;
+      wizardParts.wizard_body.scale.set(breath, 1, breath);
     }
   }
 
