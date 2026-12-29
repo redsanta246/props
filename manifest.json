@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-29T11:36:11+02:00",
+  "generated": "2026-12-29T11:38:04+02:00",
   "models": [
     {
       "name": "Основание ствола",
@@ -524,21 +524,6 @@
         0.62,
         0.54,
         2.27
-      ]
-    },
-    {
-      "name": "Бочка",
-      "file": "props/camp/redsanta246/barrel.glb",
-      "category": "camp",
-      "category_title": "Лагерь",
-      "author": "redsanta246",
-      "author_title": "redsanta246",
-      "tris": 552,
-      "size_kb": 62.6,
-      "dims_m": [
-        0.85,
-        1.2,
-        0.87
       ]
     }
   ]
