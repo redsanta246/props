@@ -216,6 +216,55 @@ TYPE_SPECS: List[Dict[str, Any]] = [
         "supports_count": True,
         "defaults": {"scale": 1.0, "noise": 0.35, "count": 7, "tilt": 0.0},
     },
+    # Batch F2 — акцентные элементы окружения фэнтези-леса
+    {
+        "id": "cave_burrow",
+        "label": "Нора под корнями",
+        "script": "make_nature_f2.py",
+        "category": "nature",
+        "supports_count": True,
+        "defaults": {"scale": 1.0, "noise": 0.35, "count": 4, "tilt": 0.0},
+    },
+    {
+        "id": "glow_flora",
+        "label": "Светящееся растение",
+        "script": "make_nature_f2.py",
+        "category": "nature",
+        "supports_count": True,
+        "defaults": {"scale": 1.0, "noise": 0.35, "count": 4, "tilt": 0.0},
+    },
+    {
+        "id": "berry_bush",
+        "label": "Куст с ягодами",
+        "script": "make_nature_f2.py",
+        "category": "nature",
+        "supports_count": True,
+        "defaults": {"scale": 1.0, "noise": 0.35, "count": 16, "tilt": 0.0},
+    },
+    {
+        "id": "reeds",
+        "label": "Камыш",
+        "script": "make_nature_f2.py",
+        "category": "nature",
+        "supports_count": True,
+        "defaults": {"scale": 1.0, "noise": 0.35, "count": 15, "tilt": 0.0},
+    },
+    {
+        "id": "stepping_stones",
+        "label": "Дорожка из камней",
+        "script": "make_nature_f2.py",
+        "category": "nature",
+        "supports_count": True,
+        "defaults": {"scale": 1.0, "noise": 0.35, "count": 6, "tilt": 0.0},
+    },
+    {
+        "id": "mushroom_ring",
+        "label": "Грибной круг",
+        "script": "make_nature_f2.py",
+        "category": "nature",
+        "supports_count": True,
+        "defaults": {"scale": 1.0, "noise": 0.35, "count": 8, "tilt": 0.0},
+    },
 ]
 
 TYPE_WHITELIST: Dict[str, Dict[str, Any]] = {spec["id"]: spec for spec in TYPE_SPECS}
@@ -226,6 +275,12 @@ for _base_id, _n_var in (
     ("stump_hollow", 3),
     ("tree_young", 3),
     ("anthill", 2),
+    ("cave_burrow", 2),
+    ("glow_flora", 3),
+    ("berry_bush", 3),
+    ("reeds", 3),
+    ("stepping_stones", 3),
+    ("mushroom_ring", 2),
 ):
     _base_spec = TYPE_WHITELIST[_base_id]
     for _vi in range(1, _n_var + 1):
