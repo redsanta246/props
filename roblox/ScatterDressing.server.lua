@@ -2,21 +2,16 @@
 ================================================================================
 ScatterDressing.server.lua — Процедурная расстановка декора для Roblox Studio
 ================================================================================
-
-Как вставить и запустить в Roblox Studio:
-1. В Explorer откройте ServerScriptService -> нажмите "+" -> вставьте Script.
-2. Переименуйте скрипт в ScatterDressing и полностью вставьте этот код.
-3. Импортируйте .glb модели (File -> Import 3D, Scale Unit = Meter) и разложите
-   их в ReplicatedStorage по путям, указанным в CONFIG.entries
-   (например: ReplicatedStorage/Props/Nature/grass_tuft),
-   либо укажите в поле model числовой AssetId / строку "rbxassetid://123456".
-4. Пометьте главные объекты сцены (главное дерево, лагерь, магазин, NPC),
-   которые нельзя трогать, именем "Hero" или тегом "Hero" (Tag Editor).
-5. Настройте CONFIG.center (основание главного дерева) и CONFIG.exclusion_zones
-   под вашу карту.
-6. При необходимости зафиксировать раскладку заранее добавьте в Workspace
-   числовой атрибут WorldSeed; если его нет, сервер сгенерирует его сам,
-   и все клиенты получат одинаковый сид сессии.
+Обновлено под проект «Гигантское дерево»:
+  1. Пропорциональные квоты по записям + подробный отчёт «запрошено / поставлено»
+     (последние записи не обнуляются при упирании в max_instances).
+  2. Масштабирование строго через Model:ScaleTo (одиночные MeshPart/BasePart
+     оборачиваются в Model, чтобы не ломать габариты).
+  3. CastShadow = false для лёгкой растительности (трава, цветы, листья, камыш,
+     папоротник, грибы) — стабильные 30+ FPS на телефоне.
+  4. Вершинные цвета GLB сохраняются неискажёнными (apply_palette_tint = false).
+  5. Точные exclusion_zones из sborka-sceny-roblox.md (метры -> студы).
+  6. Автоподхват всех вариаций E2 (rock_small_02..05, grass_tuft_02..05 и т.д.).
 ================================================================================
 ]]
 
@@ -24,6 +19,8 @@ local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
 local InsertService = game:GetService("InsertService")
+
+local METERS_TO_STUDS = 1 / 0.28 -- 1 студ = 0.28 м (Scale Unit = Meter)
 
 --------------------------------------------------------------------------------
 -- КОНФИГУРАЦИЯ
@@ -33,222 +30,194 @@ local CONFIG = {
 	-- Точка у основания главного дерева (центр кольца расстановки)
 	center = Vector3.new(0, 0, 0),
 
-	-- Кольцо расстановки: от min_radius (3 студа) до radius (60 студов)
-	min_radius = 3,
-	radius = 60,
+	-- Кольцо расстановки в студах (~8..55 м от дерева)
+	min_radius = 7 * METERS_TO_STUDS,
+	radius = 52 * METERS_TO_STUDS,
 
 	-- Минимальное расстояние между центрами соседних объектов (в студах)
-	min_distance = 2.5,
+	min_distance = 3.2,
 
-	-- Жёсткий предел числа расставленных объектов: при превышении остановка и warn
-	max_instances = 1500,
+	-- Жёсткий предел числа расставленных объектов (защита FPS на мобильных)
+	max_instances = 900,
 
-	-- Максимальный случайный сдвиг оттенка (Hue в HSV, диапазон 0..1)
+	-- Подкрашивать ли модели цветом из палитры (false сохраняет родные вершинные цвета GLB)
+	apply_palette_tint = false,
 	hue_shift = 0.03,
 
 	-- Сколько раз пытаться подобрать свободную точку для одного объекта
 	max_attempts = 25,
 
-	-- Прижимать объекты к земле лучом сверху вниз (если земли нет — берётся center.Y)
+	-- Прижимать объекты к земле лучом сверху вниз
 	raycast_ground = true,
 	raycast_height = 120,
 
-	-- Имя папки в Workspace, куда складывается сгенерированный декор
-	folder_name = "ScatterDressing",
+	-- Имя папки в Workspace, куда складывается декор
+	folder_name = "Dressing",
 
-	-- Зоны исключения: лагерь, магазин и ствол главного дерева — сюда НИЧЕГО не ставим
+	-- Зоны исключения строго по sborka-sceny-roblox.md (координаты в метрах * METERS_TO_STUDS)
 	exclusion_zones = {
-		{ name = "MainTreeTrunk", center = Vector3.new(0, 0, 0), radius = 12 },
-		{ name = "LumberjackCamp", center = Vector3.new(26, 0, 18), radius = 12 },
-		{ name = "MerchantShop", center = Vector3.new(-24, 0, 16), radius = 10 },
+		{ name = "MainTreeTrunk",  center = Vector3.new(0, 0, 0) * METERS_TO_STUDS,   radius = 7.5 * METERS_TO_STUDS },
+		{ name = "LumberjackCamp", center = Vector3.new(12, 0, 7) * METERS_TO_STUDS,  radius = 6.5 * METERS_TO_STUDS },
+		{ name = "MerchantShop",   center = Vector3.new(-12, 0, 6) * METERS_TO_STUDS, radius = 6.5 * METERS_TO_STUDS },
+		{ name = "LogBridge",      center = Vector3.new(9, 0, -8) * METERS_TO_STUDS,  radius = 4.5 * METERS_TO_STUDS },
+		{ name = "SpawnClearing",  center = Vector3.new(0, 0, 11) * METERS_TO_STUDS,  radius = 4.0 * METERS_TO_STUDS },
 	},
 
-	-- Список типов декора (крупные объекты идут первыми, чтобы занять места до травы)
-	-- Поле model: путь внутри ReplicatedStorage (например "Props/Nature/rock_large")
-	-- или AssetId (число 1234567890 или строка "rbxassetid://1234567890").
+	-- Список типов декора: models поддерживает несколько вариаций (выбираются случайно)
 	entries = {
-		-- Крупные твёрдые объекты (CanCollide = true)
 		{
 			name = "Мшистый валун",
-			model = "Props/Nature/boulder_mossy",
+			models = { "Assets/Props/boulder_mossy", "Props/Nature/boulder_mossy" },
 			count = 14,
 			min_scale = 0.85,
 			max_scale = 1.35,
-			palette = {
-				Color3.fromRGB(115, 122, 114),
-				Color3.fromRGB(102, 112, 100),
-				Color3.fromRGB(128, 130, 124),
-			},
 			category = "rock",
 		},
 		{
 			name = "Крупный камень",
-			model = "Props/Nature/rock_large",
-			count = 22,
+			models = { "Assets/Props/rock_large", "Props/Nature/rock_large" },
+			count = 20,
 			min_scale = 0.8,
 			max_scale = 1.3,
-			palette = {
-				Color3.fromRGB(130, 132, 136),
-				Color3.fromRGB(116, 120, 125),
-				Color3.fromRGB(145, 142, 138),
-			},
 			category = "rock",
 		},
 		{
 			name = "Маленький камень",
-			model = "Props/Nature/rock_small",
-			count = 40,
+			models = {
+				"Assets/Props/rock_small", "Assets/Props/rock_small_02", "Assets/Props/rock_small_03",
+				"Assets/Props/rock_small_04", "Assets/Props/rock_small_05",
+				"Props/Nature/rock_small", "Props/Nature/rock_small_02", "Props/Nature/rock_small_03",
+				"Props/Nature/rock_small_04", "Props/Nature/rock_small_05",
+			},
+			count = 45,
 			min_scale = 0.7,
 			max_scale = 1.25,
-			palette = {
-				Color3.fromRGB(138, 138, 142),
-				Color3.fromRGB(120, 122, 126),
-				Color3.fromRGB(152, 148, 140),
-			},
 			category = "rock",
 		},
 		{
-			name = "Бревно",
-			model = "Props/Tree/fallen_log",
-			count = 8,
+			name = "Бревно с мхом",
+			models = {
+				"Assets/Props/fallen_log_mossy_01", "Assets/Props/fallen_log_mossy_02", "Assets/Props/fallen_log_mossy_03",
+				"Props/Nature/fallen_log_mossy_01", "Props/Nature/fallen_log_mossy_02", "Props/Nature/fallen_log_mossy_03",
+				"Props/Tree/fallen_log",
+			},
+			count = 10,
 			min_scale = 0.85,
 			max_scale = 1.2,
-			palette = {
-				Color3.fromRGB(116, 82, 54),
-				Color3.fromRGB(102, 72, 48),
-				Color3.fromRGB(128, 92, 62),
-			},
 			category = "trunk",
 		},
 		{
-			name = "Пень",
-			model = "Props/Tree/tree_stump",
-			count = 10,
-			min_scale = 0.75,
-			max_scale = 1.15,
-			palette = {
-				Color3.fromRGB(120, 86, 58),
-				Color3.fromRGB(106, 76, 50),
-				Color3.fromRGB(132, 96, 66),
+			name = "Молодое дерево",
+			models = {
+				"Assets/Props/tree_young_01", "Assets/Props/tree_young_02", "Assets/Props/tree_young_03",
+				"Props/Nature/tree_young_01", "Props/Nature/tree_young_02", "Props/Nature/tree_young_03",
+				"Props/Nature/sapling",
 			},
-			category = "trunk",
-		},
-		{
-			name = "Саженец",
-			model = "Props/Nature/sapling", -- можно заменить на AssetId, например 1234567890
-			count = 18,
-			min_scale = 0.8,
+			count = 22,
+			min_scale = 0.85,
 			max_scale = 1.25,
-			palette = {
-				Color3.fromRGB(84, 142, 68),
-				Color3.fromRGB(72, 128, 60),
-				Color3.fromRGB(98, 152, 74),
-			},
 			category = "trunk",
 		},
-
-		-- Растительность и мелкий декор (CanCollide = false)
 		{
 			name = "Куст",
-			model = "Props/Nature/bush",
-			count = 35,
+			models = {
+				"Assets/Props/bush", "Assets/Props/bush_02", "Assets/Props/bush_03",
+				"Assets/Props/berry_bush_01", "Assets/Props/berry_bush_02",
+				"Props/Nature/bush", "Props/Nature/bush_02", "Props/Nature/bush_03",
+			},
+			count = 40,
 			min_scale = 0.8,
 			max_scale = 1.3,
-			palette = {
-				Color3.fromRGB(68, 134, 62),
-				Color3.fromRGB(58, 118, 56),
-				Color3.fromRGB(84, 146, 68),
-			},
 			category = "foliage",
 		},
 		{
 			name = "Папоротник",
-			model = "Props/Nature/fern",
-			count = 55,
+			models = {
+				"Assets/Props/fern", "Assets/Props/fern_02", "Assets/Props/fern_03",
+				"Props/Nature/fern", "Props/Nature/fern_02", "Props/Nature/fern_03",
+			},
+			count = 65,
 			min_scale = 0.75,
 			max_scale = 1.3,
-			palette = {
-				Color3.fromRGB(64, 140, 66),
-				Color3.fromRGB(54, 124, 58),
-				Color3.fromRGB(82, 154, 72),
-			},
-			category = "grass",
+			category = "fern",
 		},
 		{
 			name = "Пучок травы",
-			model = "Props/Nature/grass_tuft",
-			count = 110,
+			models = {
+				"Assets/Props/grass_tuft", "Assets/Props/grass_tuft_02", "Assets/Props/grass_tuft_03",
+				"Assets/Props/grass_tuft_04", "Assets/Props/grass_tuft_05",
+				"Props/Nature/grass_tuft", "Props/Nature/grass_tuft_02", "Props/Nature/grass_tuft_03",
+				"Props/Nature/grass_tuft_04", "Props/Nature/grass_tuft_05",
+			},
+			count = 160,
 			min_scale = 0.7,
 			max_scale = 1.35,
-			palette = {
-				Color3.fromRGB(86, 154, 66),
-				Color3.fromRGB(72, 138, 58),
-				Color3.fromRGB(106, 166, 74),
-			},
 			category = "grass",
 		},
 		{
 			name = "Цветы",
-			model = "Props/Nature/flower_patch",
-			count = 50,
+			models = {
+				"Assets/Props/flower_patch", "Assets/Props/flower_patch_02",
+				"Assets/Props/flower_patch_03", "Assets/Props/flower_patch_04",
+				"Props/Nature/flower_patch", "Props/Nature/flower_patch_02",
+				"Props/Nature/flower_patch_03", "Props/Nature/flower_patch_04",
+			},
+			count = 65,
 			min_scale = 0.8,
 			max_scale = 1.25,
-			palette = {
-				Color3.fromRGB(238, 198, 72),
-				Color3.fromRGB(232, 122, 156),
-				Color3.fromRGB(142, 178, 242),
-				Color3.fromRGB(244, 240, 224),
-			},
 			category = "flower",
 		},
 		{
 			name = "Куча листьев",
-			model = "Props/Nature/leaves_pile",
-			count = 40,
+			models = {
+				"Assets/Props/leaves_pile", "Assets/Props/leaves_pile_02",
+				"Props/Nature/leaves_pile", "Props/Nature/leaves_pile_02",
+			},
+			count = 45,
 			min_scale = 0.8,
 			max_scale = 1.4,
-			palette = {
-				Color3.fromRGB(186, 118, 52),
-				Color3.fromRGB(164, 92, 44),
-				Color3.fromRGB(204, 146, 60),
-			},
 			category = "leaves",
 		},
 		{
+			name = "Камыш",
+			models = {
+				"Assets/Props/reeds_01", "Assets/Props/reeds_02", "Assets/Props/reeds_03",
+				"Props/Nature/reeds_01", "Props/Nature/reeds_02", "Props/Nature/reeds_03",
+			},
+			count = 35,
+			min_scale = 0.8,
+			max_scale = 1.25,
+			category = "reeds",
+		},
+		{
 			name = "Группа грибов",
-			model = "Props/Nature/mushroom_cluster",
-			count = 30,
+			models = {
+				"Assets/Props/mushroom_cluster", "Assets/Props/mushroom_cluster_02", "Assets/Props/mushroom_cluster_03",
+				"Props/Nature/mushroom_cluster", "Props/Nature/mushroom_cluster_02", "Props/Nature/mushroom_cluster_03",
+			},
+			count = 35,
 			min_scale = 0.75,
 			max_scale = 1.25,
-			palette = {
-				Color3.fromRGB(196, 82, 64),
-				Color3.fromRGB(186, 136, 88),
-				Color3.fromRGB(218, 172, 112),
-			},
 			category = "mushroom",
 		},
 		{
 			name = "Светящийся гриб",
-			model = "Props/Nature/mushroom_glow",
-			count = 16,
+			models = {
+				"Assets/Props/mushroom_glow", "Assets/Props/glow_flora_01",
+				"Props/Nature/mushroom_glow", "Props/Nature/glow_flora_01",
+			},
+			count = 18,
 			min_scale = 0.8,
 			max_scale = 1.2,
-			palette = {
-				Color3.fromRGB(92, 232, 198),
-				Color3.fromRGB(110, 206, 255),
-				Color3.fromRGB(154, 242, 146),
-			},
 			category = "mushroom",
 		},
 	},
 }
 
 --------------------------------------------------------------------------------
--- КАТЕГОРИИ КОЛЛИЗИЙ
+-- КАТЕГОРИИ КОЛЛИЗИЙ И ТЕНЕЙ (оптимизация под мобильный FPS)
 --------------------------------------------------------------------------------
 
--- CanCollide = true включается только для крупных твёрдых категорий (камни, стволы).
--- Для травы, цветов, листьев, кустов и грибов CanCollide остаётся false.
 local COLLIDABLE_CATEGORIES = {
 	rock = true,
 	boulder = true,
@@ -259,11 +228,20 @@ local COLLIDABLE_CATEGORIES = {
 	tree = true,
 }
 
+-- У мелкой растительности отключаем CastShadow, чтобы не съедать кадры на телефонах
+local NO_SHADOW_CATEGORIES = {
+	grass = true,
+	flower = true,
+	leaves = true,
+	reeds = true,
+	fern = true,
+	mushroom = true,
+}
+
 --------------------------------------------------------------------------------
 -- ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ
 --------------------------------------------------------------------------------
 
--- Проверяет, помечен ли объект (или любой его предок) именем или тегом "Hero".
 local function isHero(instance)
 	local current = instance
 	while current and current ~= game do
@@ -275,20 +253,16 @@ local function isHero(instance)
 	return false
 end
 
--- Возвращает общий сид сессии из Workspace:GetAttribute("WorldSeed").
--- Если атрибут не задан, генерирует его и записывает в Workspace для всех клиентов.
 local function getOrCreateWorldSeed()
 	local existing = Workspace:GetAttribute("WorldSeed")
 	if type(existing) == "number" and existing == existing then
 		return math.floor(existing)
 	end
-
 	local generated = Random.new():NextInteger(1, 2147483647)
 	Workspace:SetAttribute("WorldSeed", generated)
 	return generated
 end
 
--- Проверяет, попадает ли точка (x, z) в любую из запрещённых зон (exclusion_zones).
 local function isInExclusionZone(x, z)
 	for _, zone in ipairs(CONFIG.exclusion_zones) do
 		local dx = x - zone.center.X
@@ -300,18 +274,15 @@ local function isInExclusionZone(x, z)
 	return false
 end
 
--- Пространственная сетка 2D для быстрой проверки минимального расстояния min_distance.
 local function createSpatialGrid(minDistance)
 	local cellSize = math.max(minDistance, 0.1)
 	local minDistSq = minDistance * minDistance
 	local cells = {}
-
 	local grid = {}
 
 	function grid:isClear(x, z)
 		local cx = math.floor(x / cellSize)
 		local cz = math.floor(z / cellSize)
-
 		for dx = -1, 1 do
 			local row = cells[cx + dx]
 			if row then
@@ -329,42 +300,35 @@ local function createSpatialGrid(minDistance)
 				end
 			end
 		end
-
 		return true
 	end
 
 	function grid:insert(x, z)
 		local cx = math.floor(x / cellSize)
 		local cz = math.floor(z / cellSize)
-
 		local row = cells[cx]
 		if not row then
 			row = {}
 			cells[cx] = row
 		end
-
 		local bucket = row[cz]
 		if not bucket then
 			bucket = {}
 			row[cz] = bucket
 		end
-
 		table.insert(bucket, { x = x, z = z })
 	end
 
 	return grid
 end
 
--- Загружает шаблон модели по пути в ReplicatedStorage или по AssetId.
-local function resolveTemplate(modelRef, templateCache, loadedContainers)
+local function resolveSingleTemplate(modelRef, templateCache, loadedContainers)
 	local cacheKey = tostring(modelRef)
 	if templateCache[cacheKey] ~= nil then
 		return templateCache[cacheKey] or nil
 	end
 
 	local template = nil
-
-	-- Вариант 1: числовой AssetId или строка "rbxassetid://..." / "123456"
 	local assetId = nil
 	if type(modelRef) == "number" then
 		assetId = math.floor(modelRef)
@@ -387,17 +351,10 @@ local function resolveTemplate(modelRef, templateCache, loadedContainers)
 			else
 				template = container
 			end
-		else
-			warn(string.format("[ScatterDressing] Не удалось загрузить AssetId %d: %s", assetId, tostring(container)))
 		end
 	elseif type(modelRef) == "string" then
-		-- Вариант 2: путь внутри ReplicatedStorage (например "Props/Nature/grass_tuft")
 		local segments = string.split(modelRef, "/")
-		local startIndex = 1
-		if segments[1] == "ReplicatedStorage" then
-			startIndex = 2
-		end
-
+		local startIndex = if segments[1] == "ReplicatedStorage" then 2 else 1
 		local current = ReplicatedStorage
 		for i = startIndex, #segments do
 			local seg = segments[i]
@@ -408,19 +365,12 @@ local function resolveTemplate(modelRef, templateCache, loadedContainers)
 				end
 			end
 		end
-
 		if current and (current:IsA("Model") or current:IsA("BasePart")) then
 			template = current
-		else
-			warn(string.format("[ScatterDressing] Модель не найдена в ReplicatedStorage: %s", modelRef))
 		end
-	else
-		warn(string.format("[ScatterDressing] Некорректный формат поля model: %s", tostring(modelRef)))
 	end
 
-	-- Никогда не используем шаблоны с именем или тегом "Hero"
 	if template and isHero(template) then
-		warn(string.format("[ScatterDressing] Шаблон '%s' помечен как Hero и пропущен.", cacheKey))
 		template = nil
 	end
 
@@ -428,12 +378,25 @@ local function resolveTemplate(modelRef, templateCache, loadedContainers)
 	return template
 end
 
--- Выбирает цвет из палитры и добавляет небольшой случайный сдвиг оттенка (Hue).
+-- Собирает все найденные шаблоны вариаций для одной записи entry
+local function resolveEntryTemplates(entry, templateCache, loadedContainers)
+	local found = {}
+	local seen = {}
+	local refs = entry.models or (if entry.model then { entry.model } else {})
+	for _, ref in ipairs(refs) do
+		local tpl = resolveSingleTemplate(ref, templateCache, loadedContainers)
+		if tpl and not seen[tpl] then
+			seen[tpl] = true
+			table.insert(found, tpl)
+		end
+	end
+	return found
+end
+
 local function pickColorFromPalette(palette, rng)
-	if not palette or #palette == 0 then
+	if not CONFIG.apply_palette_tint or not palette or #palette == 0 then
 		return nil
 	end
-
 	local baseColor = palette[rng:NextInteger(1, #palette)]
 	local h, s, v = baseColor:ToHSV()
 	local maxShift = CONFIG.hue_shift or 0.03
@@ -441,79 +404,62 @@ local function pickColorFromPalette(palette, rng)
 	return Color3.fromHSV(shiftedHue, s, v)
 end
 
--- Определяет, должна ли категория иметь включённую коллизию.
-local function shouldEnableCollision(category)
-	local key = string.lower(tostring(category or ""))
-	return COLLIDABLE_CATEGORIES[key] == true
+-- ПРАВКА №2: Масштабируем строго через Model:ScaleTo (одиночные части оборачиваются в Model)
+local function cloneAsModelAndScale(template, scale, name)
+	local rawClone = template:Clone()
+	if not rawClone then
+		return nil
+	end
+
+	local model
+	if rawClone:IsA("Model") then
+		model = rawClone
+	else
+		model = Instance.new("Model")
+		rawClone.Parent = model
+		if rawClone:IsA("BasePart") then
+			model.PrimaryPart = rawClone
+		end
+	end
+	model.Name = name
+
+	local currentScale = model:GetScale()
+	local targetScale = math.max(0.05, currentScale * scale)
+	model:ScaleTo(targetScale)
+	return model
 end
 
--- Масштабирует клон (поддерживает и Model, и отдельный BasePart).
-local function scaleClone(clone, scale)
-	if clone:IsA("Model") then
-		clone:ScaleTo(clone:GetScale() * scale)
-	elseif clone:IsA("BasePart") then
-		clone.Size = clone.Size * scale
-		for _, child in ipairs(clone:GetChildren()) do
-			if child:IsA("DataModelMesh") then
-				child.Scale = child.Scale * scale
+local function getLowestY(model)
+	local bboxCFrame, bboxSize = model:GetBoundingBox()
+	if bboxSize.Y > 0 then
+		return bboxCFrame.Position.Y - bboxSize.Y * 0.5
+	end
+	return model:GetPivot().Position.Y
+end
+
+-- ПРАВКА №3: Выставляем Anchored, CanCollide и CastShadow = false для травы/цветов/листьев/камыша
+local function configureCloneParts(model, color, canCollide, castShadow)
+	for _, descendant in ipairs(model:GetDescendants()) do
+		if descendant:IsA("BasePart") and not isHero(descendant) then
+			descendant.Anchored = true
+			descendant.CanCollide = canCollide
+			descendant.CastShadow = castShadow
+			if color then
+				descendant.Color = color
 			end
 		end
 	end
 end
 
--- Возвращает самую нижнюю координату Y габаритного бокса клона.
-local function getLowestY(clone)
-	if clone:IsA("Model") then
-		local bboxCFrame, bboxSize = clone:GetBoundingBox()
-		if bboxSize.Y > 0 then
-			return bboxCFrame.Position.Y - bboxSize.Y * 0.5
-		end
-		return clone:GetPivot().Position.Y
-	elseif clone:IsA("BasePart") then
-		return clone.Position.Y - clone.Size.Y * 0.5
-	end
-	return CONFIG.center.Y
-end
-
--- Применяет Anchored = true, CanCollide и цвет ко всем частям клона, не затрагивая Hero.
-local function configureCloneParts(clone, color, canCollide)
-	local function applyToPart(part)
-		if isHero(part) then
-			return
-		end
-		part.Anchored = true
-		part.CanCollide = canCollide
-		if color then
-			part.Color = color
-		end
-	end
-
-	if clone:IsA("BasePart") then
-		applyToPart(clone)
-	end
-
-	for _, descendant in ipairs(clone:GetDescendants()) do
-		if descendant:IsA("BasePart") then
-			applyToPart(descendant)
-		end
-	end
-end
-
--- Создаёт или безопасно очищает папку декора в Workspace, не трогая объекты Hero.
 local function prepareScatterFolder()
 	local folder = Workspace:FindFirstChild(CONFIG.folder_name)
 	if folder then
 		if isHero(folder) then
-			warn(string.format(
-				"[ScatterDressing] Объект Workspace.%s помечен как Hero — создаём отдельную папку.",
-				CONFIG.folder_name
-			))
 			folder = Instance.new("Folder")
 			folder.Name = CONFIG.folder_name .. "_Generated"
 			folder.Parent = Workspace
 			return folder
 		end
-
 		for _, child in ipairs(folder:GetChildren()) do
 			if not isHero(child) then
 				child:Destroy()
@@ -521,14 +467,12 @@ local function prepareScatterFolder()
 		end
 		return folder
 	end
-
 	folder = Instance.new("Folder")
 	folder.Name = CONFIG.folder_name
 	folder.Parent = Workspace
 	return folder
 end
 
--- Собирает параметры луча для определения высоты земли, исключая сам декор и все Hero-объекты.
 local function buildGroundRaycastParams(scatterFolder)
 	local excluded = { scatterFolder }
 	local seen = { [scatterFolder] = true }
@@ -539,11 +483,11 @@ local function buildGroundRaycastParams(scatterFolder)
 			table.insert(excluded, heroInst)
 		end
 	end
-
-	for _, descendant in ipairs(Workspace:GetDescendants()) do
-		if descendant.Name == "Hero" and not seen[descendant] then
-			seen[descendant] = true
-			table.insert(excluded, descendant)
+	for _, nameToSkip in ipairs({ "Hero", "TreeRoot", "Beavers" }) do
+		local obj = Workspace:FindFirstChild(nameToSkip)
+		if obj and not seen[obj] then
+			seen[obj] = true
+			table.insert(excluded, obj)
 		end
 	end
 
@@ -554,24 +498,18 @@ local function buildGroundRaycastParams(scatterFolder)
 	return params
 end
 
--- Находит координату Y поверхности земли в точке (x, z).
 local function sampleGroundY(x, z, raycastParams)
 	if not CONFIG.raycast_ground then
 		return CONFIG.center.Y
 	end
-
 	local origin = Vector3.new(x, CONFIG.center.Y + CONFIG.raycast_height, z)
 	local direction = Vector3.new(0, -(CONFIG.raycast_height * 2), 0)
 	local result = Workspace:Raycast(origin, direction, raycastParams)
-	if result then
-		return result.Position.Y
-	end
-
-	return CONFIG.center.Y
+	return if result then result.Position.Y else CONFIG.center.Y
 end
 
 --------------------------------------------------------------------------------
--- ОСНОВНАЯ ЛОГИКА РАССТАНОВКИ
+-- ОСНОВНАЯ ЛОГИКА РАССТАНОВКИ (С ПРАВКОЙ №1: КВОТЫ + ОТЧЁТ)
 --------------------------------------------------------------------------------
 
 local function runScatterDressing()
@@ -585,55 +523,79 @@ local function runScatterDressing()
 	local templateCache = {}
 	local loadedContainers = {}
 
+	-- 1. Собираем доступные шаблоны и считаем квоты для каждой записи
+	local activeEntries = {}
+	local totalRequested = 0
+	for _, entry in ipairs(CONFIG.entries) do
+		local templates = resolveEntryTemplates(entry, templateCache, loadedContainers)
+		local req = math.max(math.floor(entry.count or 0), 0)
+		table.insert(activeEntries, {
+			entry = entry,
+			templates = templates,
+			requested = req,
+			quota = 0,
+			placed = 0,
+		})
+		if #templates > 0 then
+			totalRequested += req
+		end
+	end
+
+	if totalRequested == 0 then
+		print("[ScatterDressing] В ReplicatedStorage пока нет импортированных моделей природы — декор пропущен (это нормально до импорта .glb).")
+		return
+	end
+
+	-- ПРАВКА №1: Пропорциональные квоты, если суммарный запрос превышает max_instances
+	local quotaScale = if totalRequested > CONFIG.max_instances then (CONFIG.max_instances / totalRequested) else 1.0
+	local assigned = 0
+	for _, item in ipairs(activeEntries) do
+		if #item.templates > 0 and item.requested > 0 then
+			local q = math.max(1, math.floor(item.requested * quotaScale + 0.5))
+			if assigned + q > CONFIG.max_instances then
+				q = math.max(0, CONFIG.max_instances - assigned)
+			end
+			item.quota = q
+			assigned += q
+		end
+	end
+
 	local rMin = math.max(CONFIG.min_radius or 3, 0)
-	local rMax = math.max(CONFIG.radius or 60, rMin)
+	local rMax = math.max(CONFIG.radius or 180, rMin)
 	local rMinSq = rMin * rMin
 	local rMaxSq = rMax * rMax
 
-	local placedCount = 0
-	local limitReached = false
+	local placedTotal = 0
 
-	for _, entry in ipairs(CONFIG.entries) do
-		if limitReached then
-			break
-		end
-
-		local template = resolveTemplate(entry.model, templateCache, loadedContainers)
-		if not template then
+	for _, item in ipairs(activeEntries) do
+		local entry = item.entry
+		local templates = item.templates
+		if #templates == 0 or item.quota <= 0 then
 			continue
 		end
 
-		local targetCount = math.max(math.floor(entry.count or 0), 0)
 		local minScale = entry.min_scale or 1
 		local maxScale = entry.max_scale or minScale
 		if maxScale < minScale then
 			minScale, maxScale = maxScale, minScale
 		end
 
-		local canCollide = shouldEnableCollision(entry.category)
-		local placedForEntry = 0
+		local catKey = string.lower(tostring(entry.category or ""))
+		local canCollide = COLLIDABLE_CATEGORIES[catKey] == true
+		local castShadow = not (NO_SHADOW_CATEGORIES[catKey] == true)
 
-		for i = 1, targetCount do
-			-- Жёсткий контроль предела max_instances
-			if placedCount >= CONFIG.max_instances then
-				limitReached = true
-				warn(string.format(
-					"[ScatterDressing] Достигнут предел max_instances (%d). Расстановка остановлена.",
-					CONFIG.max_instances
-				))
+		for i = 1, item.quota do
+			if placedTotal >= CONFIG.max_instances then
 				break
 			end
 
-			-- Подбираем случайную точку в кольце (равномерно по площади от rMin до rMax)
 			local chosenX = nil
 			local chosenZ = nil
-
 			for _ = 1, CONFIG.max_attempts do
 				local r = math.sqrt(rng:NextNumber(rMinSq, rMaxSq))
 				local theta = rng:NextNumber(0, math.pi * 2)
 				local x = CONFIG.center.X + math.cos(theta) * r
 				local z = CONFIG.center.Z + math.sin(theta) * r
-
 				if not isInExclusionZone(x, z) and spatialGrid:isClear(x, z) then
 					chosenX = x
 					chosenZ = z
@@ -642,68 +604,46 @@ local function runScatterDressing()
 			end
 
 			if chosenX and chosenZ then
-				local clone = template:Clone()
-				if not clone then
-					warn(string.format(
-						"[ScatterDressing] Не удалось клонировать '%s' (проверьте Archivable = true).",
-						tostring(entry.name or entry.model)
-					))
-					break
-				end
-
-				-- Защита: гарантируем, что сгенерированный клон никогда не получит имя "Hero"
+				local tpl = templates[rng:NextInteger(1, #templates)]
 				local baseName = (entry.name and entry.name ~= "Hero") and entry.name or "Decor"
-				clone.Name = string.format("%s_%d", baseName, i)
-
-				-- Случайный масштаб в заданных пределах
 				local scale = rng:NextNumber(minScale, maxScale)
-				scaleClone(clone, scale)
+				local model = cloneAsModelAndScale(tpl, scale, string.format("%s_%d", baseName, i))
+				if model then
+					local yawRad = math.rad(rng:NextNumber(0, 360))
+					local groundY = sampleGroundY(chosenX, chosenZ, raycastParams)
+					model:PivotTo(CFrame.new(chosenX, groundY, chosenZ) * CFrame.Angles(0, yawRad, 0))
 
-				-- Случайный поворот по оси Y (0..360 градусов) и посадка на землю
-				local yawRad = math.rad(rng:NextNumber(0, 360))
-				local groundY = sampleGroundY(chosenX, chosenZ, raycastParams)
-				clone:PivotTo(CFrame.new(chosenX, groundY, chosenZ) * CFrame.Angles(0, yawRad, 0))
+					local lowestY = getLowestY(model)
+					local yOffset = groundY - lowestY
+					if math.abs(yOffset) > 0.001 then
+						model:PivotTo(model:GetPivot() + Vector3.new(0, yOffset, 0))
+					end
 
-				-- Выравниваем нижнюю границу объекта точно по уровню земли
-				local lowestY = getLowestY(clone)
-				local yOffset = groundY - lowestY
-				if math.abs(yOffset) > 0.001 then
-					clone:PivotTo(clone:GetPivot() + Vector3.new(0, yOffset, 0))
+					local color = pickColorFromPalette(entry.palette, rng)
+					configureCloneParts(model, color, canCollide, castShadow)
+					model.Parent = scatterFolder
+					spatialGrid:insert(chosenX, chosenZ)
+
+					placedTotal += 1
+					item.placed += 1
 				end
-
-				-- Цвет из палитры с небольшим случайным сдвигом оттенка + физика
-				local color = pickColorFromPalette(entry.palette, rng)
-				configureCloneParts(clone, color, canCollide)
-
-				clone.Parent = scatterFolder
-				spatialGrid:insert(chosenX, chosenZ)
-
-				placedCount += 1
-				placedForEntry += 1
 			end
-		end
-
-		if not limitReached and placedForEntry < targetCount then
-			warn(string.format(
-				"[ScatterDressing] '%s': удалось расставить %d из %d (не хватило свободного места с min_distance = %.1f).",
-				tostring(entry.name or entry.model),
-				placedForEntry,
-				targetCount,
-				CONFIG.min_distance
-			))
 		end
 	end
 
-	-- Освобождаем временные контейнеры, загруженные через InsertService
 	for _, container in ipairs(loadedContainers) do
 		container:Destroy()
 	end
 
-	print(string.format(
-		"[ScatterDressing] Расстановка завершена: %d объектов (WorldSeed = %d).",
-		placedCount,
-		seed
-	))
+	-- Подробный отчёт «запрошено / квота / поставлено» по каждой записи
+	local reportLines = {
+		string.format("[ScatterDressing] Готово: %d / %d (WorldSeed = %d, лимит = %d):", placedTotal, totalRequested, seed, CONFIG.max_instances),
+	}
+	for _, item in ipairs(activeEntries) do
+		local status = if #item.templates == 0 then "нет моделей" else string.format("%d/%d (квота %d, вар.%d)", item.placed, item.requested, item.quota, #item.templates)
+		table.insert(reportLines, string.format("  • %-20s %s", tostring(item.entry.name), status))
+	end
+	print(table.concat(reportLines, "\n"))
 end
 
 runScatterDressing()

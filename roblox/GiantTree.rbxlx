@@ -1,0 +1,4200 @@
+<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4">
+  <External>null</External>
+  <External>nil</External>
+  <Item class="Workspace" referent="RBX000032">
+    <Properties>
+      <string name="Name">Workspace</string>
+      <bool name="StreamingEnabled">false</bool>
+    </Properties>
+    <Item class="Part" referent="RBX000027">
+      <Properties>
+        <string name="Name">Ground</string>
+        <bool name="Anchored">true</bool>
+        <bool name="CanCollide">true</bool>
+        <bool name="Locked">true</bool>
+        <token name="Material">1280</token>
+        <Color3uint8 name="Color3uint8">4284254791</Color3uint8>
+        <Vector3 name="size">
+          <X>714.286</X><Y>7.143</Y><Z>714.286</Z>
+        </Vector3>
+        <CoordinateFrame name="CFrame">
+          <X>0</X><Y>-3.571</Y><Z>0</Z>
+          <R00>1</R00><R01>0</R01><R02>0</R02>
+          <R10>0</R10><R11>1</R11><R12>0</R12>
+          <R20>0</R20><R21>0</R21><R22>1</R22>
+        </CoordinateFrame>
+      </Properties>
+    </Item>
+    <Item class="SpawnLocation" referent="RBX000028">
+      <Properties>
+        <string name="Name">SpawnLocation</string>
+        <bool name="Anchored">true</bool>
+        <bool name="CanCollide">false</bool>
+        <float name="Transparency">1</float>
+        <int name="Duration">0</int>
+        <Vector3 name="size">
+          <X>8</X><Y>1</Y><Z>8</Z>
+        </Vector3>
+        <CoordinateFrame name="CFrame">
+          <X>0</X><Y>0.5</Y><Z>39.286</Z>
+          <R00>1</R00><R01>0</R01><R02>0</R02>
+          <R10>0</R10><R11>1</R11><R12>0</R12>
+          <R20>0</R20><R21>0</R21><R22>1</R22>
+        </CoordinateFrame>
+      </Properties>
+    </Item>
+    <Item class="Folder" referent="RBX000029">
+      <Properties>
+        <string name="Name">Hero</string>
+      </Properties></Item>
+    <Item class="Folder" referent="RBX000030">
+      <Properties>
+        <string name="Name">Dressing</string>
+      </Properties></Item>
+    <Item class="Folder" referent="RBX000031">
+      <Properties>
+        <string name="Name">Beavers</string>
+      </Properties></Item>
+  </Item>
+  <Item class="Lighting" referent="RBX000033">
+    <Properties>
+      <string name="Name">Lighting</string>
+      <float name="ClockTime">17.5</float>
+      <float name="Brightness">2.2</float>
+      <bool name="GlobalShadows">true</bool>
+    </Properties>
+  </Item>
+  <Item class="ReplicatedStorage" referent="RBX000034">
+    <Properties>
+      <string name="Name">ReplicatedStorage</string>
+    </Properties>
+    <Item class="ModuleScript" referent="RBX000013">
+      <Properties>
+        <string name="Name">Config</string>
+        <ProtectedString name="Source"><![CDATA[--!strict
+--[[
+	Config.lua — Единый источник всех чисел и настроек игры «Гигантское дерево».
+	Правило архитектуры: ни одной цены, урона или тайминга в логике — всё живёт здесь.
+	Числа баланса проверены симуляцией sim_final.py (~18 минут, 1414 ударов до финала).
+]]
+
+local Config = {}
+
+-- Перевод метров (из GLB с Scale Unit = Meter) в студы Roblox (1 студ = 0.28 м)
+Config.METERS_TO_STUDS = 1 / 0.28 -- ≈ 3.57142857
+
+-- Экономика и параметры одного гигантского дерева (10 стадий -> финал)
+Config.treeHpBase = 120          -- Прочность 1-й стадии
+Config.treeHpMult = 2.0          -- Формула: 120 * 2^(stage - 1)
+Config.maxStage = 10             -- 10 стадий надруба одного гигантского дерева
+Config.invBase = 40              -- Стартовая вместимость инвентаря
+Config.invStep = 25              -- Прибавка за каждый уровень инвентаря
+Config.travelTime = 8            -- Расчётное время бега к торговцу (сек, для баланса)
+Config.woodToMoney = 1           -- 1 древесина = 1 монета (плоская цена 1:1)
+
+-- Античит: допустимый запас частоты ударов (rate * 1.2)
+Config.chopRateTolerance = 1.20
+
+-- Дистанции взаимодействия (в метрах, в коде переводятся в студы)
+Config.chopRangeMeters = 9.0     -- На каком расстоянии от центра ствола можно рубить
+Config.merchantRangeMeters = 6.5 -- На каком расстоянии от прилавка доступна продажа
+
+-- Инструменты (покупаются строго по порядку: 0 = Кулак, 1..6 = покупки)
+Config.tools = {
+	[0] = { id = "tool_0", name = "Кулак",          price = 0,     dmg = 1,   rate = 1.2, model = nil },
+	[1] = { id = "tool_1", name = "Каменный топор", price = 70,    dmg = 3,   rate = 1.3, model = "axe_stone" },
+	[2] = { id = "tool_2", name = "Железный топор", price = 210,   dmg = 8,   rate = 1.5, model = "axe_iron" },
+	[3] = { id = "tool_3", name = "Рунный топор",   price = 630,   dmg = 20,  rate = 1.7, model = "axe_rune" },
+	[4] = { id = "tool_4", name = "Двуручный",      price = 1890,  dmg = 45,  rate = 2.0, model = "axe_double" },
+	[5] = { id = "tool_5", name = "Бензопила",      price = 5670,  dmg = 110, rate = 2.4, model = "chainsaw" },
+	[6] = { id = "tool_6", name = "Бензопила про",  price = 12000, dmg = 260, rate = 2.8, model = "chainsaw_pro" },
+}
+Config.maxToolIndex = 6
+
+-- Бобры (пассивная добыча в процентах от прочности текущей стадии, автопродажа)
+Config.beaver = {
+	price = 400,         -- Цена 1-го бобра: 400, 800, 1600, 3200, 6400
+	grow = 2.0,
+	pctPerSec = 0.0025,  -- 0.25% прочности текущей стадии в секунду на 1 бобра
+	max = 5,
+	ringRadiusMeters = 3.6, -- Радиус расстановки бобров вокруг ствола (с учётом корней)
+	models = { "beaver_01", "beaver_02", "beaver_03" },
+}
+
+-- Тележка (разовая покупка — мгновенная автопродажа древесины)
+Config.cart = {
+	price = 2500,
+}
+
+-- Прокачка персонажа (фоновые апгрейды)
+Config.speed = {
+	step = 0.06,  -- +6% к скорости ударов за уровень
+	cost = 120,
+	grow = 1.55,
+	max = 15,
+}
+
+Config.inv = {
+	step = 25,    -- +25 вместимости инвентаря за уровень
+	cost = 150,
+	grow = 1.6,
+	max = 10,
+}
+
+-- Параметры плавного разрушения ствола (V-пробка) и падения с пня 1.80 м
+Config.treeVisual = {
+	splitHeightMeters = 1.80,   -- Высота среза пня trunk_lower
+	vplugMaxSlideMeters = 2.05, -- Полный ход V-пробки внутрь по локальной -Z
+	maxStageLeanDeg = 3.0,      -- Наклон на стадиях 7..9 (+1° за стадию)
+	fallDurationSec = 4.0,      -- Длительность финального падения 10-й стадии
+	fallAngleDeg = 85.0,
+}
+
+-- Тайминги отклика и анимаций (из oschuschenie-igry.md и animacii.md)
+Config.feel = {
+	cameraShakeDur = 0.06,
+	cameraShakeAmp = 0.05,
+	trunkSpringDeg = 0.5,
+	trunkSpringDur = 0.08,
+	chipCountMin = 3,
+	chipCountMax = 5,
+	chipLifetime = 0.6,
+	maxActiveParticles = 20, -- Жёсткий лимит одновременных частиц для 30+ FPS на телефоне
+	floatTextDur = 0.5,
+	soundVolume = 0.5,       -- Громкость эффектов не выше 0.5
+	soundPitchMin = 0.90,    -- Вариация тона ±10%
+	soundPitchMax = 1.10,
+	gnomeCooldownSec = 20,   -- Реплики гнома не чаще раза в 20 сек
+}
+
+-- Координаты ключевых зон сцены в метрах (из sborka-sceny-roblox.md)
+Config.sceneMeters = {
+	tree = Vector3.new(0, 0, 0),
+	camp = Vector3.new(12, 0, 7),
+	shop = Vector3.new(-12, 0, 6),
+	bridge = Vector3.new(9, 0, -8),
+	gnomeSeat = Vector3.new(13.4, 0.45, 4.2), -- На stump_seat у костра
+	spawn = Vector3.new(0, 1.5, 11),          -- Игрок появляется лицом к надрубу (+Z -> 0)
+}
+
+-- Реплики гнома-колдуна по событиям (короткие, с лёгкой ворчливостью)
+Config.gnomeLines = {
+	start = "Дерево само не упадёт.",
+	first_tool = "Уже лучше. Продолжай.",
+	stage_1 = "Хм. Неплохо для новичка.",
+	stage_3 = "Ты упрямее, чем я думал.",
+	first_beaver = "Бобры работают, пока ты отдыхаешь.",
+	stage_7 = "Осталось немного. Не сдавайся.",
+	finale = "Вот теперь ты лесоруб.",
+}
+
+-- Звуки из Roblox Toolbox (подставь свои rbxassetid:// в Studio — если пусто, звук тихо пропускается)
+Config.sounds = {
+	chop = {
+		"", -- Тук вариант 1 (поиск в Toolbox: wood chop)
+		"", -- Тук вариант 2
+		"", -- Тук вариант 3
+	},
+	crack = "",   -- Треск при смене стадии 4+ (wood break)
+	creak = "",   -- Скрип на 10-й стадии
+	fall = "",    -- Громкое падение и удар о землю (impact)
+	coin = "",    -- Продажа / покупка (coins)
+	sparkle = "", -- Покупка апгрейда / появление бобра (sparkle)
+}
+
+-- Вспомогательные формулы (используются и на сервере, и в UI)
+function Config.getStageMaxHp(stage: number): number
+	local clamped = math.clamp(math.floor(stage), 1, Config.maxStage)
+	return math.floor(Config.treeHpBase * (Config.treeHpMult ^ (clamped - 1)) + 0.5)
+end
+
+function Config.getBeaverPrice(currentBeavers: number): number
+	return math.floor(Config.beaver.price * (Config.beaver.grow ^ currentBeavers) + 0.5)
+end
+
+function Config.getSpeedPrice(currentLvl: number): number
+	return math.floor(Config.speed.cost * (Config.speed.grow ^ currentLvl) + 0.5)
+end
+
+function Config.getInvPrice(currentLvl: number): number
+	return math.floor(Config.inv.cost * (Config.inv.grow ^ currentLvl) + 0.5)
+end
+
+function Config.getInvCapacity(invLvl: number): number
+	return Config.invBase + invLvl * Config.inv.step
+end
+
+function Config.getEffectiveRate(toolIndex: number, speedLvl: number): number
+	local tool = Config.tools[toolIndex] or Config.tools[0]
+	return tool.rate * (1 + speedLvl * Config.speed.step)
+end
+
+function Config.getToolDamage(toolIndex: number): number
+	local tool = Config.tools[toolIndex] or Config.tools[0]
+	return tool.dmg
+end
+
+return Config
+]]></ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="Folder" referent="RBX000014">
+      <Properties>
+        <string name="Name">Shared</string>
+      </Properties>
+      <Item class="ModuleScript" referent="RBX000001">
+        <Properties>
+          <string name="Name">Format</string>
+          <ProtectedString name="Source"><![CDATA[--!strict
+--[[
+	Format.lua — Читаемое форматирование чисел для мобильного HUD (1 250, 12.4K, 1.5M).
+]]
+
+local Format = {}
+
+-- Разбивает целое число пробелами по тысячам: 12500 -> "12 500"
+function Format.spaced(n: number): string
+	local rounded = math.floor(n + 0.5)
+	local sign = ""
+	if rounded < 0 then
+		sign = "-"
+		rounded = -rounded
+	end
+	local s = tostring(rounded)
+	local out = s:reverse():gsub("(%d%d%d)", "%1 "):reverse()
+	if out:sub(1, 1) == " " then
+		out = out:sub(2)
+	end
+	return sign .. out
+end
+
+-- Компактный формат для больших значений: 15400 -> "15.4K", 2100000 -> "2.1M"
+function Format.compact(n: number): string
+	local absN = math.abs(n)
+	if absN >= 1e9 then
+		return string.format("%.2fB", n / 1e9):gsub("%.00B", "B")
+	elseif absN >= 1e6 then
+		return string.format("%.2fM", n / 1e6):gsub("%.00M", "M")
+	elseif absN >= 1e4 then
+		return string.format("%.1fK", n / 1e3):gsub("%.0K", "K")
+	else
+		return Format.spaced(n)
+	end
+end
+
+return Format
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="RBX000002">
+        <Properties>
+          <string name="Name">ToolInfo</string>
+          <ProtectedString name="Source"><![CDATA[--!strict
+--[[
+	ToolInfo.lua — Описания, подписи и цвета карточек инструментов для HUD и магазина.
+	Все числовые параметры (цена, урон, скорость) берутся из Config.lua.
+]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Config = require(ReplicatedStorage:WaitForChild("Config"))
+
+local ToolInfo = {}
+
+ToolInfo.META = {
+	[0] = { badge = "✊", accent = Color3.fromRGB(178, 165, 148), shortDesc = "Голые руки" },
+	[1] = { badge = "🪨", accent = Color3.fromRGB(158, 164, 170), shortDesc = "Первый нормальный топор" },
+	[2] = { badge = "🪓", accent = Color3.fromRGB(190, 202, 214), shortDesc = "Рубит заметно глубже" },
+	[3] = { badge = "✨", accent = Color3.fromRGB(110, 218, 240), shortDesc = "Магический рунный край" },
+	[4] = { badge = "⚔️", accent = Color3.fromRGB(224, 166, 92),  shortDesc = "Тяжёлый двуручный замах" },
+	[5] = { badge = "⚙️", accent = Color3.fromRGB(235, 114, 72),  shortDesc = "Вгрызается в ствол" },
+	[6] = { badge = "🔥", accent = Color3.fromRGB(255, 204, 74),  shortDesc = "Финальная мощь лесоруба" },
+}
+
+function ToolInfo.get(index: number)
+	local cfg = Config.tools[index] or Config.tools[0]
+	local meta = ToolInfo.META[index] or ToolInfo.META[0]
+	return {
+		index = index,
+		name = cfg.name,
+		price = cfg.price,
+		dmg = cfg.dmg,
+		rate = cfg.rate,
+		model = cfg.model,
+		badge = meta.badge,
+		accent = meta.accent,
+		shortDesc = meta.shortDesc,
+	}
+end
+
+function ToolInfo.getLabel(index: number): string
+	local info = ToolInfo.get(index)
+	return string.format("%s %s", info.badge, info.name)
+end
+
+return ToolInfo
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="RBX000003">
+        <Properties>
+          <string name="Name">Anim</string>
+          <ProtectedString name="Source"><![CDATA[--!strict
+--[[
+	Anim.lua — Процедурные анимации игры (без скелета: TweenService + CFrame/PivotTo).
+	Поддерживает:
+	  • покачивание целых моделей и отдельных узлов (beaver_head, beaver_arm_l/r, beaver_tail,
+	    wizard_head, wizard_arm_l/r, wizard_staff) с вращением вокруг их точки крепления;
+	  • пружинный отклик ствола на удар;
+	  • плавное падение дерева с квадратичным ускорением (k * k);
+	  • UI-твины (открытие панели, вспышка покупки, тряска кнопки).
+]]
+
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+
+local Anim = {}
+
+-- Создаёт однократный Tween с разумными значениями по умолчанию
+function Anim.to(
+	instance: Instance,
+	props: { [string]: any },
+	duration: number?,
+	style: Enum.EasingStyle?,
+	direction: Enum.EasingDirection?
+): Tween
+	return TweenService:Create(
+		instance,
+		TweenInfo.new(
+			duration or 0.3,
+			style or Enum.EasingStyle.Quad,
+			direction or Enum.EasingDirection.Out
+		),
+		props
+	)
+end
+
+-- Поворот угла вокруг выбранной оси ("X" | "Y" | "Z")
+local function axisAngles(axis: string, rad: number): CFrame
+	if axis == "X" then
+		return CFrame.Angles(rad, 0, 0)
+	elseif axis == "Y" then
+		return CFrame.Angles(0, rad, 0)
+	else
+		return CFrame.Angles(0, 0, rad)
+	end
+end
+
+-- Универсальное покачивание BasePart или Model вокруг своего пивота (возвращает функцию остановки)
+function Anim.bob(
+	target: Instance,
+	axis: string,
+	degrees: number,
+	period: number,
+	phase: number?
+): () -> ()
+	local ph = phase or 0
+	local isModel = target:IsA("Model")
+	local isPart = target:IsA("BasePart")
+	if not isModel and not isPart then
+		return function() end
+	end
+
+	local basePivot = if isModel then (target :: Model):GetPivot() else (target :: BasePart):GetPivot()
+	local active = true
+
+	local conn: RBXScriptConnection
+	conn = RunService.Heartbeat:Connect(function()
+		if not active or not target.Parent then
+			conn:Disconnect()
+			return
+		end
+		local t = os.clock() + ph
+		local k = math.sin(t * math.pi * 2 / period)
+		local cf = basePivot * axisAngles(axis, math.rad(degrees * k))
+		if isModel then
+			(target :: Model):PivotTo(cf)
+		else
+			(target :: BasePart):PivotTo(cf)
+		end
+	end)
+
+	return function()
+		active = false
+		if conn.Connected then
+			conn:Disconnect()
+		end
+	end
+end
+
+-- Анимация разделённого на части бобра (тело, кивок головой, лапы «грызут», хлопок хвостом)
+-- Если модель ещё цельная (один меш / заглушка), аккуратно качает всю модель целиком.
+function Anim.startBeaverRig(beaverModel: Model, phaseOffset: number): () -> ()
+	local head = beaverModel:FindFirstChild("beaver_head", true)
+	local armL = beaverModel:FindFirstChild("beaver_arm_l", true)
+	local armR = beaverModel:FindFirstChild("beaver_arm_r", true)
+	local tail = beaverModel:FindFirstChild("beaver_tail", true)
+
+	local hasParts = (head ~= nil and head:IsA("BasePart"))
+	local baseModelPivot = beaverModel:GetPivot()
+
+	-- Запоминаем локальные смещения каждой части относительно корня модели
+	local localOffsets: { [BasePart]: CFrame } = {}
+	for _, desc in ipairs(beaverModel:GetDescendants()) do
+		if desc:IsA("BasePart") then
+			localOffsets[desc] = baseModelPivot:ToObjectSpace(desc:GetPivot())
+		end
+	end
+
+	local active = true
+	local conn: RBXScriptConnection
+	conn = RunService.Heartbeat:Connect(function()
+		if not active or not beaverModel.Parent then
+			conn:Disconnect()
+			return
+		end
+		local t = os.clock() + phaseOffset
+
+		-- Покачивание тела: период 1.2 с, ±6° вперёд-назад
+		local bodyRad = math.rad(6.0 * math.sin(t * math.pi * 2 / 1.2))
+		local rockedRoot = baseModelPivot * CFrame.Angles(bodyRad, 0, 0)
+
+		if not hasParts then
+			beaverModel:PivotTo(rockedRoot)
+			return
+		end
+
+		-- Кивание головой: период 0.6 с, ±10° вокруг шеи
+		local headRad = math.rad(10.0 * math.sin(t * math.pi * 2 / 0.6))
+		-- Лапы в противофазе «грызут»: период 0.45 с, ±14°
+		local armLRad = math.rad(14.0 * math.sin(t * math.pi * 2 / 0.45))
+		local armRRad = math.rad(14.0 * math.sin(t * math.pi * 2 / 0.45 + math.pi))
+		-- Хлопок хвостом: раз в 3.0 с, короткий импульс 8°
+		local tailCycle = (t % 3.0) / 3.0
+		local tailBump = if tailCycle < 0.14 then math.sin((tailCycle / 0.14) * math.pi) else 0
+		local tailRad = math.rad(-8.0 * tailBump)
+
+		for part, relCF in pairs(localOffsets) do
+			if part.Parent then
+				local worldCF = rockedRoot * relCF
+				if part == head then
+					part:PivotTo(worldCF * CFrame.Angles(headRad, 0, 0))
+				elseif part == armL then
+					part:PivotTo(worldCF * CFrame.Angles(armLRad, 0, 0))
+				elseif part == armR then
+					part:PivotTo(worldCF * CFrame.Angles(armRRad, 0, 0))
+				elseif part == tail then
+					part:PivotTo(worldCF * CFrame.Angles(tailRad, 0, 0))
+				else
+					part:PivotTo(worldCF)
+				end
+			end
+		end
+	end)
+
+	return function()
+		active = false
+		if conn.Connected then
+			conn:Disconnect()
+		end
+	end
+end
+
+-- Анимация гнома-колдуна: лёгкое дыхание (3 с), поворот головы к игроку, кивок при реплике
+function Anim.startWizardRig(wizardModel: Model, getLookTarget: () -> Vector3?)
+	local head = wizardModel:FindFirstChild("wizard_head", true)
+	local basePivot = wizardModel:GetPivot()
+	local headBaseRel: CFrame? = nil
+	if head and head:IsA("BasePart") then
+		headBaseRel = basePivot:ToObjectSpace(head:GetPivot())
+	end
+
+	local nodEndTime = 0
+	local currentYaw = 0
+	local active = true
+
+	local conn: RBXScriptConnection
+	conn = RunService.Heartbeat:Connect(function(dt)
+		if not active or not wizardModel.Parent then
+			conn:Disconnect()
+			return
+		end
+		local now = os.clock()
+
+		-- Плавный поворот головы к игроку (ограничен ±35°) + кивок при реплике
+		if head and head:IsA("BasePart") and headBaseRel then
+			local targetYaw = 0
+			local lookPos = getLookTarget()
+			if lookPos then
+				local localPos = basePivot:PointToObjectSpace(lookPos)
+				-- Персонаж смотрит в -Z
+				local rawYaw = math.atan2(-localPos.X, -localPos.Z)
+				targetYaw = math.clamp(rawYaw, math.rad(-35), math.rad(35))
+			end
+			currentYaw += (targetYaw - currentYaw) * math.min(1, dt * 4.5)
+
+			-- Кивок (0.4 с, 6° вниз)
+			local nodPitch = 0
+			if now < nodEndTime then
+				local u = 1 - (nodEndTime - now) / 0.4
+				nodPitch = math.rad(-6.0 * math.sin(u * math.pi))
+			end
+
+			-- Лёгкое дыхание головы (вертикальное смещение ±0.03 студа, период 3 с)
+			local breathY = 0.03 * math.sin(now * math.pi * 2 / 3.0)
+			local headWorld = basePivot * headBaseRel * CFrame.new(0, breathY, 0) * CFrame.Angles(nodPitch, currentYaw, 0)
+			head:PivotTo(headWorld)
+		end
+	end)
+
+	return {
+		nod = function()
+			nodEndTime = os.clock() + 0.4
+		end,
+		stop = function()
+			active = false
+			if conn.Connected then
+				conn:Disconnect()
+			end
+		end,
+	}
+end
+
+-- Финальное падение дерева вокруг его нижнего пивота (ускорение k * k, угол 0 -> targetDeg)
+function Anim.fallTree(
+	model: Model,
+	duration: number,
+	targetDeg: number?,
+	onImpact: (() -> ())?
+)
+	local base = model:GetPivot()
+	local maxDeg = targetDeg or 85
+	local t0 = os.clock()
+	task.spawn(function()
+		while model.Parent do
+			local k = math.clamp((os.clock() - t0) / math.max(duration, 0.1), 0, 1)
+			-- Ускорение к концу (easeInQuad = k * k) как у настоящего тяжелого ствола
+			-- Валится в сторону от игрока (-Z / -X), вокруг точки среза пня
+			local angleRad = math.rad(-maxDeg * k * k)
+			model:PivotTo(base * CFrame.Angles(angleRad, 0, 0))
+			if k >= 1 then
+				break
+			end
+			RunService.Heartbeat:Wait()
+		end
+		if onImpact then
+			onImpact()
+		end
+	end)
+end
+
+-- Короткая тряска UI-кнопки влево-вправо (когда не хватает монет)
+function Anim.shakeButton(guiObject: GuiObject)
+	local origPos = guiObject.Position
+	task.spawn(function()
+		local offsets = { -8, 8, -6, 6, -3, 0 }
+		for _, dx in ipairs(offsets) do
+			if not guiObject.Parent then
+				return
+			end
+			guiObject.Position = UDim2.new(
+				origPos.X.Scale,
+				origPos.X.Offset + dx,
+				origPos.Y.Scale,
+				origPos.Y.Offset
+			)
+			task.wait(0.032)
+		end
+		if guiObject.Parent then
+			guiObject.Position = origPos
+		end
+	end)
+end
+
+-- Зелёная вспышка карточки товара при успешной покупке
+function Anim.flashGreen(frame: GuiObject)
+	local origColor = frame.BackgroundColor3
+	frame.BackgroundColor3 = Color3.fromRGB(70, 190, 110)
+	local tw = Anim.to(frame, { BackgroundColor3 = origColor }, 0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	tw:Play()
+end
+
+return Anim
+]]></ProtectedString>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="Folder" referent="RBX000015">
+      <Properties>
+        <string name="Name">Remotes</string>
+      </Properties>
+      <Item class="RemoteEvent" referent="RBX000004">
+        <Properties>
+          <string name="Name">ChopRequest</string>
+        </Properties></Item>
+      <Item class="RemoteEvent" referent="RBX000005">
+        <Properties>
+          <string name="Name">BuyRequest</string>
+        </Properties></Item>
+      <Item class="RemoteEvent" referent="RBX000006">
+        <Properties>
+          <string name="Name">SellRequest</string>
+        </Properties></Item>
+      <Item class="RemoteEvent" referent="RBX000007">
+        <Properties>
+          <string name="Name">RestartRequest</string>
+        </Properties></Item>
+      <Item class="RemoteEvent" referent="RBX000008">
+        <Properties>
+          <string name="Name">StateUpdate</string>
+        </Properties></Item>
+      <Item class="RemoteEvent" referent="RBX000009">
+        <Properties>
+          <string name="Name">Feedback</string>
+        </Properties></Item>
+    </Item>
+    <Item class="Folder" referent="RBX000016">
+      <Properties>
+        <string name="Name">Assets</string>
+      </Properties>
+      <Item class="Folder" referent="RBX000010">
+        <Properties>
+          <string name="Name">Trees</string>
+        </Properties></Item>
+      <Item class="Folder" referent="RBX000011">
+        <Properties>
+          <string name="Name">Characters</string>
+        </Properties></Item>
+      <Item class="Folder" referent="RBX000012">
+        <Properties>
+          <string name="Name">Props</string>
+        </Properties></Item>
+    </Item>
+  </Item>
+  <Item class="ServerScriptService" referent="RBX000035">
+    <Properties>
+      <string name="Name">ServerScriptService</string>
+    </Properties>
+    <Item class="ModuleScript" referent="RBX000017">
+      <Properties>
+        <string name="Name">SaveService</string>
+        <ProtectedString name="Source"><![CDATA[--!strict
+--[[
+	SaveService.lua — Сохранение и загрузка прогресса игрока в DataStoreService.
+	Правила архитектуры:
+	  • схема данных с полем version = 1 (чтобы будущие поля не ломали старые сейвы);
+	  • pcall вокруг каждого обращения, до 3 повторов с паузой;
+	  • автосейв каждые 60 секунд + сохранение при выходе + BindToClose;
+	  • если DataStore недоступен (например, локальный тест в Studio без API Services),
+	    игра продолжает работать в памяти и лишь пишет warn в консоль.
+]]
+
+local DataStoreService = game:GetService("DataStoreService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("Config"))
+
+export type PlayerData = {
+	version: number,
+	money: number,
+	wood: number,
+	toolIndex: number,
+	stage: number,       -- Текущая стадия одного гигантского дерева (1..Config.maxStage)
+	treeHp: number,      -- Остаток прочности текущей стадии
+	beavers: number,
+	hasCart: boolean,
+	speedLvl: number,
+	invLvl: number,
+	totalFelled: number, -- Сколько раз полностью срублено гигантское дерево
+	finished: boolean,   -- Дерево уже повалено в текущем забеге (показаны титры)
+}
+
+local STORE_NAME = "GiantTree_PlayerData_v1"
+local AUTOSAVE_INTERVAL = 60
+local MAX_RETRIES = 3
+
+local SaveService = {}
+
+local store: DataStore? = nil
+local storeAvailable = false
+local cache: { [number]: PlayerData } = {}
+local dirty: { [number]: boolean } = {}
+
+-- Создаёт чистый профиль нового игрока
+function SaveService.createDefault(): PlayerData
+	return {
+		version = 1,
+		money = 0,
+		wood = 0,
+		toolIndex = 0,
+		stage = 1,
+		treeHp = Config.getStageMaxHp(1),
+		beavers = 0,
+		hasCart = false,
+		speedLvl = 0,
+		invLvl = 0,
+		totalFelled = 0,
+		finished = false,
+	}
+end
+
+-- Мигрирует и валидирует загруженные данные (защита от битых/старых полей)
+local function sanitize(raw: any): PlayerData
+	local def = SaveService.createDefault()
+	if type(raw) ~= "table" then
+		return def
+	end
+
+	local stage = math.clamp(math.floor(tonumber(raw.stage or raw.tier) or 1), 1, Config.maxStage)
+	local maxHp = Config.getStageMaxHp(stage)
+	local hp = tonumber(raw.treeHp)
+	if not hp or hp <= 0 or hp > maxHp then
+		hp = maxHp
+	end
+
+	return {
+		version = 1,
+		money = math.max(0, math.floor(tonumber(raw.money) or 0)),
+		wood = math.max(0, math.floor(tonumber(raw.wood) or 0)),
+		toolIndex = math.clamp(math.floor(tonumber(raw.toolIndex) or 0), 0, Config.maxToolIndex),
+		stage = stage,
+		treeHp = hp,
+		beavers = math.clamp(math.floor(tonumber(raw.beavers) or 0), 0, Config.beaver.max),
+		hasCart = raw.hasCart == true,
+		speedLvl = math.clamp(math.floor(tonumber(raw.speedLvl) or 0), 0, Config.speed.max),
+		invLvl = math.clamp(math.floor(tonumber(raw.invLvl) or 0), 0, Config.inv.max),
+		totalFelled = math.max(0, math.floor(tonumber(raw.totalFelled) or 0)),
+		finished = raw.finished == true,
+	}
+end
+
+local function keyFor(userId: number): string
+	return "player_" .. tostring(userId)
+end
+
+-- Вызов с 3 повторами и паузой (экспоненциальная задержка 0.5, 1.0, 1.5 с)
+local function callWithRetries(fn: () -> any): (boolean, any)
+	local lastErr: any = nil
+	for attempt = 1, MAX_RETRIES do
+		local ok, result = pcall(fn)
+		if ok then
+			return true, result
+		end
+		lastErr = result
+		if attempt < MAX_RETRIES then
+			task.wait(0.5 * attempt)
+		end
+	end
+	return false, lastErr
+end
+
+function SaveService.init()
+	local ok, ds = pcall(function()
+		return DataStoreService:GetDataStore(STORE_NAME)
+	end)
+	if ok and ds then
+		store = ds
+		storeAvailable = true
+	else
+		storeAvailable = false
+		warn("[SaveService] DataStore недоступен, прогресс будет храниться в памяти: " .. tostring(ds))
+	end
+
+	-- Фоновый автосейв каждые 60 секунд
+	task.spawn(function()
+		while true do
+			task.wait(AUTOSAVE_INTERVAL)
+			for _, player in ipairs(Players:GetPlayers()) do
+				if dirty[player.UserId] then
+					SaveService.save(player)
+				end
+			end
+		end
+	end)
+
+	-- Сохраняем всех при остановке сервера
+	game:BindToClose(function()
+		for _, player in ipairs(Players:GetPlayers()) do
+			SaveService.save(player)
+		end
+	end)
+end
+
+function SaveService.load(player: Player): PlayerData
+	local uid = player.UserId
+	if not storeAvailable or not store then
+		local data = SaveService.createDefault()
+		cache[uid] = data
+		dirty[uid] = false
+		return data
+	end
+
+	local ds = store :: DataStore
+	local ok, loaded = callWithRetries(function()
+		return ds:GetAsync(keyFor(uid))
+	end)
+
+	if not ok then
+		warn(string.format("[SaveService] Ошибка загрузки для %s (%d): %s", player.Name, uid, tostring(loaded)))
+		local data = SaveService.createDefault()
+		cache[uid] = data
+		dirty[uid] = false
+		return data
+	end
+
+	local data = sanitize(loaded)
+	cache[uid] = data
+	dirty[uid] = false
+	return data
+end
+
+function SaveService.get(player: Player): PlayerData?
+	return cache[player.UserId]
+end
+
+function SaveService.markDirty(player: Player)
+	dirty[player.UserId] = true
+end
+
+function SaveService.save(player: Player): boolean
+	local uid = player.UserId
+	local data = cache[uid]
+	if not data then
+		return false
+	end
+	if not storeAvailable or not store then
+		return false
+	end
+
+	local ds = store :: DataStore
+	local snapshot = table.clone(data)
+	local ok, err = callWithRetries(function()
+		ds:SetAsync(keyFor(uid), snapshot)
+		return true
+	end)
+
+	if not ok then
+		warn(string.format("[SaveService] Ошибка сохранения для %s (%d): %s", player.Name, uid, tostring(err)))
+		return false
+	end
+
+	dirty[uid] = false
+	return true
+end
+
+function SaveService.release(player: Player)
+	SaveService.save(player)
+	local uid = player.UserId
+	cache[uid] = nil
+	dirty[uid] = nil
+end
+
+return SaveService
+]]></ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBX000018">
+      <Properties>
+        <string name="Name">EconomyService</string>
+        <ProtectedString name="Source"><![CDATA[--!strict
+--[[
+	EconomyService.lua — Серверная экономика: деньги, древесина, инвентарь, продажа и покупки.
+	Правило архитектуры: клиент НИКОГДА не присылает цены или суммы, только id товара или запрос продажи.
+]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Config = require(ReplicatedStorage:WaitForChild("Config"))
+
+local EconomyService = {}
+
+local saveService: any = nil
+local remotes: Folder = nil :: any
+local onBeaverBought: ((Player, number) -> ())? = nil
+local onGnomeEvent: ((Player, string) -> ())? = nil
+
+function EconomyService.init(deps: {
+	SaveService: any,
+	Remotes: Folder,
+	onBeaverBought: ((Player, number) -> ())?,
+	onGnomeEvent: ((Player, string) -> ())?,
+})
+	saveService = deps.SaveService
+	remotes = deps.Remotes
+	onBeaverBought = deps.onBeaverBought
+	onGnomeEvent = deps.onGnomeEvent
+end
+
+-- Отправляет актуальное состояние игрока в HUD клиента
+function EconomyService.pushState(player: Player)
+	local data = saveService.get(player)
+	if not data then
+		return
+	end
+	local stateRemote = remotes:FindFirstChild("StateUpdate") :: RemoteEvent?
+	if not stateRemote then
+		return
+	end
+
+	local stageMaxHp = Config.getStageMaxHp(data.stage)
+	local stageFrac = 1 - math.clamp(data.treeHp / math.max(stageMaxHp, 1), 0, 1)
+	local totalProgress = math.clamp(((data.stage - 1) + stageFrac) / Config.maxStage, 0, 1)
+	if data.finished then
+		totalProgress = 1
+	end
+
+	stateRemote:FireClient(player, {
+		money = data.money,
+		wood = data.wood,
+		invCap = Config.getInvCapacity(data.invLvl),
+		toolIndex = data.toolIndex,
+		stage = data.stage,
+		maxStage = Config.maxStage,
+		treeHp = data.treeHp,
+		stageMaxHp = stageMaxHp,
+		totalProgress = totalProgress,
+		beavers = data.beavers,
+		hasCart = data.hasCart,
+		speedLvl = data.speedLvl,
+		invLvl = data.invLvl,
+		totalFelled = data.totalFelled,
+		finished = data.finished,
+	})
+end
+
+-- Начисление древесины с удара игрока (при наличии тележки продаётся сразу 1:1 в монеты)
+function EconomyService.addChoppedWood(player: Player, amount: number): (number, boolean)
+	local data = saveService.get(player)
+	if not data or amount <= 0 then
+		return 0, false
+	end
+
+	if data.hasCart then
+		local earned = math.floor(amount * Config.woodToMoney + 0.5)
+		data.money += earned
+		saveService.markDirty(player)
+		return earned, true -- autoSold = true
+	end
+
+	local cap = Config.getInvCapacity(data.invLvl)
+	local space = math.max(0, cap - data.wood)
+	local gained = math.min(math.floor(amount + 0.5), space)
+	if gained > 0 then
+		data.wood += gained
+		saveService.markDirty(player)
+	end
+	return gained, false
+end
+
+-- Начисление мгновенных монет (например, от пассивной добычи бобров — в инвентарь не идёт)
+function EconomyService.addDirectMoney(player: Player, amount: number)
+	local data = saveService.get(player)
+	if not data or amount <= 0 then
+		return
+	end
+	data.money += math.floor(amount + 0.5)
+	saveService.markDirty(player)
+end
+
+-- Продажа всей древесины из инвентаря у торговца (или при финале)
+function EconomyService.sellWood(player: Player, forceNoRangeCheck: boolean?): number
+	local data = saveService.get(player)
+	if not data or data.wood <= 0 then
+		return 0
+	end
+
+	-- Проверяем дистанцию до магазина на сервере (кроме принудительной автопродажи на финале)
+	if not forceNoRangeCheck and not data.hasCart then
+		local char = player.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root then
+			local shopPos = Config.sceneMeters.shop * Config.METERS_TO_STUDS
+			local maxDist = (Config.merchantRangeMeters + 2.5) * Config.METERS_TO_STUDS
+			local flatDist = Vector3.new(root.Position.X - shopPos.X, 0, root.Position.Z - shopPos.Z).Magnitude
+			if flatDist > maxDist then
+				return 0
+			end
+		end
+	end
+
+	local earned = data.wood * Config.woodToMoney
+	data.wood = 0
+	data.money += earned
+	saveService.markDirty(player)
+
+	local feedbackRemote = remotes:FindFirstChild("Feedback") :: RemoteEvent?
+	if feedbackRemote then
+		feedbackRemote:FireClient(player, "sold", { earned = earned })
+	end
+	EconomyService.pushState(player)
+	return earned
+end
+
+-- Серверная валидация и выполнение покупки из магазина
+-- Допустимые itemId: "tool", "beaver", "cart", "speed", "inv"
+function EconomyService.tryBuy(player: Player, itemId: string): (boolean, string)
+	local data = saveService.get(player)
+	if not data then
+		return false, "no_data"
+	end
+
+	local feedbackRemote = remotes:FindFirstChild("Feedback") :: RemoteEvent?
+
+	if itemId == "tool" then
+		-- Строгий порядок инструментов: можно купить только следующий (toolIndex + 1)
+		local nextIdx = data.toolIndex + 1
+		local nextTool = Config.tools[nextIdx]
+		if not nextTool then
+			return false, "maxed"
+		end
+		if data.money < nextTool.price then
+			return false, "no_money"
+		end
+		data.money -= nextTool.price
+		data.toolIndex = nextIdx
+		saveService.markDirty(player)
+
+		if nextIdx == 1 and onGnomeEvent then
+			onGnomeEvent(player, "first_tool")
+		end
+		if feedbackRemote then
+			feedbackRemote:FireClient(player, "bought", { item = "tool", index = nextIdx, name = nextTool.name })
+		end
+		EconomyService.pushState(player)
+		return true, "ok"
+
+	elseif itemId == "beaver" then
+		if data.beavers >= Config.beaver.max then
+			return false, "maxed"
+		end
+		local price = Config.getBeaverPrice(data.beavers)
+		if data.money < price then
+			return false, "no_money"
+		end
+		data.money -= price
+		data.beavers += 1
+		saveService.markDirty(player)
+
+		if onBeaverBought then
+			onBeaverBought(player, data.beavers)
+		end
+		if data.beavers == 1 and onGnomeEvent then
+			onGnomeEvent(player, "first_beaver")
+		end
+		if feedbackRemote then
+			feedbackRemote:FireClient(player, "bought", { item = "beaver", count = data.beavers })
+		end
+		EconomyService.pushState(player)
+		return true, "ok"
+
+	elseif itemId == "cart" then
+		if data.hasCart then
+			return false, "maxed"
+		end
+		if data.money < Config.cart.price then
+			return false, "no_money"
+		end
+		data.money -= Config.cart.price
+		data.hasCart = true
+		-- Сразу продаём накопленную в инвентаре древесину
+		if data.wood > 0 then
+			data.money += data.wood * Config.woodToMoney
+			data.wood = 0
+		end
+		saveService.markDirty(player)
+
+		if feedbackRemote then
+			feedbackRemote:FireClient(player, "bought", { item = "cart" })
+		end
+		EconomyService.pushState(player)
+		return true, "ok"
+
+	elseif itemId == "speed" then
+		if data.speedLvl >= Config.speed.max then
+			return false, "maxed"
+		end
+		local price = Config.getSpeedPrice(data.speedLvl)
+		if data.money < price then
+			return false, "no_money"
+		end
+		data.money -= price
+		data.speedLvl += 1
+		saveService.markDirty(player)
+
+		if feedbackRemote then
+			feedbackRemote:FireClient(player, "bought", { item = "speed", level = data.speedLvl })
+		end
+		EconomyService.pushState(player)
+		return true, "ok"
+
+	elseif itemId == "inv" then
+		if data.invLvl >= Config.inv.max then
+			return false, "maxed"
+		end
+		local price = Config.getInvPrice(data.invLvl)
+		if data.money < price then
+			return false, "no_money"
+		end
+		data.money -= price
+		data.invLvl += 1
+		saveService.markDirty(player)
+
+		if feedbackRemote then
+			feedbackRemote:FireClient(player, "bought", { item = "inv", level = data.invLvl })
+		end
+		EconomyService.pushState(player)
+		return true, "ok"
+	end
+
+	return false, "unknown_item"
+end
+
+return EconomyService
+]]></ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBX000019">
+      <Properties>
+        <string name="Name">TreeService</string>
+        <ProtectedString name="Source"><![CDATA[--!strict
+--[[
+	TreeService.lua — Управление одним гигантским деревом (10 стадий, плавный V-надруб, падение).
+	Автоматически подстраивается под доступные в ReplicatedStorage/Assets/Trees модели:
+	  1. Лучший режим: trunk_base_vplug (2 узла trunk_socket + trunk_plug) + trunk_lower/trunk_upper
+	     — плавное вдвигание V-пробки на каждом ударе без рывков + падение от пня 1.80 м в финале.
+	  2. Резервный режим: trunk_base_cut01..10 (предварительно клонированные стадии,
+	     подмена прозрачностью/видимостью без пересоздания инстансов).
+	  3. Демо-режим (до импорта GLB): аккуратная стилизованная заглушка из Parts,
+	     чтобы режим сразу работал из коробки по нажатию Play в Studio!
+]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local Anim = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Anim"))
+
+local TreeService = {}
+
+local saveService: any = nil
+local economyService: any = nil
+local remotes: Folder = nil :: any
+local onGnomeEvent: ((Player, string) -> ())? = nil
+local onRestartReset: ((Player) -> ())? = nil
+
+-- Ссылки на визуальные узлы дерева в Workspace/TreeRoot
+local treeRoot: Model = nil :: any
+local fallingAssembly: Model? = nil
+local vplugPart: BasePart? = nil
+local vplugBaseCFrame: CFrame? = nil
+local trunkSocketModel: Instance? = nil
+local trunkIntactModel: Instance? = nil
+local trunkLowerModel: Instance? = nil
+local trunkUpperModel: Instance? = nil
+local cutStageModels: { [number]: Instance } = {}
+local currentMode: "vplug" | "stages" | "placeholder" = "placeholder"
+local isFalling = false
+
+local function setModelVisible(inst: Instance?, visible: boolean, collide: boolean?)
+	if not inst then
+		return
+	end
+	local useCollide = if collide == nil then visible else collide
+	local function apply(p: BasePart)
+		p.Transparency = if visible then 0 else 1
+		p.CanCollide = useCollide
+	end
+	if inst:IsA("BasePart") then
+		apply(inst)
+	end
+	for _, d in ipairs(inst:GetDescendants()) do
+		if d:IsA("BasePart") then
+			apply(d)
+		end
+	end
+end
+
+-- Вычисляет суммарный прогресс разрушения ствола (0.0 .. 1.0) по всем 10 стадиям
+local function computeTotalProgress(stage: number, treeHp: number, finished: boolean): number
+	if finished then
+		return 1
+	end
+	local maxHp = Config.getStageMaxHp(stage)
+	local frac = 1 - math.clamp(treeHp / math.max(maxHp, 1), 0, 1)
+	return math.clamp(((stage - 1) + frac) / Config.maxStage, 0, 1)
+end
+
+-- Находит или создаёт визуальную структуру Workspace/TreeRoot
+local function bindTreeVisuals()
+	local existing = Workspace:FindFirstChild("TreeRoot")
+	if existing and existing:IsA("Model") then
+		treeRoot = existing
+	else
+		treeRoot = Instance.new("Model")
+		treeRoot.Name = "TreeRoot"
+		treeRoot.Parent = Workspace
+	end
+
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local treesFolder = assets and assets:FindFirstChild("Trees")
+
+	-- Проверяем, загружены ли V-пробка и разделённый ствол
+	local vplugTemplate = treesFolder and treesFolder:FindFirstChild("trunk_base_vplug")
+	local intactTemplate = treesFolder and treesFolder:FindFirstChild("trunk_base")
+	local lowerTemplate = treesFolder and treesFolder:FindFirstChild("trunk_lower")
+	local upperTemplate = treesFolder and treesFolder:FindFirstChild("trunk_upper")
+
+	-- Если в TreeRoot уже стоит собранная сцена с trunk_plug, просто цепляемся к ней
+	local existingPlug = treeRoot:FindFirstChild("trunk_plug", true)
+	if existingPlug and existingPlug:IsA("BasePart") then
+		vplugPart = existingPlug
+		vplugBaseCFrame = existingPlug.CFrame
+		trunkSocketModel = treeRoot:FindFirstChild("trunk_base_vplug") or existingPlug.Parent
+		trunkIntactModel = treeRoot:FindFirstChild("trunk_base")
+		trunkLowerModel = treeRoot:FindFirstChild("trunk_lower")
+		trunkUpperModel = treeRoot:FindFirstChild("trunk_upper")
+		fallingAssembly = treeRoot:FindFirstChild("FallingAssembly") :: Model?
+		currentMode = "vplug"
+		return
+	end
+
+	if vplugTemplate then
+		-- Режим 1: Плавная V-пробка из Assets/Trees
+		local vplugClone = vplugTemplate:Clone()
+		vplugClone.Name = "trunk_base_vplug"
+		vplugClone.Parent = treeRoot
+		trunkSocketModel = vplugClone
+		local plug = vplugClone:FindFirstChild("trunk_plug", true)
+		if plug and plug:IsA("BasePart") then
+			vplugPart = plug
+			vplugBaseCFrame = plug.CFrame
+		end
+		if intactTemplate then
+			local intact = intactTemplate:Clone()
+			intact.Name = "trunk_base"
+			intact.Parent = treeRoot
+			trunkIntactModel = intact
+		end
+		if lowerTemplate then
+			local lower = lowerTemplate:Clone()
+			lower.Name = "trunk_lower"
+			lower.Parent = treeRoot
+			trunkLowerModel = lower
+			setModelVisible(lower, false, false)
+		end
+		if upperTemplate then
+			local upper = upperTemplate:Clone()
+			upper.Name = "trunk_upper"
+			upper.Parent = treeRoot
+			trunkUpperModel = upper
+			setModelVisible(upper, false, false)
+		end
+		fallingAssembly = treeRoot:FindFirstChild("FallingAssembly") :: Model?
+		currentMode = "vplug"
+		return
+	end
+
+	-- Режим 2: 10 предклонированных стадий trunk_base_cut01..10
+	if treesFolder and treesFolder:FindFirstChild("trunk_base_cut01") then
+		for i = 1, Config.maxStage do
+			local cname = string.format("trunk_base_cut%02d", i)
+			local tpl = treesFolder:FindFirstChild(cname)
+			if tpl then
+				local clone = tpl:Clone()
+				clone.Name = cname
+				clone.Parent = treeRoot
+				setModelVisible(clone, false, false)
+				cutStageModels[i] = clone
+			end
+		end
+		fallingAssembly = treeRoot:FindFirstChild("FallingAssembly") :: Model?
+		currentMode = "stages"
+		return
+	end
+
+	-- Режим 3: Заглушка (плейсхолдер из Parts), чтобы игра работала сразу без импорта GLB
+	currentMode = "placeholder"
+	local existingFallback = treeRoot:FindFirstChild("FallingAssembly")
+	if existingFallback and existingFallback:IsA("Model") then
+		fallingAssembly = existingFallback
+		local plugP = treeRoot:FindFirstChild("PlaceholderVPlug", true)
+		if plugP and plugP:IsA("BasePart") then
+			vplugPart = plugP
+			vplugBaseCFrame = plugP.CFrame
+		end
+		return
+	end
+
+	local m2s = Config.METERS_TO_STUDS
+	local splitStuds = Config.treeVisual.splitHeightMeters * m2s
+
+	-- Пень (стоит в земле 0..1.8 м)
+	local stump = Instance.new("Part")
+	stump.Name = "PlaceholderStump"
+	stump.Shape = Enum.PartType.Cylinder
+	stump.Size = Vector3.new(splitStuds, 4.8 * m2s, 4.8 * m2s)
+	stump.CFrame = CFrame.new(0, splitStuds * 0.5, 0) * CFrame.Angles(0, 0, math.rad(90))
+	stump.Color = Color3.fromRGB(110, 74, 46)
+	stump.Material = Enum.Material.Wood
+	stump.Anchored = true
+	stump.Parent = treeRoot
+	trunkLowerModel = stump
+
+	-- Падающая верхняя часть (1.8..23 м + крона) с пивотом ровно на высоте среза 1.8 м
+	local fallModel = Instance.new("Model")
+	fallModel.Name = "FallingAssembly"
+	fallModel.Parent = treeRoot
+
+	local pivotAnchor = Instance.new("Part")
+	pivotAnchor.Name = "FallPivot"
+	pivotAnchor.Size = Vector3.new(1, 1, 1)
+	pivotAnchor.CFrame = CFrame.new(0, splitStuds, 0)
+	pivotAnchor.Transparency = 1
+	pivotAnchor.CanCollide = false
+	pivotAnchor.Anchored = true
+	pivotAnchor.Parent = fallModel
+	fallModel.PrimaryPart = pivotAnchor
+
+	local upperLen = (23.0 - Config.treeVisual.splitHeightMeters) * m2s
+	local upperTrunk = Instance.new("Part")
+	upperTrunk.Name = "PlaceholderUpperTrunk"
+	upperTrunk.Shape = Enum.PartType.Cylinder
+	upperTrunk.Size = Vector3.new(upperLen, 4.2 * m2s, 4.2 * m2s)
+	upperTrunk.CFrame = CFrame.new(0, splitStuds + upperLen * 0.5, 0) * CFrame.Angles(0, 0, math.rad(90))
+	upperTrunk.Color = Color3.fromRGB(124, 84, 52)
+	upperTrunk.Material = Enum.Material.Wood
+	upperTrunk.Anchored = true
+	upperTrunk.Parent = fallModel
+
+	-- Визуальный надруб (светлый брусок V-пробки на +Z, который уходит вглубь с каждым ударом)
+	local notch = Instance.new("Part")
+	notch.Name = "PlaceholderVPlug"
+	notch.Size = Vector3.new(2.2 * m2s, 1.1 * m2s, 0.9 * m2s)
+	notch.CFrame = CFrame.new(0, 1.35 * m2s, 2.35 * m2s)
+	notch.Color = Color3.fromRGB(205, 172, 122)
+	notch.Material = Enum.Material.WoodPlanks
+	notch.Anchored = true
+	notch.CanCollide = false
+	notch.Parent = fallModel
+	vplugPart = notch
+	vplugBaseCFrame = notch.CFrame
+
+	-- Крона из 4 перекрывающихся шаров по координатам sborka-sceny-roblox.md
+	local canopyOffsets = {
+		{ pos = Vector3.new(2.5, 19.0, 1.5),  rad = 5.4, col = Color3.fromRGB(62, 128, 56) },
+		{ pos = Vector3.new(-2.8, 20.0, 0.5), rad = 5.1, col = Color3.fromRGB(54, 118, 50) },
+		{ pos = Vector3.new(0.5, 21.5, -2.5), rad = 5.6, col = Color3.fromRGB(70, 138, 60) },
+		{ pos = Vector3.new(-0.5, 22.0, 2.0), rad = 4.9, col = Color3.fromRGB(58, 124, 54) },
+	}
+	for idx, c in ipairs(canopyOffsets) do
+		local sphere = Instance.new("Part")
+		sphere.Name = "Canopy_" .. tostring(idx)
+		sphere.Shape = Enum.PartType.Ball
+		sphere.Size = Vector3.new(c.rad * 2 * m2s, c.rad * 1.5 * m2s, c.rad * 2 * m2s)
+		sphere.Position = c.pos * m2s
+		sphere.Color = c.col
+		sphere.Material = Enum.Material.Grass
+		sphere.Anchored = true
+		sphere.CanCollide = false
+		sphere.Parent = fallModel
+	end
+
+	fallingAssembly = fallModel
+end
+
+-- Обновляет внешний вид ствола под текущую стадию и прогресс (без создания новых объектов!)
+function TreeService.syncVisual(stage: number, treeHp: number, finished: boolean)
+	if not treeRoot then
+		return
+	end
+	local totalProgress = computeTotalProgress(stage, treeHp, finished)
+	local m2s = Config.METERS_TO_STUDS
+
+	if currentMode == "vplug" then
+		-- До первого удара показываем целый ствол (если есть), после — сокет + скользящую пробку
+		local showCut = totalProgress > 0.001
+		if trunkIntactModel then
+			setModelVisible(trunkIntactModel, not showCut and not isFalling, not showCut and not isFalling)
+		end
+		if trunkSocketModel then
+			setModelVisible(trunkSocketModel, showCut and not isFalling, showCut and not isFalling)
+		end
+		if vplugPart and vplugBaseCFrame then
+			local slideStuds = totalProgress * Config.treeVisual.vplugMaxSlideMeters * m2s
+			vplugPart.CFrame = vplugBaseCFrame * CFrame.new(0, 0, -slideStuds)
+		end
+
+	elseif currentMode == "stages" then
+		local activeIdx = math.clamp(stage, 1, Config.maxStage)
+		for i, mdl in pairs(cutStageModels) do
+			setModelVisible(mdl, (i == activeIdx) and not isFalling, (i == activeIdx) and not isFalling)
+		end
+
+	else
+		-- Плейсхолдер: вдвигаем брусок надруба внутрь + расширяем тёмный срез
+		if vplugPart and vplugBaseCFrame then
+			local slideStuds = totalProgress * 1.8 * m2s
+			vplugPart.CFrame = vplugBaseCFrame * CFrame.new(0, 0, -slideStuds)
+			vplugPart.Transparency = if totalProgress > 0.001 then 0 else 1
+		end
+	end
+
+	-- Накопленный наклон на стадиях 7..9 (+1° за стадию в сторону надруба)
+	if fallingAssembly and not isFalling and not finished then
+		local leanDeg = 0
+		if stage >= 7 then
+			leanDeg = math.min(stage - 6, Config.treeVisual.maxStageLeanDeg)
+		end
+		local basePivot = CFrame.new(0, Config.treeVisual.splitHeightMeters * m2s, 0)
+		fallingAssembly:PivotTo(basePivot * CFrame.Angles(math.rad(leanDeg), 0, 0))
+	end
+end
+
+-- Запускает финальное падение гигантского дерева (стадия 10 -> 0 HP)
+local function triggerFinaleFall(player: Player, data: any)
+	if isFalling then
+		return
+	end
+	isFalling = true
+	data.finished = true
+	data.treeHp = 0
+	data.totalFelled += 1
+
+	-- Продаём остаток древесины в инвентаре, чтобы игрок увидел честный итог монет
+	local bonusCoins = economyService.sellWood(player, true)
+	saveService.markDirty(player)
+	economyService.pushState(player)
+
+	-- Переключаем нижнюю часть на пень 1.80 м + падающий верх (если загружены раздельные модели)
+	if currentMode == "vplug" then
+		setModelVisible(trunkIntactModel, false, false)
+		setModelVisible(trunkSocketModel, false, false)
+		setModelVisible(trunkLowerModel, true, true)
+		setModelVisible(trunkUpperModel, true, true)
+	end
+
+	local feedbackRemote = remotes:FindFirstChild("Feedback") :: RemoteEvent?
+	if feedbackRemote then
+		feedbackRemote:FireClient(player, "fell", {
+			totalFelled = data.totalFelled,
+			bonusCoins = bonusCoins,
+			duration = Config.treeVisual.fallDurationSec,
+		})
+	end
+	if onGnomeEvent then
+		onGnomeEvent(player, "finale")
+	end
+
+	-- Замах тишины (0.3 с) -> падение 0..85° вокруг среза пня 1.80 м
+	task.delay(0.3, function()
+		if fallingAssembly then
+			Anim.fallTree(
+				fallingAssembly,
+				Config.treeVisual.fallDurationSec - 1.5,
+				Config.treeVisual.fallAngleDeg,
+				function()
+					if feedbackRemote then
+						feedbackRemote:FireClient(player, "fell_impact", {})
+					end
+				end
+			)
+		end
+	end)
+end
+
+-- Наносит урон дереву от игрока или бобра (единый источник истины!)
+function TreeService.applyDamage(
+	player: Player,
+	damage: number,
+	source: "player" | "beaver",
+	hitPos: Vector3?
+)
+	local data = saveService.get(player)
+	if not data or data.finished or isFalling or damage <= 0 then
+		return
+	end
+
+	data.treeHp -= damage
+	local stageChanged = false
+	local felled = false
+
+	while data.treeHp <= 0 do
+		if data.stage >= Config.maxStage then
+			felled = true
+			data.treeHp = 0
+			break
+		else
+			local overflow = -data.treeHp
+			data.stage += 1
+			stageChanged = true
+			data.treeHp = Config.getStageMaxHp(data.stage) - overflow
+		end
+	end
+
+	saveService.markDirty(player)
+	TreeService.syncVisual(data.stage, data.treeHp, data.finished)
+
+	local feedbackRemote = remotes:FindFirstChild("Feedback") :: RemoteEvent?
+	if feedbackRemote then
+		local maxHp = Config.getStageMaxHp(data.stage)
+		feedbackRemote:FireClient(player, "hit", {
+			damage = math.floor(damage + 0.5),
+			source = source,
+			hitPos = hitPos,
+			stage = data.stage,
+			totalProgress = computeTotalProgress(data.stage, data.treeHp, data.finished),
+			stageHpRatio = math.clamp(data.treeHp / math.max(maxHp, 1), 0, 1),
+		})
+		if stageChanged then
+			feedbackRemote:FireClient(player, "stage", { stage = data.stage })
+		end
+	end
+
+	-- Реплики гнома на ключевых стадиях
+	if stageChanged and onGnomeEvent then
+		if data.stage == 2 then
+			onGnomeEvent(player, "stage_1")
+		elseif data.stage == 4 then
+			onGnomeEvent(player, "stage_3")
+		elseif data.stage == 8 then
+			onGnomeEvent(player, "stage_7")
+		end
+	end
+
+	if felled then
+		triggerFinaleFall(player, data)
+	else
+		economyService.pushState(player)
+	end
+end
+
+-- Полный перезапуск после титров («Начать заново»)
+function TreeService.restartForPlayer(player: Player)
+	local data = saveService.get(player)
+	if not data then
+		return
+	end
+
+	isFalling = false
+	local felledCount = data.totalFelled
+	local fresh = saveService.createDefault()
+	fresh.totalFelled = felledCount
+
+	-- Копируем поля в существующую таблицу кеша
+	for k, v in pairs(fresh) do
+		data[k] = v
+	end
+	saveService.markDirty(player)
+
+	-- Возвращаем дерево в исходное вертикальное положение
+	local m2s = Config.METERS_TO_STUDS
+	if fallingAssembly then
+		fallingAssembly:PivotTo(CFrame.new(0, Config.treeVisual.splitHeightMeters * m2s, 0))
+	end
+	if currentMode == "vplug" then
+		setModelVisible(trunkLowerModel, false, false)
+		setModelVisible(trunkUpperModel, false, false)
+	end
+	TreeService.syncVisual(data.stage, data.treeHp, false)
+
+	if onRestartReset then
+		onRestartReset(player)
+	end
+	economyService.pushState(player)
+
+	local feedbackRemote = remotes:FindFirstChild("Feedback") :: RemoteEvent?
+	if feedbackRemote then
+		feedbackRemote:FireClient(player, "restarted", {})
+	end
+	if onGnomeEvent then
+		onGnomeEvent(player, "start")
+	end
+end
+
+function TreeService.init(deps: {
+	SaveService: any,
+	EconomyService: any,
+	Remotes: Folder,
+	onGnomeEvent: ((Player, string) -> ())?,
+	onRestartReset: ((Player) -> ())?,
+})
+	saveService = deps.SaveService
+	economyService = deps.EconomyService
+	remotes = deps.Remotes
+	onGnomeEvent = deps.onGnomeEvent
+	onRestartReset = deps.onRestartReset
+
+	bindTreeVisuals()
+	TreeService.syncVisual(1, Config.getStageMaxHp(1), false)
+	print("[TreeService] Инициализирован, режим визуала: " .. currentMode)
+end
+
+return TreeService
+]]></ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBX000020">
+      <Properties>
+        <string name="Name">ChopService</string>
+        <ProtectedString name="Source"><![CDATA[--!strict
+--[[
+	ChopService.lua — Обработка ударов игрока по гигантскому дереву и античит частоты.
+	Правило: клиент присылает только факт удара (и опционально точку попадания для щепок),
+	урон и допустимую частоту ударов считает исключительно сервер по Config.lua.
+]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Config = require(ReplicatedStorage:WaitForChild("Config"))
+
+local ChopService = {}
+
+local saveService: any = nil
+local economyService: any = nil
+local treeService: any = nil
+local remotes: Folder = nil :: any
+
+-- Последнее время валидного удара по UserId (для античита rate * 1.2)
+local lastChopAt: { [number]: number } = {}
+
+local function isWithinChopRange(player: Player): boolean
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then
+		return true
+	end
+	local treePos = Config.sceneMeters.tree * Config.METERS_TO_STUDS
+	local flatDist = Vector3.new(root.Position.X - treePos.X, 0, root.Position.Z - treePos.Z).Magnitude
+	local maxDist = Config.chopRangeMeters * Config.METERS_TO_STUDS
+	return flatDist <= maxDist
+end
+
+local function sanitizeHitPos(rawHit: any): Vector3
+	local m2s = Config.METERS_TO_STUDS
+	local defaultHit = Vector3.new(0, 1.35 * m2s, 2.4 * m2s)
+	if typeof(rawHit) ~= "Vector3" then
+		return defaultHit
+	end
+	-- Защита: ограничиваем точку попадания разумным радиусом вокруг ствола
+	if (rawHit - defaultHit).Magnitude > 6.5 * m2s then
+		return defaultHit
+	end
+	return rawHit
+end
+
+function ChopService.handleChop(player: Player, rawHitPos: any)
+	local data = saveService.get(player)
+	if not data or data.finished then
+		return
+	end
+
+	-- 1. Античит по частоте: отклоняем всё, что быстрее rate * 1.2
+	local effRate = Config.getEffectiveRate(data.toolIndex, data.speedLvl)
+	local minInterval = 1 / (effRate * Config.chopRateTolerance)
+	local now = os.clock()
+	local prev = lastChopAt[player.UserId]
+	if prev and (now - prev) < minInterval then
+		return
+	end
+
+	-- 2. Проверка дистанции до дерева
+	if not isWithinChopRange(player) then
+		return
+	end
+
+	lastChopAt[player.UserId] = now
+
+	-- 3. Берём урон строго из Config по купленному инструменту
+	local dmg = Config.getToolDamage(data.toolIndex)
+	local hitPos = sanitizeHitPos(rawHitPos)
+
+	-- 4. Начисляем древесину (до лимита инвентаря, или сразу в монеты с тележкой)
+	economyService.addChoppedWood(player, dmg)
+
+	-- 5. Снимаем прочность ствола (внутри TreeService обновляется визуал и отправляется Feedback)
+	treeService.applyDamage(player, dmg, "player", hitPos)
+end
+
+function ChopService.clearPlayer(player: Player)
+	lastChopAt[player.UserId] = nil
+end
+
+function ChopService.init(deps: {
+	SaveService: any,
+	EconomyService: any,
+	TreeService: any,
+	Remotes: Folder,
+})
+	saveService = deps.SaveService
+	economyService = deps.EconomyService
+	treeService = deps.TreeService
+	remotes = deps.Remotes
+
+	local chopRemote = remotes:WaitForChild("ChopRequest") :: RemoteEvent
+	chopRemote.OnServerEvent:Connect(function(player: Player, rawHitPos: any)
+		ChopService.handleChop(player, rawHitPos)
+	end)
+end
+
+return ChopService
+]]></ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBX000021">
+      <Properties>
+        <string name="Name">BeaverService</string>
+        <ProtectedString name="Source"><![CDATA[--!strict
+--[[
+	BeaverService.lua — Пассивная добыча и физический спавн до 5 бобров вокруг ствола.
+	Правила из balans-i-chisla.md и oschuschenie-igry.md:
+	  • каждый бобёр снимает 0.25% прочности текущей стадии в секунду (никогда не обесценивается);
+	  • древесина бобров продаётся сразу в монеты (в инвентарь игрока не идёт);
+	  • при покупке бобёр физически появляется у ствола по кругу радиусом ~3.6 м, лицом к стволу;
+	  • анимацию частей бобра (голова/лапы/хвост) крутит клиент (FeedbackClient) для 60 FPS.
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local Config = require(ReplicatedStorage:WaitForChild("Config"))
+
+local BeaverService = {}
+
+local saveService: any = nil
+local economyService: any = nil
+local treeService: any = nil
+local remotes: Folder = nil :: any
+
+local beaversFolder: Folder = nil :: any
+local spawnedSlots: { [number]: Model } = {}
+
+-- Вычисляет точку и CFrame для бобра №slotIndex (1..5) на кольце вокруг ствола, лицом к дереву (-Z)
+local function getSlotCFrame(slotIndex: number): CFrame
+	local m2s = Config.METERS_TO_STUDS
+	local radius = Config.beaver.ringRadiusMeters * m2s
+	-- Ставим бобров полукругом со стороны игрока (+Z), чтобы сразу было видно после покупки
+	local anglesDeg = { -42, 42, -88, 88, 145 }
+	local deg = anglesDeg[slotIndex] or ((slotIndex - 1) * 72)
+	local rad = math.rad(deg)
+	local pos = Vector3.new(math.sin(rad) * radius, 0, math.cos(rad) * radius)
+	-- CFrame.lookAt разворачивает -Z модели точно к центру дерева (0, 0, 0)
+	return CFrame.lookAt(pos, Vector3.new(0, 0, 0))
+end
+
+-- Создаёт милую заглушку бобра, если .glb ещё не импортированы в ReplicatedStorage/Assets/Characters
+local function createPlaceholderBeaver(slotIndex: number): Model
+	local m2s = Config.METERS_TO_STUDS
+	local model = Instance.new("Model")
+	model.Name = "Beaver_" .. tostring(slotIndex)
+
+	local body = Instance.new("Part")
+	body.Name = "beaver_body"
+	body.Shape = Enum.PartType.Ball
+	body.Size = Vector3.new(0.32 * m2s, 0.34 * m2s, 0.34 * m2s)
+	body.CFrame = CFrame.new(0, 0.20 * m2s, 0)
+	body.Color = Color3.fromRGB(134, 86, 52)
+	body.Material = Enum.Material.SmoothPlastic
+	body.Anchored = true
+	body.Parent = model
+
+	local head = Instance.new("Part")
+	head.Name = "beaver_head"
+	head.Shape = Enum.PartType.Ball
+	head.Size = Vector3.new(0.34 * m2s, 0.34 * m2s, 0.34 * m2s)
+	head.CFrame = CFrame.new(0, 0.50 * m2s, -0.02 * m2s)
+	head.Color = Color3.fromRGB(148, 96, 58)
+	head.Material = Enum.Material.SmoothPlastic
+	head.Anchored = true
+	head.Parent = model
+
+	local tail = Instance.new("Part")
+	tail.Name = "beaver_tail"
+	tail.Size = Vector3.new(0.22 * m2s, 0.05 * m2s, 0.22 * m2s)
+	tail.CFrame = CFrame.new(0, 0.04 * m2s, 0.22 * m2s)
+	tail.Color = Color3.fromRGB(82, 58, 40)
+	tail.Material = Enum.Material.SmoothPlastic
+	tail.Anchored = true
+	tail.Parent = model
+
+	local root = Instance.new("Part")
+	root.Name = "Root"
+	root.Size = Vector3.new(0.2, 0.2, 0.2)
+	root.CFrame = CFrame.new(0, 0, 0)
+	root.Transparency = 1
+	root.CanCollide = false
+	root.Anchored = true
+	root.Parent = model
+	model.PrimaryPart = root
+	return model
+end
+
+-- Клонирует модель бобра из ReplicatedStorage/Assets/Characters (или создаёт заглушку)
+local function buildBeaverModel(slotIndex: number): Model
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local chars = assets and assets:FindFirstChild("Characters")
+	local modelNames = Config.beaver.models
+	local pickName = modelNames[((slotIndex - 1) % #modelNames) + 1]
+	local template = chars and chars:FindFirstChild(pickName)
+
+	local model: Model
+	if template and template:IsA("Model") then
+		model = template:Clone()
+	elseif template and template:IsA("BasePart") then
+		model = Instance.new("Model")
+		local p = template:Clone()
+		p.Parent = model
+		model.PrimaryPart = p
+	else
+		model = createPlaceholderBeaver(slotIndex)
+	end
+
+	model.Name = "Beaver_" .. tostring(slotIndex)
+	-- Сохраняем уникальный сдвиг фазы (0..1.2 с), чтобы бобры не качались синхронно как роботы
+	model:SetAttribute("PhaseOffset", ((slotIndex - 1) * 0.27) % 1.2)
+	model:SetAttribute("SlotIndex", slotIndex)
+
+	for _, desc in ipairs(model:GetDescendants()) do
+		if desc:IsA("BasePart") then
+			desc.Anchored = true
+			desc.CanCollide = false
+		end
+	end
+
+	-- Выравниваем модель точно на землю (minY = 0) в выбранной точке кольца
+	local targetCF = getSlotCFrame(slotIndex)
+	model:PivotTo(targetCF)
+	local bboxCF, bboxSize = model:GetBoundingBox()
+	local lowestY = bboxCF.Position.Y - bboxSize.Y * 0.5
+	if math.abs(lowestY) > 0.01 then
+		model:PivotTo(model:GetPivot() + Vector3.new(0, -lowestY, 0))
+	end
+
+	model.Parent = beaversFolder
+	return model
+end
+
+-- Синхронизирует количество физических бобров у ствола (0..5)
+function BeaverService.syncCount(count: number)
+	local target = math.clamp(math.floor(count), 0, Config.beaver.max)
+
+	-- Удаляем лишних (например, после «Начать заново»)
+	for i = target + 1, Config.beaver.max do
+		if spawnedSlots[i] then
+			spawnedSlots[i]:Destroy()
+			spawnedSlots[i] = nil
+		end
+	end
+
+	-- Добавляем новых
+	for i = 1, target do
+		if not spawnedSlots[i] or not spawnedSlots[i].Parent then
+			spawnedSlots[i] = buildBeaverModel(i)
+		end
+	end
+end
+
+function BeaverService.init(deps: {
+	SaveService: any,
+	EconomyService: any,
+	TreeService: any,
+	Remotes: Folder,
+})
+	saveService = deps.SaveService
+	economyService = deps.EconomyService
+	treeService = deps.TreeService
+	remotes = deps.Remotes
+
+	local existing = Workspace:FindFirstChild("Beavers")
+	if existing and existing:IsA("Folder") then
+		beaversFolder = existing
+	else
+		beaversFolder = Instance.new("Folder")
+		beaversFolder.Name = "Beavers"
+		beaversFolder.Parent = Workspace
+	end
+
+	-- Раз в секунду каждый купленный бобёр грызёт ствол и сразу приносит монеты
+	task.spawn(function()
+		while true do
+			task.wait(1.0)
+			for _, player in ipairs(Players:GetPlayers()) do
+				local data = saveService.get(player)
+				if data and not data.finished and data.beavers > 0 then
+					local stageMaxHp = Config.getStageMaxHp(data.stage)
+					local perBeaver = math.max(1, math.floor(stageMaxHp * Config.beaver.pctPerSec + 0.5))
+					local totalDmg = perBeaver * data.beavers
+
+					-- Сразу зачисляем монеты (бобры не забивают инвентарь игрока)
+					economyService.addDirectMoney(player, totalDmg * Config.woodToMoney)
+
+					-- Выбираем позицию одного из бобров для эффекта щепок и всплывающей цифры
+					local feedbackRemote = remotes:FindFirstChild("Feedback") :: RemoteEvent?
+					if feedbackRemote then
+						local positions: { Vector3 } = {}
+						for i = 1, data.beavers do
+							local mdl = spawnedSlots[i]
+							if mdl and mdl.Parent then
+								table.insert(positions, mdl:GetPivot().Position + Vector3.new(0, 1.4, 0))
+							end
+						end
+						feedbackRemote:FireClient(player, "beaver_tick", {
+							perBeaver = perBeaver,
+							positions = positions,
+						})
+					end
+
+					treeService.applyDamage(player, totalDmg, "beaver", nil)
+				end
+			end
+		end
+	end)
+end
+
+return BeaverService
+]]></ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="Script" referent="RBX000022">
+      <Properties>
+        <string name="Name">Bootstrap</string>
+        <ProtectedString name="Source"><![CDATA[--!strict
+--[[
+	Bootstrap.server.lua — Главная точка входа сервера «Гигантское дерево».
+	Подключает все сервисы в строгом порядке:
+	  1. Создаёт ReplicatedStorage/Remotes и папки Assets (если их ещё нет).
+	  2. Гарантирует базовую сцену (земля, спавн, прилавок торговца, гном на пне) —
+	     если модели Hero уже расставлены через StudioSetup.lua, заглушки не создаются!
+	  3. Запускает SaveService -> EconomyService -> TreeService -> BeaverService -> ChopService.
+	  4. Подключает RemoteEvents (BuyRequest, SellRequest, RestartRequest) и вход/выход игроков.
+]]
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
+local Workspace = game:GetService("Workspace")
+
+local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local SaveService = require(ServerScriptService:WaitForChild("SaveService"))
+local EconomyService = require(ServerScriptService:WaitForChild("EconomyService"))
+local TreeService = require(ServerScriptService:WaitForChild("TreeService"))
+local ChopService = require(ServerScriptService:WaitForChild("ChopService"))
+local BeaverService = require(ServerScriptService:WaitForChild("BeaverService"))
+
+local function ensureFolder(parent: Instance, name: string): Folder
+	local f = parent:FindFirstChild(name)
+	if f and f:IsA("Folder") then
+		return f
+	end
+	local created = Instance.new("Folder")
+	created.Name = name
+	created.Parent = parent
+	return created
+end
+
+local function ensureRemote(parent: Folder, name: string): RemoteEvent
+	local r = parent:FindFirstChild(name)
+	if r and r:IsA("RemoteEvent") then
+		return r
+	end
+	local created = Instance.new("RemoteEvent")
+	created.Name = name
+	created.Parent = parent
+	return created
+end
+
+-- Создаёт минимальные ориентиры (земля, спавн, лавка торговца, гном на пне),
+-- если пользователь ещё не импортировал .glb модели через StudioSetup.lua
+local function ensurePlayableEnvironment()
+	local m2s = Config.METERS_TO_STUDS
+
+	-- 1. Ровная травяная земля 200x2x200 м (если в Workspace нет земли)
+	if not Workspace:FindFirstChild("Baseplate") and not Workspace:FindFirstChild("Ground") then
+		local ground = Instance.new("Part")
+		ground.Name = "Ground"
+		ground.Size = Vector3.new(200 * m2s, 2 * m2s, 200 * m2s)
+		ground.Position = Vector3.new(0, -1 * m2s, 0)
+		ground.Color = Color3.fromRGB(92, 138, 71)
+		ground.Material = Enum.Material.Grass
+		ground.Anchored = true
+		ground.Parent = Workspace
+	end
+
+	-- 2. Точка появления игрока лицом к надрубу дерева (+Z -> 0)
+	if not Workspace:FindFirstChild("SpawnLocation") then
+		local sp = Instance.new("SpawnLocation")
+		sp.Name = "SpawnLocation"
+		sp.Size = Vector3.new(8, 1, 8)
+		sp.CFrame = CFrame.lookAt(
+			Config.sceneMeters.spawn * m2s,
+			Vector3.new(0, Config.sceneMeters.spawn.Y * m2s, 0)
+		)
+		sp.Transparency = 1
+		sp.CanCollide = false
+		sp.Anchored = true
+		sp.Duration = 0
+		sp.Parent = Workspace
+	end
+
+	local hero = ensureFolder(Workspace, "Hero")
+	CollectionService:AddTag(hero, "Hero")
+
+	-- 3. Зона торговца (если merchant_stand ещё не импортирован)
+	if not hero:FindFirstChild("merchant_stand") and not hero:FindFirstChild("PlaceholderMerchant") then
+		local shopPos = Config.sceneMeters.shop * m2s
+		local stall = Instance.new("Model")
+		stall.Name = "PlaceholderMerchant"
+
+		local counter = Instance.new("Part")
+		counter.Name = "Counter"
+		counter.Size = Vector3.new(3.0 * m2s, 1.1 * m2s, 1.4 * m2s)
+		counter.CFrame = CFrame.new(shopPos + Vector3.new(0, 0.55 * m2s, 0)) * CFrame.Angles(0, math.rad(90), 0)
+		counter.Color = Color3.fromRGB(146, 98, 56)
+		counter.Material = Enum.Material.WoodPlanks
+		counter.Anchored = true
+		counter.Parent = stall
+
+		local roof = Instance.new("Part")
+		roof.Name = "Canopy"
+		roof.Size = Vector3.new(3.4 * m2s, 0.3 * m2s, 1.8 * m2s)
+		roof.CFrame = CFrame.new(shopPos + Vector3.new(0, 2.5 * m2s, 0)) * CFrame.Angles(0, math.rad(90), 0)
+		roof.Color = Color3.fromRGB(196, 72, 54)
+		roof.Material = Enum.Material.Fabric
+		roof.Anchored = true
+		roof.Parent = stall
+
+		local signGui = Instance.new("BillboardGui")
+		signGui.Size = UDim2.fromOffset(180, 50)
+		signGui.StudsOffset = Vector3.new(0, 3.8 * m2s, 0)
+		signGui.AlwaysOnTop = false
+		signGui.MaxDistance = 90
+		signGui.Parent = counter
+
+		local lbl = Instance.new("TextLabel")
+		lbl.Size = UDim2.fromScale(1, 1)
+		lbl.BackgroundColor3 = Color3.fromRGB(26, 36, 30)
+		lbl.BackgroundTransparency = 0.2
+		lbl.TextColor3 = Color3.fromRGB(255, 224, 120)
+		lbl.Font = Enum.Font.GothamBold
+		lbl.TextScaled = true
+		lbl.Text = "🪙 ТОРГОВЕЦ"
+		lbl.Parent = signGui
+
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, 8)
+		corner.Parent = lbl
+
+		stall.PrimaryPart = counter
+		stall.Parent = hero
+		CollectionService:AddTag(stall, "Hero")
+	end
+
+	-- 4. Гном-колдун на пне у костра (если wizard_sit ещё не импортирован)
+	if not hero:FindFirstChild("wizard_sit") and not hero:FindFirstChild("GnomeNPC") then
+		local assets = ReplicatedStorage:FindFirstChild("Assets")
+		local chars = assets and assets:FindFirstChild("Characters")
+		local wizTemplate = chars and (chars:FindFirstChild("wizard_sit") or chars:FindFirstChild("wizard_stand"))
+
+		local seatPos = Config.sceneMeters.gnomeSeat * m2s
+		local treePos = Config.sceneMeters.tree * m2s
+		local lookCF = CFrame.lookAt(seatPos, Vector3.new(treePos.X, seatPos.Y, treePos.Z))
+
+		if wizTemplate and wizTemplate:IsA("Model") then
+			local wiz = wizTemplate:Clone()
+			wiz.Name = "GnomeNPC"
+			wiz:PivotTo(lookCF)
+			for _, d in ipairs(wiz:GetDescendants()) do
+				if d:IsA("BasePart") then
+					d.Anchored = true
+				end
+			end
+			wiz.Parent = hero
+			CollectionService:AddTag(wiz, "Hero")
+		else
+			local wiz = Instance.new("Model")
+			wiz.Name = "GnomeNPC"
+
+			local body = Instance.new("Part")
+			body.Name = "wizard_body"
+			body.Size = Vector3.new(0.6 * m2s, 0.7 * m2s, 0.55 * m2s)
+			body.CFrame = lookCF * CFrame.new(0, 0.35 * m2s, 0)
+			body.Color = Color3.fromRGB(72, 62, 102)
+			body.Material = Enum.Material.SmoothPlastic
+			body.Anchored = true
+			body.Parent = wiz
+
+			local head = Instance.new("Part")
+			head.Name = "wizard_head"
+			head.Shape = Enum.PartType.Ball
+			head.Size = Vector3.new(0.5 * m2s, 0.5 * m2s, 0.5 * m2s)
+			head.CFrame = lookCF * CFrame.new(0, 0.85 * m2s, 0)
+			head.Color = Color3.fromRGB(228, 198, 174)
+			head.Material = Enum.Material.SmoothPlastic
+			head.Anchored = true
+			head.Parent = wiz
+
+			local hat = Instance.new("Part")
+			hat.Name = "Hat"
+			hat.Size = Vector3.new(0.75 * m2s, 0.55 * m2s, 0.75 * m2s)
+			hat.CFrame = lookCF * CFrame.new(0, 1.25 * m2s, 0)
+			hat.Color = Color3.fromRGB(58, 52, 84)
+			hat.Material = Enum.Material.SmoothPlastic
+			hat.Anchored = true
+			hat.Parent = wiz
+
+			wiz.PrimaryPart = body
+			wiz.Parent = hero
+			CollectionService:AddTag(wiz, "Hero")
+		end
+	end
+end
+
+-- === ЗАПУСК СЕРВЕРА ===
+
+print("[Bootstrap] Config загружен (maxStage=" .. tostring(Config.maxStage) .. ", tools=" .. tostring(Config.maxToolIndex + 1) .. ")")
+
+local remotes = ensureFolder(ReplicatedStorage, "Remotes")
+local _chopReq = ensureRemote(remotes, "ChopRequest")
+local buyReq = ensureRemote(remotes, "BuyRequest")
+local sellReq = ensureRemote(remotes, "SellRequest")
+local restartReq = ensureRemote(remotes, "RestartRequest")
+local _stateUpd = ensureRemote(remotes, "StateUpdate")
+local feedbackRemote = ensureRemote(remotes, "Feedback")
+
+local assetsFolder = ensureFolder(ReplicatedStorage, "Assets")
+ensureFolder(assetsFolder, "Trees")
+ensureFolder(assetsFolder, "Characters")
+ensureFolder(assetsFolder, "Props")
+
+ensurePlayableEnvironment()
+
+-- Ограничение частоты реплик гнома (не чаще раза в 20 секунд, кроме финала и старта)
+local lastGnomeLineAt: { [number]: number } = {}
+local function sendGnomeLine(player: Player, eventKey: string)
+	local text = Config.gnomeLines[eventKey]
+	if not text then
+		return
+	end
+	local now = os.clock()
+	local force = (eventKey == "start" or eventKey == "finale")
+	if not force and lastGnomeLineAt[player.UserId] and (now - lastGnomeLineAt[player.UserId]) < Config.feel.gnomeCooldownSec then
+		return
+	end
+	lastGnomeLineAt[player.UserId] = now
+	feedbackRemote:FireClient(player, "gnome", {
+		event = eventKey,
+		text = text,
+	})
+end
+
+SaveService.init()
+
+EconomyService.init({
+	SaveService = SaveService,
+	Remotes = remotes,
+	onBeaverBought = function(_player: Player, newCount: number)
+		BeaverService.syncCount(newCount)
+	end,
+	onGnomeEvent = sendGnomeLine,
+})
+
+TreeService.init({
+	SaveService = SaveService,
+	EconomyService = EconomyService,
+	Remotes = remotes,
+	onGnomeEvent = sendGnomeLine,
+	onRestartReset = function(_player: Player)
+		BeaverService.syncCount(0)
+	end,
+})
+
+BeaverService.init({
+	SaveService = SaveService,
+	EconomyService = EconomyService,
+	TreeService = TreeService,
+	Remotes = remotes,
+})
+
+ChopService.init({
+	SaveService = SaveService,
+	EconomyService = EconomyService,
+	TreeService = TreeService,
+	Remotes = remotes,
+})
+
+-- Подключаем покупки, продажу у торговца и перезапуск после титров
+buyReq.OnServerEvent:Connect(function(player: Player, itemId: any)
+	if type(itemId) ~= "string" then
+		return
+	end
+	local ok, reason = EconomyService.tryBuy(player, itemId)
+	if not ok then
+		feedbackRemote:FireClient(player, "buy_failed", { item = itemId, reason = reason })
+	end
+end)
+
+sellReq.OnServerEvent:Connect(function(player: Player)
+	EconomyService.sellWood(player, false)
+end)
+
+restartReq.OnServerEvent:Connect(function(player: Player)
+	TreeService.restartForPlayer(player)
+end)
+
+local function onPlayerAdded(player: Player)
+	local data = SaveService.load(player)
+	TreeService.syncVisual(data.stage, data.treeHp, data.finished)
+	BeaverService.syncCount(data.beavers)
+	EconomyService.pushState(player)
+
+	-- Приветственная реплика гнома через пару секунд после входа
+	task.delay(2.5, function()
+		if player.Parent and not data.finished then
+			sendGnomeLine(player, "start")
+		end
+	end)
+end
+
+Players.PlayerAdded:Connect(onPlayerAdded)
+for _, p in ipairs(Players:GetPlayers()) do
+	task.spawn(onPlayerAdded, p)
+end
+
+Players.PlayerRemoving:Connect(function(player: Player)
+	ChopService.clearPlayer(player)
+	lastGnomeLineAt[player.UserId] = nil
+	SaveService.release(player)
+end)
+
+print("[Bootstrap] Все сервисы «Гигантское дерево» успешно запущены!")
+]]></ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="Script" referent="RBX000023">
+      <Properties>
+        <string name="Name">ScatterDressing</string>
+        <ProtectedString name="Source"><![CDATA[--[[
+================================================================================
+ScatterDressing.server.lua — Процедурная расстановка декора для Roblox Studio
+================================================================================
+Обновлено под проект «Гигантское дерево»:
+  1. Пропорциональные квоты по записям + подробный отчёт «запрошено / поставлено»
+     (последние записи не обнуляются при упирании в max_instances).
+  2. Масштабирование строго через Model:ScaleTo (одиночные MeshPart/BasePart
+     оборачиваются в Model, чтобы не ломать габариты).
+  3. CastShadow = false для лёгкой растительности (трава, цветы, листья, камыш,
+     папоротник, грибы) — стабильные 30+ FPS на телефоне.
+  4. Вершинные цвета GLB сохраняются неискажёнными (apply_palette_tint = false).
+  5. Точные exclusion_zones из sborka-sceny-roblox.md (метры -> студы).
+  6. Автоподхват всех вариаций E2 (rock_small_02..05, grass_tuft_02..05 и т.д.).
+================================================================================
+]]
+
+local Workspace = game:GetService("Workspace")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local CollectionService = game:GetService("CollectionService")
+local InsertService = game:GetService("InsertService")
+
+local METERS_TO_STUDS = 1 / 0.28 -- 1 студ = 0.28 м (Scale Unit = Meter)
+
+--------------------------------------------------------------------------------
+-- КОНФИГУРАЦИЯ
+--------------------------------------------------------------------------------
+
+local CONFIG = {
+	-- Точка у основания главного дерева (центр кольца расстановки)
+	center = Vector3.new(0, 0, 0),
+
+	-- Кольцо расстановки в студах (~8..55 м от дерева)
+	min_radius = 7 * METERS_TO_STUDS,
+	radius = 52 * METERS_TO_STUDS,
+
+	-- Минимальное расстояние между центрами соседних объектов (в студах)
+	min_distance = 3.2,
+
+	-- Жёсткий предел числа расставленных объектов (защита FPS на мобильных)
+	max_instances = 900,
+
+	-- Подкрашивать ли модели цветом из палитры (false сохраняет родные вершинные цвета GLB)
+	apply_palette_tint = false,
+	hue_shift = 0.03,
+
+	-- Сколько раз пытаться подобрать свободную точку для одного объекта
+	max_attempts = 25,
+
+	-- Прижимать объекты к земле лучом сверху вниз
+	raycast_ground = true,
+	raycast_height = 120,
+
+	-- Имя папки в Workspace, куда складывается декор
+	folder_name = "Dressing",
+
+	-- Зоны исключения строго по sborka-sceny-roblox.md (координаты в метрах * METERS_TO_STUDS)
+	exclusion_zones = {
+		{ name = "MainTreeTrunk",  center = Vector3.new(0, 0, 0) * METERS_TO_STUDS,   radius = 7.5 * METERS_TO_STUDS },
+		{ name = "LumberjackCamp", center = Vector3.new(12, 0, 7) * METERS_TO_STUDS,  radius = 6.5 * METERS_TO_STUDS },
+		{ name = "MerchantShop",   center = Vector3.new(-12, 0, 6) * METERS_TO_STUDS, radius = 6.5 * METERS_TO_STUDS },
+		{ name = "LogBridge",      center = Vector3.new(9, 0, -8) * METERS_TO_STUDS,  radius = 4.5 * METERS_TO_STUDS },
+		{ name = "SpawnClearing",  center = Vector3.new(0, 0, 11) * METERS_TO_STUDS,  radius = 4.0 * METERS_TO_STUDS },
+	},
+
+	-- Список типов декора: models поддерживает несколько вариаций (выбираются случайно)
+	entries = {
+		{
+			name = "Мшистый валун",
+			models = { "Assets/Props/boulder_mossy", "Props/Nature/boulder_mossy" },
+			count = 14,
+			min_scale = 0.85,
+			max_scale = 1.35,
+			category = "rock",
+		},
+		{
+			name = "Крупный камень",
+			models = { "Assets/Props/rock_large", "Props/Nature/rock_large" },
+			count = 20,
+			min_scale = 0.8,
+			max_scale = 1.3,
+			category = "rock",
+		},
+		{
+			name = "Маленький камень",
+			models = {
+				"Assets/Props/rock_small", "Assets/Props/rock_small_02", "Assets/Props/rock_small_03",
+				"Assets/Props/rock_small_04", "Assets/Props/rock_small_05",
+				"Props/Nature/rock_small", "Props/Nature/rock_small_02", "Props/Nature/rock_small_03",
+				"Props/Nature/rock_small_04", "Props/Nature/rock_small_05",
+			},
+			count = 45,
+			min_scale = 0.7,
+			max_scale = 1.25,
+			category = "rock",
+		},
+		{
+			name = "Бревно с мхом",
+			models = {
+				"Assets/Props/fallen_log_mossy_01", "Assets/Props/fallen_log_mossy_02", "Assets/Props/fallen_log_mossy_03",
+				"Props/Nature/fallen_log_mossy_01", "Props/Nature/fallen_log_mossy_02", "Props/Nature/fallen_log_mossy_03",
+				"Props/Tree/fallen_log",
+			},
+			count = 10,
+			min_scale = 0.85,
+			max_scale = 1.2,
+			category = "trunk",
+		},
+		{
+			name = "Молодое дерево",
+			models = {
+				"Assets/Props/tree_young_01", "Assets/Props/tree_young_02", "Assets/Props/tree_young_03",
+				"Props/Nature/tree_young_01", "Props/Nature/tree_young_02", "Props/Nature/tree_young_03",
+				"Props/Nature/sapling",
+			},
+			count = 22,
+			min_scale = 0.85,
+			max_scale = 1.25,
+			category = "trunk",
+		},
+		{
+			name = "Куст",
+			models = {
+				"Assets/Props/bush", "Assets/Props/bush_02", "Assets/Props/bush_03",
+				"Assets/Props/berry_bush_01", "Assets/Props/berry_bush_02",
+				"Props/Nature/bush", "Props/Nature/bush_02", "Props/Nature/bush_03",
+			},
+			count = 40,
+			min_scale = 0.8,
+			max_scale = 1.3,
+			category = "foliage",
+		},
+		{
+			name = "Папоротник",
+			models = {
+				"Assets/Props/fern", "Assets/Props/fern_02", "Assets/Props/fern_03",
+				"Props/Nature/fern", "Props/Nature/fern_02", "Props/Nature/fern_03",
+			},
+			count = 65,
+			min_scale = 0.75,
+			max_scale = 1.3,
+			category = "fern",
+		},
+		{
+			name = "Пучок травы",
+			models = {
+				"Assets/Props/grass_tuft", "Assets/Props/grass_tuft_02", "Assets/Props/grass_tuft_03",
+				"Assets/Props/grass_tuft_04", "Assets/Props/grass_tuft_05",
+				"Props/Nature/grass_tuft", "Props/Nature/grass_tuft_02", "Props/Nature/grass_tuft_03",
+				"Props/Nature/grass_tuft_04", "Props/Nature/grass_tuft_05",
+			},
+			count = 160,
+			min_scale = 0.7,
+			max_scale = 1.35,
+			category = "grass",
+		},
+		{
+			name = "Цветы",
+			models = {
+				"Assets/Props/flower_patch", "Assets/Props/flower_patch_02",
+				"Assets/Props/flower_patch_03", "Assets/Props/flower_patch_04",
+				"Props/Nature/flower_patch", "Props/Nature/flower_patch_02",
+				"Props/Nature/flower_patch_03", "Props/Nature/flower_patch_04",
+			},
+			count = 65,
+			min_scale = 0.8,
+			max_scale = 1.25,
+			category = "flower",
+		},
+		{
+			name = "Куча листьев",
+			models = {
+				"Assets/Props/leaves_pile", "Assets/Props/leaves_pile_02",
+				"Props/Nature/leaves_pile", "Props/Nature/leaves_pile_02",
+			},
+			count = 45,
+			min_scale = 0.8,
+			max_scale = 1.4,
+			category = "leaves",
+		},
+		{
+			name = "Камыш",
+			models = {
+				"Assets/Props/reeds_01", "Assets/Props/reeds_02", "Assets/Props/reeds_03",
+				"Props/Nature/reeds_01", "Props/Nature/reeds_02", "Props/Nature/reeds_03",
+			},
+			count = 35,
+			min_scale = 0.8,
+			max_scale = 1.25,
+			category = "reeds",
+		},
+		{
+			name = "Группа грибов",
+			models = {
+				"Assets/Props/mushroom_cluster", "Assets/Props/mushroom_cluster_02", "Assets/Props/mushroom_cluster_03",
+				"Props/Nature/mushroom_cluster", "Props/Nature/mushroom_cluster_02", "Props/Nature/mushroom_cluster_03",
+			},
+			count = 35,
+			min_scale = 0.75,
+			max_scale = 1.25,
+			category = "mushroom",
+		},
+		{
+			name = "Светящийся гриб",
+			models = {
+				"Assets/Props/mushroom_glow", "Assets/Props/glow_flora_01",
+				"Props/Nature/mushroom_glow", "Props/Nature/glow_flora_01",
+			},
+			count = 18,
+			min_scale = 0.8,
+			max_scale = 1.2,
+			category = "mushroom",
+		},
+	},
+}
+
+--------------------------------------------------------------------------------
+-- КАТЕГОРИИ КОЛЛИЗИЙ И ТЕНЕЙ (оптимизация под мобильный FPS)
+--------------------------------------------------------------------------------
+
+local COLLIDABLE_CATEGORIES = {
+	rock = true,
+	boulder = true,
+	stone = true,
+	trunk = true,
+	log = true,
+	stump = true,
+	tree = true,
+}
+
+-- У мелкой растительности отключаем CastShadow, чтобы не съедать кадры на телефонах
+local NO_SHADOW_CATEGORIES = {
+	grass = true,
+	flower = true,
+	leaves = true,
+	reeds = true,
+	fern = true,
+	mushroom = true,
+}
+
+--------------------------------------------------------------------------------
+-- ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ
+--------------------------------------------------------------------------------
+
+local function isHero(instance)
+	local current = instance
+	while current and current ~= game do
+		if current.Name == "Hero" or CollectionService:HasTag(current, "Hero") then
+			return true
+		end
+		current = current.Parent
+	end
+	return false
+end
+
+local function getOrCreateWorldSeed()
+	local existing = Workspace:GetAttribute("WorldSeed")
+	if type(existing) == "number" and existing == existing then
+		return math.floor(existing)
+	end
+	local generated = Random.new():NextInteger(1, 2147483647)
+	Workspace:SetAttribute("WorldSeed", generated)
+	return generated
+end
+
+local function isInExclusionZone(x, z)
+	for _, zone in ipairs(CONFIG.exclusion_zones) do
+		local dx = x - zone.center.X
+		local dz = z - zone.center.Z
+		if (dx * dx + dz * dz) <= (zone.radius * zone.radius) then
+			return true
+		end
+	end
+	return false
+end
+
+local function createSpatialGrid(minDistance)
+	local cellSize = math.max(minDistance, 0.1)
+	local minDistSq = minDistance * minDistance
+	local cells = {}
+	local grid = {}
+
+	function grid:isClear(x, z)
+		local cx = math.floor(x / cellSize)
+		local cz = math.floor(z / cellSize)
+		for dx = -1, 1 do
+			local row = cells[cx + dx]
+			if row then
+				for dz = -1, 1 do
+					local bucket = row[cz + dz]
+					if bucket then
+						for _, point in ipairs(bucket) do
+							local px = x - point.x
+							local pz = z - point.z
+							if (px * px + pz * pz) < minDistSq then
+								return false
+							end
+						end
+					end
+				end
+			end
+		end
+		return true
+	end
+
+	function grid:insert(x, z)
+		local cx = math.floor(x / cellSize)
+		local cz = math.floor(z / cellSize)
+		local row = cells[cx]
+		if not row then
+			row = {}
+			cells[cx] = row
+		end
+		local bucket = row[cz]
+		if not bucket then
+			bucket = {}
+			row[cz] = bucket
+		end
+		table.insert(bucket, { x = x, z = z })
+	end
+
+	return grid
+end
+
+local function resolveSingleTemplate(modelRef, templateCache, loadedContainers)
+	local cacheKey = tostring(modelRef)
+	if templateCache[cacheKey] ~= nil then
+		return templateCache[cacheKey] or nil
+	end
+
+	local template = nil
+	local assetId = nil
+	if type(modelRef) == "number" then
+		assetId = math.floor(modelRef)
+	elseif type(modelRef) == "string" then
+		local idStr = string.match(modelRef, "^rbxassetid://(%d+)$") or string.match(modelRef, "^(%d+)$")
+		if idStr then
+			assetId = tonumber(idStr)
+		end
+	end
+
+	if assetId then
+		local ok, container = pcall(function()
+			return InsertService:LoadAsset(assetId)
+		end)
+		if ok and container then
+			table.insert(loadedContainers, container)
+			local children = container:GetChildren()
+			if #children == 1 and (children[1]:IsA("Model") or children[1]:IsA("BasePart")) then
+				template = children[1]
+			else
+				template = container
+			end
+		end
+	elseif type(modelRef) == "string" then
+		local segments = string.split(modelRef, "/")
+		local startIndex = if segments[1] == "ReplicatedStorage" then 2 else 1
+		local current = ReplicatedStorage
+		for i = startIndex, #segments do
+			local seg = segments[i]
+			if seg ~= "" then
+				current = current:FindFirstChild(seg)
+				if not current then
+					break
+				end
+			end
+		end
+		if current and (current:IsA("Model") or current:IsA("BasePart")) then
+			template = current
+		end
+	end
+
+	if template and isHero(template) then
+		template = nil
+	end
+
+	templateCache[cacheKey] = template or false
+	return template
+end
+
+-- Собирает все найденные шаблоны вариаций для одной записи entry
+local function resolveEntryTemplates(entry, templateCache, loadedContainers)
+	local found = {}
+	local seen = {}
+	local refs = entry.models or (if entry.model then { entry.model } else {})
+	for _, ref in ipairs(refs) do
+		local tpl = resolveSingleTemplate(ref, templateCache, loadedContainers)
+		if tpl and not seen[tpl] then
+			seen[tpl] = true
+			table.insert(found, tpl)
+		end
+	end
+	return found
+end
+
+local function pickColorFromPalette(palette, rng)
+	if not CONFIG.apply_palette_tint or not palette or #palette == 0 then
+		return nil
+	end
+	local baseColor = palette[rng:NextInteger(1, #palette)]
+	local h, s, v = baseColor:ToHSV()
+	local maxShift = CONFIG.hue_shift or 0.03
+	local shiftedHue = (h + rng:NextNumber(-maxShift, maxShift)) % 1
+	return Color3.fromHSV(shiftedHue, s, v)
+end
+
+-- ПРАВКА №2: Масштабируем строго через Model:ScaleTo (одиночные части оборачиваются в Model)
+local function cloneAsModelAndScale(template, scale, name)
+	local rawClone = template:Clone()
+	if not rawClone then
+		return nil
+	end
+
+	local model
+	if rawClone:IsA("Model") then
+		model = rawClone
+	else
+		model = Instance.new("Model")
+		rawClone.Parent = model
+		if rawClone:IsA("BasePart") then
+			model.PrimaryPart = rawClone
+		end
+	end
+	model.Name = name
+
+	local currentScale = model:GetScale()
+	local targetScale = math.max(0.05, currentScale * scale)
+	model:ScaleTo(targetScale)
+	return model
+end
+
+local function getLowestY(model)
+	local bboxCFrame, bboxSize = model:GetBoundingBox()
+	if bboxSize.Y > 0 then
+		return bboxCFrame.Position.Y - bboxSize.Y * 0.5
+	end
+	return model:GetPivot().Position.Y
+end
+
+-- ПРАВКА №3: Выставляем Anchored, CanCollide и CastShadow = false для травы/цветов/листьев/камыша
+local function configureCloneParts(model, color, canCollide, castShadow)
+	for _, descendant in ipairs(model:GetDescendants()) do
+		if descendant:IsA("BasePart") and not isHero(descendant) then
+			descendant.Anchored = true
+			descendant.CanCollide = canCollide
+			descendant.CastShadow = castShadow
+			if color then
+				descendant.Color = color
+			end
+		end
+	end
+end
+
+local function prepareScatterFolder()
+	local folder = Workspace:FindFirstChild(CONFIG.folder_name)
+	if folder then
+		if isHero(folder) then
+			folder = Instance.new("Folder")
+			folder.Name = CONFIG.folder_name .. "_Generated"
+			folder.Parent = Workspace
+			return folder
+		end
+		for _, child in ipairs(folder:GetChildren()) do
+			if not isHero(child) then
+				child:Destroy()
+			end
+		end
+		return folder
+	end
+	folder = Instance.new("Folder")
+	folder.Name = CONFIG.folder_name
+	folder.Parent = Workspace
+	return folder
+end
+
+local function buildGroundRaycastParams(scatterFolder)
+	local excluded = { scatterFolder }
+	local seen = { [scatterFolder] = true }
+
+	for _, heroInst in ipairs(CollectionService:GetTagged("Hero")) do
+		if not seen[heroInst] then
+			seen[heroInst] = true
+			table.insert(excluded, heroInst)
+		end
+	end
+	for _, nameToSkip in ipairs({ "Hero", "TreeRoot", "Beavers" }) do
+		local obj = Workspace:FindFirstChild(nameToSkip)
+		if obj and not seen[obj] then
+			seen[obj] = true
+			table.insert(excluded, obj)
+		end
+	end
+
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = excluded
+	params.IgnoreWater = true
+	return params
+end
+
+local function sampleGroundY(x, z, raycastParams)
+	if not CONFIG.raycast_ground then
+		return CONFIG.center.Y
+	end
+	local origin = Vector3.new(x, CONFIG.center.Y + CONFIG.raycast_height, z)
+	local direction = Vector3.new(0, -(CONFIG.raycast_height * 2), 0)
+	local result = Workspace:Raycast(origin, direction, raycastParams)
+	return if result then result.Position.Y else CONFIG.center.Y
+end
+
+--------------------------------------------------------------------------------
+-- ОСНОВНАЯ ЛОГИКА РАССТАНОВКИ (С ПРАВКОЙ №1: КВОТЫ + ОТЧЁТ)
+--------------------------------------------------------------------------------
+
+local function runScatterDressing()
+	local seed = getOrCreateWorldSeed()
+	local rng = Random.new(seed)
+
+	local scatterFolder = prepareScatterFolder()
+	local raycastParams = buildGroundRaycastParams(scatterFolder)
+	local spatialGrid = createSpatialGrid(CONFIG.min_distance)
+
+	local templateCache = {}
+	local loadedContainers = {}
+
+	-- 1. Собираем доступные шаблоны и считаем квоты для каждой записи
+	local activeEntries = {}
+	local totalRequested = 0
+	for _, entry in ipairs(CONFIG.entries) do
+		local templates = resolveEntryTemplates(entry, templateCache, loadedContainers)
+		local req = math.max(math.floor(entry.count or 0), 0)
+		table.insert(activeEntries, {
+			entry = entry,
+			templates = templates,
+			requested = req,
+			quota = 0,
+			placed = 0,
+		})
+		if #templates > 0 then
+			totalRequested += req
+		end
+	end
+
+	if totalRequested == 0 then
+		print("[ScatterDressing] В ReplicatedStorage пока нет импортированных моделей природы — декор пропущен (это нормально до импорта .glb).")
+		return
+	end
+
+	-- ПРАВКА №1: Пропорциональные квоты, если суммарный запрос превышает max_instances
+	local quotaScale = if totalRequested > CONFIG.max_instances then (CONFIG.max_instances / totalRequested) else 1.0
+	local assigned = 0
+	for _, item in ipairs(activeEntries) do
+		if #item.templates > 0 and item.requested > 0 then
+			local q = math.max(1, math.floor(item.requested * quotaScale + 0.5))
+			if assigned + q > CONFIG.max_instances then
+				q = math.max(0, CONFIG.max_instances - assigned)
+			end
+			item.quota = q
+			assigned += q
+		end
+	end
+
+	local rMin = math.max(CONFIG.min_radius or 3, 0)
+	local rMax = math.max(CONFIG.radius or 180, rMin)
+	local rMinSq = rMin * rMin
+	local rMaxSq = rMax * rMax
+
+	local placedTotal = 0
+
+	for _, item in ipairs(activeEntries) do
+		local entry = item.entry
+		local templates = item.templates
+		if #templates == 0 or item.quota <= 0 then
+			continue
+		end
+
+		local minScale = entry.min_scale or 1
+		local maxScale = entry.max_scale or minScale
+		if maxScale < minScale then
+			minScale, maxScale = maxScale, minScale
+		end
+
+		local catKey = string.lower(tostring(entry.category or ""))
+		local canCollide = COLLIDABLE_CATEGORIES[catKey] == true
+		local castShadow = not (NO_SHADOW_CATEGORIES[catKey] == true)
+
+		for i = 1, item.quota do
+			if placedTotal >= CONFIG.max_instances then
+				break
+			end
+
+			local chosenX = nil
+			local chosenZ = nil
+			for _ = 1, CONFIG.max_attempts do
+				local r = math.sqrt(rng:NextNumber(rMinSq, rMaxSq))
+				local theta = rng:NextNumber(0, math.pi * 2)
+				local x = CONFIG.center.X + math.cos(theta) * r
+				local z = CONFIG.center.Z + math.sin(theta) * r
+				if not isInExclusionZone(x, z) and spatialGrid:isClear(x, z) then
+					chosenX = x
+					chosenZ = z
+					break
+				end
+			end
+
+			if chosenX and chosenZ then
+				local tpl = templates[rng:NextInteger(1, #templates)]
+				local baseName = (entry.name and entry.name ~= "Hero") and entry.name or "Decor"
+				local scale = rng:NextNumber(minScale, maxScale)
+				local model = cloneAsModelAndScale(tpl, scale, string.format("%s_%d", baseName, i))
+				if model then
+					local yawRad = math.rad(rng:NextNumber(0, 360))
+					local groundY = sampleGroundY(chosenX, chosenZ, raycastParams)
+					model:PivotTo(CFrame.new(chosenX, groundY, chosenZ) * CFrame.Angles(0, yawRad, 0))
+
+					local lowestY = getLowestY(model)
+					local yOffset = groundY - lowestY
+					if math.abs(yOffset) > 0.001 then
+						model:PivotTo(model:GetPivot() + Vector3.new(0, yOffset, 0))
+					end
+
+					local color = pickColorFromPalette(entry.palette, rng)
+					configureCloneParts(model, color, canCollide, castShadow)
+					model.Parent = scatterFolder
+					spatialGrid:insert(chosenX, chosenZ)
+
+					placedTotal += 1
+					item.placed += 1
+				end
+			end
+		end
+	end
+
+	for _, container in ipairs(loadedContainers) do
+		container:Destroy()
+	end
+
+	-- Подробный отчёт «запрошено / квота / поставлено» по каждой записи
+	local reportLines = {
+		string.format("[ScatterDressing] Готово: %d / %d (WorldSeed = %d, лимит = %d):", placedTotal, totalRequested, seed, CONFIG.max_instances),
+	}
+	for _, item in ipairs(activeEntries) do
+		local status = if #item.templates == 0 then "нет моделей" else string.format("%d/%d (квота %d, вар.%d)", item.placed, item.requested, item.quota, #item.templates)
+		table.insert(reportLines, string.format("  • %-20s %s", tostring(item.entry.name), status))
+	end
+	print(table.concat(reportLines, "\n"))
+end
+
+runScatterDressing()
+]]></ProtectedString>
+      </Properties>
+    </Item>
+  </Item>
+  <Item class="StarterPlayer" referent="RBX000036">
+    <Properties>
+      <string name="Name">StarterPlayer</string>
+    </Properties>
+    <Item class="StarterPlayerScripts" referent="RBX000037">
+      <Properties>
+        <string name="Name">StarterPlayerScripts</string>
+      </Properties>
+      <Item class="LocalScript" referent="RBX000024">
+        <Properties>
+          <string name="Name">ChopClient</string>
+          <ProtectedString name="Source"><![CDATA[--!strict
+--[[
+	ChopClient.client.lua — Ввод игрока: работают ОБА режима — и удержание, и тап!
+	  • Держишь палец (или ЛКМ) на дереве (или рядом с деревом) — удары идут автоматически
+	    с частотой текущего топора + прокачки скорости.
+	  • Короткий тап тоже мгновенно отправляет удар (без задержки).
+	  • Пока держишь — у дерева пульсирует круг-прицел (понятно без текстового обучения).
+	  • Когда подходишь к торговцу с древесиной — автоматическая продажа (или по кнопке в HUD).
+	  • Первые 10 секунд для новичка показывает ненавязчивую стрелку-указатель над стволом.
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+
+local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+local ChopRequest = Remotes:WaitForChild("ChopRequest") :: RemoteEvent
+local SellRequest = Remotes:WaitForChild("SellRequest") :: RemoteEvent
+local StateUpdate = Remotes:WaitForChild("StateUpdate") :: RemoteEvent
+
+local player = Players.LocalPlayer
+local camera = Workspace.CurrentCamera
+local m2s = Config.METERS_TO_STUDS
+
+-- Клиентское состояние (приходит с сервера)
+local state = {
+	toolIndex = 0,
+	speedLvl = 0,
+	wood = 0,
+	hasCart = false,
+	finished = false,
+}
+
+StateUpdate.OnClientEvent:Connect(function(payload: any)
+	if type(payload) ~= "table" then
+		return
+	end
+	if payload.toolIndex ~= nil then state.toolIndex = payload.toolIndex end
+	if payload.speedLvl ~= nil then state.speedLvl = payload.speedLvl end
+	if payload.wood ~= nil then state.wood = payload.wood end
+	if payload.hasCart ~= nil then state.hasCart = payload.hasCart end
+	if payload.finished ~= nil then state.finished = payload.finished end
+end)
+
+-- Пульсирующий круг-прицел у дерева (показывается, пока игрок держит палец / ЛКМ)
+local ringPart = Instance.new("Part")
+ringPart.Name = "ChopTargetRing"
+ringPart.Shape = Enum.PartType.Cylinder
+ringPart.Anchored = true
+ringPart.CanCollide = false
+ringPart.CastShadow = false
+ringPart.Material = Enum.Material.Neon
+ringPart.Color = Color3.fromRGB(127, 214, 160)
+ringPart.Transparency = 1
+ringPart.Size = Vector3.new(0.18, 2.2 * m2s, 2.2 * m2s)
+ringPart.CFrame = CFrame.new(0, 1.35 * m2s, 2.45 * m2s) * CFrame.Angles(0, math.rad(90), 0)
+ringPart.Parent = Workspace
+
+-- Короткая стрелка-подсказка первые 10 секунд игры (исчезает сразу после первого удара)
+local tutorialGui = Instance.new("BillboardGui")
+tutorialGui.Name = "FirstChopArrow"
+tutorialGui.Size = UDim2.fromOffset(180, 70)
+tutorialGui.StudsOffset = Vector3.new(0, 3.2 * m2s, 0)
+tutorialGui.AlwaysOnTop = true
+tutorialGui.Adornee = ringPart
+tutorialGui.Parent = ringPart
+
+local arrowLabel = Instance.new("TextLabel")
+arrowLabel.Size = UDim2.fromScale(1, 1)
+arrowLabel.BackgroundTransparency = 1
+arrowLabel.TextColor3 = Color3.fromRGB(255, 236, 140)
+arrowLabel.TextStrokeTransparency = 0.25
+arrowLabel.Font = Enum.Font.GothamBlack
+arrowLabel.TextScaled = true
+arrowLabel.Text = "▼ ДЕРЖИ ИЛИ ТАПАЙ ▼"
+arrowLabel.Parent = tutorialGui
+
+local tutorialAlive = true
+task.delay(10, function()
+	tutorialAlive = false
+	if tutorialGui.Parent then
+		tutorialGui.Enabled = false
+	end
+end)
+
+local isHolding = false
+local lastSentAt = 0
+local lastHitPos = Vector3.new(0, 1.35 * m2s, 2.45 * m2s)
+local lastAutoSellAt = 0
+
+local function isPartOfTree(inst: Instance?): boolean
+	local cur = inst
+	while cur and cur ~= Workspace do
+		if cur.Name == "TreeRoot" then
+			return true
+		end
+		cur = cur.Parent
+	end
+	return false
+end
+
+local function isNearTree(): boolean
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then
+		return false
+	end
+	local treePos = Config.sceneMeters.tree * m2s
+	local dist = Vector3.new(root.Position.X - treePos.X, 0, root.Position.Z - treePos.Z).Magnitude
+	return dist <= Config.chopRangeMeters * m2s
+end
+
+local function raycastTreeAtScreen(screenPos: Vector2): Vector3?
+	if not camera then
+		camera = Workspace.CurrentCamera
+	end
+	if not camera then
+		return nil
+	end
+	local unitRay = camera:ViewportPointToRay(screenPos.X, screenPos.Y)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	local treeRoot = Workspace:FindFirstChild("TreeRoot")
+	if not treeRoot then
+		return nil
+	end
+	params.FilterDescendantsInstances = { treeRoot }
+	local result = Workspace:Raycast(unitRay.Origin, unitRay.Direction * 250, params)
+	if result and isPartOfTree(result.Instance) then
+		return result.Position
+	end
+	return nil
+end
+
+local function tryFireChop(hitPos: Vector3?)
+	if state.finished then
+		return
+	end
+	local effRate = Config.getEffectiveRate(state.toolIndex, state.speedLvl)
+	local interval = 1 / math.max(effRate, 0.5)
+	local now = os.clock()
+	if (now - lastSentAt) < interval * 0.96 then
+		return
+	end
+	if not isNearTree() then
+		return
+	end
+	lastSentAt = now
+	if hitPos then
+		lastHitPos = hitPos
+	end
+	if tutorialAlive then
+		tutorialAlive = false
+		tutorialGui.Enabled = false
+	end
+	ChopRequest:FireServer(lastHitPos)
+end
+
+-- Нажатие (тап + начало удержания) на телефоне и ПК
+UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
+	if gameProcessed then
+		return
+	end
+	if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+		local hit = raycastTreeAtScreen(Vector2.new(input.Position.X, input.Position.Y))
+		if hit or isNearTree() then
+			isHolding = true
+			tryFireChop(hit or Vector3.new(0, 1.35 * m2s, 2.45 * m2s))
+		end
+	end
+end)
+
+UserInputService.InputChanged:Connect(function(input: InputObject, gameProcessed: boolean)
+	if gameProcessed or not isHolding then
+		return
+	end
+	if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseMovement then
+		local hit = raycastTreeAtScreen(Vector2.new(input.Position.X, input.Position.Y))
+		if hit then
+			lastHitPos = hit
+		end
+	end
+end)
+
+UserInputService.InputEnded:Connect(function(input: InputObject)
+	if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+		isHolding = false
+	end
+end)
+
+-- Основной цикл: авто-удары при удержании, пульсация прицела, автопродажа при подходе к торговцу
+RunService.Heartbeat:Connect(function()
+	local now = os.clock()
+
+	-- 1. Цикл ударов при удержании + индикатор-прицел
+	if isHolding and not state.finished and isNearTree() then
+		tryFireChop(lastHitPos)
+		local pulse = 1 + 0.14 * math.sin(now * 10)
+		local ringDiam = 2.1 * m2s * pulse
+		ringPart.Size = Vector3.new(0.14, ringDiam, ringDiam)
+		ringPart.CFrame = CFrame.new(lastHitPos.X, math.max(1.2 * m2s, lastHitPos.Y), lastHitPos.Z + 0.25)
+			* CFrame.Angles(0, math.rad(90), 0)
+		ringPart.Transparency = 0.35
+	else
+		ringPart.Transparency = 1
+	end
+
+	-- 2. Автопродажа при подходе к прилавку торговца (если нет тележки и в инвентаре есть древесина)
+	if not state.hasCart and state.wood > 0 and (now - lastAutoSellAt) > 1.2 then
+		local char = player.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root then
+			local shopPos = Config.sceneMeters.shop * m2s
+			local flatDist = Vector3.new(root.Position.X - shopPos.X, 0, root.Position.Z - shopPos.Z).Magnitude
+			if flatDist <= Config.merchantRangeMeters * m2s then
+				lastAutoSellAt = now
+				SellRequest:FireServer()
+			end
+		end
+	end
+end)
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="LocalScript" referent="RBX000025">
+        <Properties>
+          <string name="Name">HudClient</string>
+          <ProtectedString name="Source"><![CDATA[--!strict
+--[[
+	HudClient.client.lua — Минималистичный мобильный HUD, магазин, реплики гнома и титры финала.
+	Дизайн по oschuschenie-igry.md:
+	  • Верхняя полоса: Монеты (плавная прокрутка + прыжок), Древесина/инвентарь (жёлтый пульс
+	    при заполнении), текущий топор (крупный текст). Полосы прочности дерева НЕТ!
+	  • Кнопка «🛒 Магазин» в правом нижнем углу — не перекрывает дерево.
+	  • Магазин занимает нижнюю половину экрана: ТОПОРЫ строго ВЫШЕ бобров (+ подсказка
+	    «Сначала топор», если хватает на оба). Купленные товары скрываются, недоступные — серые.
+	  • Короткие пузыри реплик над головой гнома.
+	  • Финальный экран титров с кнопкой «Начать заново».
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Format = require(Shared:WaitForChild("Format"))
+local ToolInfo = require(Shared:WaitForChild("ToolInfo"))
+local Anim = require(Shared:WaitForChild("Anim"))
+
+local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+local StateUpdate = Remotes:WaitForChild("StateUpdate") :: RemoteEvent
+local BuyRequest = Remotes:WaitForChild("BuyRequest") :: RemoteEvent
+local SellRequest = Remotes:WaitForChild("SellRequest") :: RemoteEvent
+local RestartRequest = Remotes:WaitForChild("RestartRequest") :: RemoteEvent
+local FeedbackRemote = Remotes:WaitForChild("Feedback") :: RemoteEvent
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+-- Текущее состояние HUD
+local state = {
+	money = 0,
+	wood = 0,
+	invCap = Config.invBase,
+	toolIndex = 0,
+	stage = 1,
+	beavers = 0,
+	hasCart = false,
+	speedLvl = 0,
+	invLvl = 0,
+	totalFelled = 0,
+	finished = false,
+}
+
+local displayedMoney = 0
+local shopOpen = false
+
+-- Вспомогательные конструкторы UI
+local function addCorner(inst: GuiObject, radius: number)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, radius)
+	c.Parent = inst
+end
+
+local function addStroke(inst: GuiObject, color: Color3, thickness: number?)
+	local s = Instance.new("UIStroke")
+	s.Color = color
+	s.Thickness = thickness or 1.5
+	s.Transparency = 0.25
+	s.Parent = inst
+end
+
+-- === КОРНЕВОЙ SCREEN GUI ===
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "GiantTreeHUD"
+screenGui.ResetOnSpawn = false
+screenGui.IgnoreGuiInset = false
+screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+screenGui.Parent = playerGui
+
+-- 1. ВЕРХНЯЯ ПОЛОСА HUD (монеты | древесина | текущий топор)
+local topBar = Instance.new("Frame")
+topBar.Name = "TopBar"
+topBar.AnchorPoint = Vector2.new(0.5, 0)
+topBar.Position = UDim2.new(0.5, 0, 0, 10)
+topBar.Size = UDim2.new(0.94, 0, 0, 52)
+topBar.BackgroundColor3 = Color3.fromRGB(18, 28, 22)
+topBar.BackgroundTransparency = 0.14
+topBar.Parent = screenGui
+addCorner(topBar, 14)
+addStroke(topBar, Color3.fromRGB(64, 110, 82), 1.5)
+
+local topConstraint = Instance.new("UISizeConstraint")
+topConstraint.MaxSize = Vector2.new(680, 56)
+topConstraint.Parent = topBar
+
+local topLayout = Instance.new("UIListLayout")
+topLayout.FillDirection = Enum.FillDirection.Horizontal
+topLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+topLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+topLayout.Padding = UDim.new(0, 8)
+topLayout.Parent = topBar
+
+local function makeTopPill(name: string, widthScale: number, textColor: Color3): TextLabel
+	local lbl = Instance.new("TextLabel")
+	lbl.Name = name
+	lbl.Size = UDim2.new(widthScale, -8, 0.82, 0)
+	lbl.BackgroundColor3 = Color3.fromRGB(26, 40, 32)
+	lbl.BackgroundTransparency = 0.25
+	lbl.Font = Enum.Font.GothamBold
+	lbl.TextColor3 = textColor
+	lbl.TextScaled = true
+	lbl.Text = "..."
+	lbl.Parent = topBar
+	addCorner(lbl, 10)
+
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0, 8)
+	pad.PaddingRight = UDim.new(0, 8)
+	pad.PaddingTop = UDim.new(0, 4)
+	pad.PaddingBottom = UDim.new(0, 4)
+	pad.Parent = lbl
+	return lbl
+end
+
+local moneyLabel = makeTopPill("Money", 0.31, Color3.fromRGB(255, 220, 105))
+local woodLabel = makeTopPill("Wood", 0.34, Color3.fromRGB(232, 240, 232))
+local toolLabel = makeTopPill("Tool", 0.35, Color3.fromRGB(165, 232, 190))
+
+-- Подсказка «К торговцу!» когда инвентарь заполнен (исчезает после покупки тележки)
+local fullHint = Instance.new("TextButton")
+fullHint.Name = "FullInventoryHint"
+fullHint.AnchorPoint = Vector2.new(0.5, 0)
+fullHint.Position = UDim2.new(0.5, 0, 0, 68)
+fullHint.Size = UDim2.fromOffset(230, 34)
+fullHint.BackgroundColor3 = Color3.fromRGB(228, 178, 52)
+fullHint.TextColor3 = Color3.fromRGB(24, 20, 12)
+fullHint.Font = Enum.Font.GothamBold
+fullHint.TextSize = 15
+fullHint.Text = "🪵 Полон! Подойди к торговцу"
+fullHint.Visible = false
+fullHint.Parent = screenGui
+addCorner(fullHint, 10)
+
+fullHint.MouseButton1Click:Connect(function()
+	SellRequest:FireServer()
+end)
+
+-- 2. КНОПКА МАГАЗИНА (правый нижний угол, не перекрывает дерево)
+local shopBtn = Instance.new("TextButton")
+shopBtn.Name = "ShopButton"
+shopBtn.AnchorPoint = Vector2.new(1, 1)
+shopBtn.Position = UDim2.new(1, -16, 1, -18)
+shopBtn.Size = UDim2.fromOffset(154, 52)
+shopBtn.BackgroundColor3 = Color3.fromRGB(48, 148, 88)
+shopBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+shopBtn.Font = Enum.Font.GothamBlack
+shopBtn.TextSize = 18
+shopBtn.Text = "🛒 Магазин"
+shopBtn.Parent = screenGui
+addCorner(shopBtn, 14)
+addStroke(shopBtn, Color3.fromRGB(142, 236, 176), 2)
+
+-- Индикатор доступной покупки (зелёная точка на кнопке магазина)
+local shopDot = Instance.new("Frame")
+shopDot.Name = "ReadyDot"
+shopDot.AnchorPoint = Vector2.new(1, 0)
+shopDot.Position = UDim2.new(1, -6, 0, 6)
+shopDot.Size = UDim2.fromOffset(12, 12)
+shopDot.BackgroundColor3 = Color3.fromRGB(255, 224, 72)
+shopDot.Visible = false
+shopDot.Parent = shopBtn
+addCorner(shopDot, 6)
+
+-- 3. ПАНЕЛЬ МАГАЗИНА (нижняя половина экрана, выезжает снизу вверх)
+local shopPanel = Instance.new("Frame")
+shopPanel.Name = "ShopPanel"
+shopPanel.AnchorPoint = Vector2.new(0.5, 1)
+shopPanel.Position = UDim2.new(0.5, 0, 1.6, 0) -- Спрятана под экраном
+shopPanel.Size = UDim2.new(0.95, 0, 0.50, 0)
+shopPanel.BackgroundColor3 = Color3.fromRGB(17, 25, 20)
+shopPanel.BackgroundTransparency = 0.05
+shopPanel.Visible = false
+shopPanel.Parent = screenGui
+addCorner(shopPanel, 18)
+addStroke(shopPanel, Color3.fromRGB(86, 162, 114), 2)
+
+local shopMaxConstraint = Instance.new("UISizeConstraint")
+shopMaxConstraint.MaxSize = Vector2.new(640, 420)
+shopMaxConstraint.Parent = shopPanel
+
+local shopHeader = Instance.new("Frame")
+shopHeader.Size = UDim2.new(1, 0, 0, 44)
+shopHeader.BackgroundTransparency = 1
+shopHeader.Parent = shopPanel
+
+local shopTitle = Instance.new("TextLabel")
+shopTitle.Position = UDim2.fromOffset(16, 0)
+shopTitle.Size = UDim2.new(0.7, 0, 1, 0)
+shopTitle.BackgroundTransparency = 1
+shopTitle.Font = Enum.Font.GothamBlack
+shopTitle.TextSize = 19
+shopTitle.TextXAlignment = Enum.TextXAlignment.Left
+shopTitle.TextColor3 = Color3.fromRGB(214, 244, 224)
+shopTitle.Text = "🛒 Магазин лесоруба"
+shopTitle.Parent = shopHeader
+
+local closeShopBtn = Instance.new("TextButton")
+closeShopBtn.AnchorPoint = Vector2.new(1, 0.5)
+closeShopBtn.Position = UDim2.new(1, -12, 0.5, 0)
+closeShopBtn.Size = UDim2.fromOffset(34, 34)
+closeShopBtn.BackgroundColor3 = Color3.fromRGB(40, 56, 46)
+closeShopBtn.TextColor3 = Color3.fromRGB(230, 240, 232)
+closeShopBtn.Font = Enum.Font.GothamBold
+closeShopBtn.TextSize = 18
+closeShopBtn.Text = "✕"
+closeShopBtn.Parent = shopHeader
+addCorner(closeShopBtn, 9)
+
+local shopScroll = Instance.new("ScrollingFrame")
+shopScroll.Name = "ItemsList"
+shopScroll.Position = UDim2.fromOffset(10, 46)
+shopScroll.Size = UDim2.new(1, -20, 1, -54)
+shopScroll.BackgroundTransparency = 1
+shopScroll.BorderSizePixel = 0
+shopScroll.ScrollBarThickness = 5
+shopScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+shopScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+shopScroll.Parent = shopPanel
+
+local listLayout = Instance.new("UIListLayout")
+listLayout.SortOrder = Enum.SortOrder.LayoutOrder
+listLayout.Padding = UDim.new(0, 8)
+listLayout.Parent = shopScroll
+
+local cardRefs: { [string]: { frame: Frame, buyBtn: TextButton } } = {}
+
+local function createShopCard(
+	itemId: string,
+	order: number,
+	title: string,
+	subtitle: string,
+	price: number,
+	canAfford: boolean,
+	highlightHint: string?
+)
+	local card = Instance.new("Frame")
+	card.Name = "Card_" .. itemId
+	card.LayoutOrder = order
+	card.Size = UDim2.new(1, -6, 0, 68)
+	card.BackgroundColor3 = if canAfford then Color3.fromRGB(28, 44, 34) else Color3.fromRGB(26, 31, 28)
+	card.Parent = shopScroll
+	addCorner(card, 12)
+	addStroke(
+		card,
+		if canAfford then Color3.fromRGB(108, 206, 146) else Color3.fromRGB(58, 66, 60),
+		1.5
+	)
+
+	local titleLbl = Instance.new("TextLabel")
+	titleLbl.Position = UDim2.fromOffset(12, 8)
+	titleLbl.Size = UDim2.new(0.62, -12, 0, 24)
+	titleLbl.BackgroundTransparency = 1
+	titleLbl.Font = Enum.Font.GothamBold
+	titleLbl.TextSize = 16
+	titleLbl.TextXAlignment = Enum.TextXAlignment.Left
+	titleLbl.TextColor3 = if canAfford then Color3.fromRGB(238, 248, 240) else Color3.fromRGB(152, 160, 154)
+	titleLbl.Text = title
+	titleLbl.Parent = card
+
+	local subLbl = Instance.new("TextLabel")
+	subLbl.Position = UDim2.fromOffset(12, 34)
+	subLbl.Size = UDim2.new(0.62, -12, 0, 24)
+	subLbl.BackgroundTransparency = 1
+	subLbl.Font = Enum.Font.Gotham
+	subLbl.TextSize = 13
+	subLbl.TextXAlignment = Enum.TextXAlignment.Left
+	subLbl.TextColor3 = if highlightHint then Color3.fromRGB(255, 214, 96) else Color3.fromRGB(162, 186, 170)
+	subLbl.Text = if highlightHint then (subtitle .. " · " .. highlightHint) else subtitle
+	subLbl.Parent = card
+
+	local buyBtn = Instance.new("TextButton")
+	buyBtn.AnchorPoint = Vector2.new(1, 0.5)
+	buyBtn.Position = UDim2.new(1, -10, 0.5, 0)
+	buyBtn.Size = UDim2.fromOffset(124, 44)
+	buyBtn.BackgroundColor3 = if canAfford then Color3.fromRGB(72, 188, 114) else Color3.fromRGB(54, 62, 56)
+	buyBtn.TextColor3 = if canAfford then Color3.fromRGB(14, 24, 18) else Color3.fromRGB(164, 172, 166)
+	buyBtn.Font = Enum.Font.GothamBold
+	buyBtn.TextSize = 14
+	buyBtn.TextWrapped = true
+	if canAfford then
+		buyBtn.Text = string.format("Купить\n%s 🪙", Format.compact(price))
+	else
+		local missing = math.max(0, price - state.money)
+		buyBtn.Text = string.format("%s 🪙\n(ещё %s)", Format.compact(price), Format.compact(missing))
+	end
+	buyBtn.Parent = card
+	addCorner(buyBtn, 10)
+
+	cardRefs[itemId] = { frame = card, buyBtn = buyBtn }
+
+	buyBtn.MouseButton1Click:Connect(function()
+		if not canAfford then
+			Anim.shakeButton(buyBtn)
+			return
+		end
+		-- Лёгкое нажатие кнопки (масштаб / цвет) и отправка только id на сервер
+		BuyRequest:FireServer(itemId)
+	end)
+end
+
+-- Перестраивает список карточек магазина строго по приоритету:
+-- 1) Следующий топор (ВЫШЕ бобров!), 2) Тележка, 3) Бобры, 4) Скорость, 5) Инвентарь
+local function rebuildShopCards()
+	for _, child in ipairs(shopScroll:GetChildren()) do
+		if child:IsA("Frame") then
+			child:Destroy()
+		end
+	end
+	table.clear(cardRefs)
+
+	local anyAffordable = false
+	local nextTool = Config.tools[state.toolIndex + 1]
+	local canAffordTool = nextTool ~= nil and state.money >= nextTool.price
+
+	-- 1. Инструмент (строго выше бобров — защита от ошибки баланса!)
+	if nextTool then
+		local curDmg = Config.getToolDamage(state.toolIndex)
+		local info = ToolInfo.get(state.toolIndex + 1)
+		local sub = string.format("%d дров/удар (было %d)", nextTool.dmg, curDmg)
+		if canAffordTool then
+			anyAffordable = true
+		end
+		createShopCard("tool", 1, info.badge .. " " .. nextTool.name, sub, nextTool.price, canAffordTool, nil)
+	end
+
+	-- 2. Тележка (автопродажа) — исчезает после покупки
+	if not state.hasCart then
+		local afford = state.money >= Config.cart.price
+		if afford then
+			anyAffordable = true
+		end
+		createShopCard("cart", 2, "🛒 Тележка", "Автопродажа дров сразу в монеты", Config.cart.price, afford, nil)
+	end
+
+	-- 3. Бобры (ниже топоров + подсказка «сначала топор», если хватает на оба)
+	if state.beavers < Config.beaver.max then
+		local bPrice = Config.getBeaverPrice(state.beavers)
+		local afford = state.money >= bPrice
+		if afford then
+			anyAffordable = true
+		end
+		local hint = if (afford and canAffordTool) then "💡 Сначала топор!" else nil
+		local title = string.format("🦫 Бобёр (%d/%d)", state.beavers + 1, Config.beaver.max)
+		createShopCard("beaver", 3, title, "+0.25% прочности ствола/с (автопродажа)", bPrice, afford, hint)
+	end
+
+	-- 4. Скорость рук
+	if state.speedLvl < Config.speed.max then
+		local sPrice = Config.getSpeedPrice(state.speedLvl)
+		local afford = state.money >= sPrice
+		if afford then
+			anyAffordable = true
+		end
+		local title = string.format("⚡ Скорость рук (ур. %d/%d)", state.speedLvl + 1, Config.speed.max)
+		createShopCard("speed", 4, title, "+6% к частоте ударов", sPrice, afford, nil)
+	end
+
+	-- 5. Инвентарь (скрываем, если уже куплена тележка — не тратим место!)
+	if not state.hasCart and state.invLvl < Config.inv.max then
+		local iPrice = Config.getInvPrice(state.invLvl)
+		local afford = state.money >= iPrice
+		if afford then
+			anyAffordable = true
+		end
+		local title = string.format("🎒 Инвентарь (ур. %d/%d)", state.invLvl + 1, Config.inv.max)
+		createShopCard("inv", 5, title, "+25 к вместимости дров", iPrice, afford, nil)
+	end
+
+	shopDot.Visible = anyAffordable and not shopOpen
+end
+
+local function setShopOpen(open: boolean)
+	shopOpen = open
+	if open then
+		shopPanel.Visible = true
+		shopDot.Visible = false
+		rebuildShopCards()
+		Anim.to(shopPanel, { Position = UDim2.new(0.5, 0, 1, -12) }, 0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out):Play()
+	else
+		local tw = Anim.to(shopPanel, { Position = UDim2.new(0.5, 0, 1.6, 0) }, 0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		tw:Play()
+		tw.Completed:Once(function()
+			if not shopOpen then
+				shopPanel.Visible = false
+			end
+		end)
+		rebuildShopCards()
+	end
+end
+
+shopBtn.MouseButton1Click:Connect(function()
+	setShopOpen(not shopOpen)
+end)
+closeShopBtn.MouseButton1Click:Connect(function()
+	setShopOpen(false)
+end)
+
+-- 4. ПУЗЫРЬ РЕПЛИКИ ГНОМА (над головой гнома в 3D + аккуратный дубль внизу экрана, если гном вне кадра)
+local gnomeBanner = Instance.new("TextLabel")
+gnomeBanner.Name = "GnomeSubtitle"
+gnomeBanner.AnchorPoint = Vector2.new(0.5, 1)
+gnomeBanner.Position = UDim2.new(0.5, 0, 1, -82)
+gnomeBanner.Size = UDim2.new(0.84, 0, 0, 42)
+gnomeBanner.BackgroundColor3 = Color3.fromRGB(22, 20, 32)
+gnomeBanner.BackgroundTransparency = 0.15
+gnomeBanner.TextColor3 = Color3.fromRGB(238, 228, 255)
+gnomeBanner.Font = Enum.Font.GothamMedium
+gnomeBanner.TextSize = 16
+gnomeBanner.TextWrapped = true
+gnomeBanner.Visible = false
+gnomeBanner.Parent = screenGui
+addCorner(gnomeBanner, 12)
+addStroke(gnomeBanner, Color3.fromRGB(132, 114, 186), 1.5)
+
+local gnomeMaxConstraint = Instance.new("UISizeConstraint")
+gnomeMaxConstraint.MaxSize = Vector2.new(500, 48)
+gnomeMaxConstraint.Parent = gnomeBanner
+
+local gnomeHideToken = 0
+
+local function showGnomeSpeech(text: string)
+	gnomeHideToken += 1
+	local myToken = gnomeHideToken
+
+	-- Показываем аккуратную строку внизу экрана (всегда читаемо на телефоне)
+	gnomeBanner.Text = "🧙 «" .. text .. "»"
+	gnomeBanner.Visible = true
+
+	-- Плюс 3D-пузырь прямо над головой гнома в мире
+	local hero = Workspace:FindFirstChild("Hero")
+	local gnome = hero and (hero:FindFirstChild("GnomeNPC") or hero:FindFirstChild("wizard_sit") or hero:FindFirstChild("wizard_stand"))
+	if gnome then
+		local adornee = gnome:FindFirstChild("wizard_head", true) or gnome:FindFirstChildWhichIsA("BasePart", true)
+		if adornee and adornee:IsA("BasePart") then
+			local existing = adornee:FindFirstChild("GnomeBubble") :: BillboardGui?
+			if not existing then
+				existing = Instance.new("BillboardGui")
+				existing.Name = "GnomeBubble"
+				existing.Size = UDim2.fromOffset(220, 56)
+				existing.StudsOffset = Vector3.new(0, 3.2, 0)
+				existing.AlwaysOnTop = true
+				existing.MaxDistance = 95
+				existing.Parent = adornee
+
+				local bg = Instance.new("TextLabel")
+				bg.Name = "Text"
+				bg.Size = UDim2.fromScale(1, 1)
+				bg.BackgroundColor3 = Color3.fromRGB(24, 22, 34)
+				bg.BackgroundTransparency = 0.1
+				bg.TextColor3 = Color3.fromRGB(248, 242, 255)
+				bg.Font = Enum.Font.GothamBold
+				bg.TextScaled = true
+				bg.TextWrapped = true
+				bg.Parent = existing
+				addCorner(bg, 10)
+				local pad = Instance.new("UIPadding")
+				pad.PaddingLeft = UDim.new(0, 8)
+				pad.PaddingRight = UDim.new(0, 8)
+				pad.Parent = bg
+			end
+			local txt = existing:FindFirstChild("Text") :: TextLabel?
+			if txt then
+				txt.Text = text
+			end
+			existing.Enabled = true
+			task.delay(4.5, function()
+				if gnomeHideToken == myToken and existing and existing.Parent then
+					existing.Enabled = false
+				end
+			end)
+		end
+	end
+
+	task.delay(4.5, function()
+		if gnomeHideToken == myToken then
+			gnomeBanner.Visible = false
+		end
+	end)
+end
+
+-- 5. ЭКРАН ФИНАЛА И ТИТРОВ (затемнение + «Дерево срублено!» + кнопка «Начать заново»)
+local finaleOverlay = Instance.new("Frame")
+finaleOverlay.Name = "FinaleOverlay"
+finaleOverlay.Size = UDim2.fromScale(1, 1)
+finaleOverlay.BackgroundColor3 = Color3.fromRGB(8, 12, 10)
+finaleOverlay.BackgroundTransparency = 1
+finaleOverlay.Visible = false
+finaleOverlay.ZIndex = 20
+finaleOverlay.Parent = screenGui
+
+local finaleCard = Instance.new("Frame")
+finaleCard.AnchorPoint = Vector2.new(0.5, 0.5)
+finaleCard.Position = UDim2.fromScale(0.5, 0.5)
+finaleCard.Size = UDim2.new(0.86, 0, 0, 260)
+finaleCard.BackgroundColor3 = Color3.fromRGB(20, 32, 24)
+finaleCard.Visible = false
+finaleCard.ZIndex = 21
+finaleCard.Parent = finaleOverlay
+addCorner(finaleCard, 18)
+addStroke(finaleCard, Color3.fromRGB(127, 214, 160), 2)
+
+local fConstraint = Instance.new("UISizeConstraint")
+fConstraint.MaxSize = Vector2.new(440, 280)
+fConstraint.Parent = finaleCard
+
+local finaleTitle = Instance.new("TextLabel")
+finaleTitle.Position = UDim2.fromOffset(16, 22)
+finaleTitle.Size = UDim2.new(1, -32, 0, 44)
+finaleTitle.BackgroundTransparency = 1
+finaleTitle.Font = Enum.Font.GothamBlack
+finaleTitle.TextSize = 26
+finaleTitle.TextColor3 = Color3.fromRGB(168, 242, 192)
+finaleTitle.Text = "🌲 Дерево срублено!"
+finaleTitle.ZIndex = 22
+finaleTitle.Parent = finaleCard
+
+local finaleSub = Instance.new("TextLabel")
+finaleSub.Position = UDim2.fromOffset(16, 76)
+finaleSub.Size = UDim2.new(1, -32, 0, 82)
+finaleSub.BackgroundTransparency = 1
+finaleSub.Font = Enum.Font.Gotham
+finaleSub.TextSize = 16
+finaleSub.TextWrapped = true
+finaleSub.TextColor3 = Color3.fromRGB(218, 232, 222)
+finaleSub.Text = "Вот теперь ты настоящий лесоруб.\nСпасибо, что играл в «Гигантское дерево»!"
+finaleSub.ZIndex = 22
+finaleSub.Parent = finaleCard
+
+local restartBtn = Instance.new("TextButton")
+restartBtn.AnchorPoint = Vector2.new(0.5, 1)
+restartBtn.Position = UDim2.new(0.5, 0, 1, -22)
+restartBtn.Size = UDim2.fromOffset(220, 52)
+restartBtn.BackgroundColor3 = Color3.fromRGB(78, 198, 122)
+restartBtn.TextColor3 = Color3.fromRGB(14, 24, 18)
+restartBtn.Font = Enum.Font.GothamBlack
+restartBtn.TextSize = 18
+restartBtn.Text = "🔄 Начать заново"
+restartBtn.ZIndex = 22
+restartBtn.Parent = finaleCard
+addCorner(restartBtn, 14)
+
+restartBtn.MouseButton1Click:Connect(function()
+	finaleCard.Visible = false
+	finaleOverlay.Visible = false
+	RestartRequest:FireServer()
+end)
+
+-- Обновление верхней панели HUD
+local function updateTopHud()
+	toolLabel.Text = ToolInfo.getLabel(state.toolIndex)
+
+	if state.hasCart then
+		woodLabel.Text = "🛒 Автопродажа"
+		woodLabel.TextColor3 = Color3.fromRGB(154, 236, 180)
+		fullHint.Visible = false
+	else
+		woodLabel.Text = string.format("🪵 %s / %s", Format.compact(state.wood), Format.compact(state.invCap))
+		local isFull = state.wood >= state.invCap
+		fullHint.Visible = isFull and not state.finished
+		woodLabel.TextColor3 = if isFull then Color3.fromRGB(255, 226, 90) else Color3.fromRGB(232, 240, 232)
+	end
+end
+
+-- Плавная прокрутка счётчика монет + лёгкий пульс инвентаря при заполнении
+RunService.RenderStepped:Connect(function(dt)
+	local diff = state.money - displayedMoney
+	if math.abs(diff) > 0.5 then
+		displayedMoney += diff * math.min(1, dt * 10)
+	else
+		displayedMoney = state.money
+	end
+	moneyLabel.Text = "💰 " .. Format.compact(math.floor(displayedMoney + 0.5))
+
+	-- Пульсация жёлтым, если инвентарь заполнен
+	if not state.hasCart and state.wood >= state.invCap and not state.finished then
+		local pulse = 0.5 + 0.5 * math.sin(os.clock() * 6.5)
+		woodLabel.BackgroundColor3 = Color3.fromRGB(
+			math.floor(70 + 60 * pulse),
+			math.floor(62 + 44 * pulse),
+			24
+		)
+	else
+		woodLabel.BackgroundColor3 = Color3.fromRGB(26, 40, 32)
+	end
+end)
+
+-- Приём обновлений состояния с сервера
+StateUpdate.OnClientEvent:Connect(function(payload: any)
+	if type(payload) ~= "table" then
+		return
+	end
+	local oldMoney = state.money
+	for k, v in pairs(payload) do
+		(state :: any)[k] = v
+	end
+
+	-- Короткий «прыжок» цифры при получении монет
+	if state.money > oldMoney then
+		moneyLabel.TextColor3 = Color3.fromRGB(255, 248, 175)
+		Anim.to(moneyLabel, { TextColor3 = Color3.fromRGB(255, 220, 105) }, 0.3):Play()
+	end
+
+	updateTopHud()
+	rebuildShopCards()
+
+	if state.finished and not finaleOverlay.Visible then
+		setShopOpen(false)
+		finaleOverlay.Visible = true
+		finaleOverlay.BackgroundTransparency = 0.15
+		finaleCard.Visible = true
+	end
+end)
+
+-- Реакции UI на события Feedback (покупка, отказ, реплика гнома, финал)
+FeedbackRemote.OnClientEvent:Connect(function(kind: string, data: any)
+	if kind == "bought" and type(data) == "table" then
+		local ref = cardRefs[tostring(data.item)]
+		if ref and ref.frame.Parent then
+			Anim.flashGreen(ref.frame)
+		end
+	elseif kind == "buy_failed" and type(data) == "table" then
+		local ref = cardRefs[tostring(data.item)]
+		if ref and ref.buyBtn.Parent then
+			Anim.shakeButton(ref.buyBtn)
+		end
+	elseif kind == "gnome" and type(data) == "table" and type(data.text) == "string" then
+		showGnomeSpeech(data.text)
+	elseif kind == "fell" then
+		setShopOpen(false)
+		finaleOverlay.Visible = true
+		finaleOverlay.BackgroundTransparency = 1
+		finaleCard.Visible = false
+		-- Затемнение 40% в момент падения, затем 100% на титрах
+		task.delay(2.0, function()
+			Anim.to(finaleOverlay, { BackgroundTransparency = 0.55 }, 1.0):Play()
+		end)
+		task.delay(3.2, function()
+			Anim.to(finaleOverlay, { BackgroundTransparency = 0.12 }, 1.2):Play()
+			local coinsText = if type(data) == "table" and (data.bonusCoins or 0) > 0
+				then string.format("\nПродано дров на +%s 🪙!", Format.compact(data.bonusCoins))
+				else ""
+			finaleSub.Text = "Вот теперь ты настоящий лесоруб." .. coinsText .. "\nСпасибо, что играл в «Гигантское дерево»!"
+			finaleCard.Visible = true
+		end)
+	elseif kind == "restarted" then
+		finaleCard.Visible = false
+		finaleOverlay.Visible = false
+	end
+end)
+
+updateTopHud()
+rebuildShopCards()
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="LocalScript" referent="RBX000026">
+        <Properties>
+          <string name="Name">FeedbackClient</string>
+          <ProtectedString name="Source"><![CDATA[--!strict
+--[[
+	FeedbackClient.client.lua — 90% удовольствия кликера: сочный отклик на каждый удар!
+	По спецификации oschuschenie-igry.md и animacii.md:
+	  • Щепки (3–5 шт, живут 0.6 с, жёсткий лимит ≤ 20 частиц одновременно, с гравитацией);
+	  • Всплывающие цифры «+N» (уплывают вверх за 0.5 с);
+	  • Микротряска камеры (0.06 с, амплитуда 0.05 — и гарантированно возвращается на место!);
+	  • Облачко пыли и звук «треск» на смене стадий 4+, скрип на стадии 10;
+	  • Громкий «бум» + облако пыли + тряска 0.3 с при ударе упавшего дерева о землю;
+	  • Звук «тук» с рандомной высотой тона ±10% и громкостью 0.5 (не раздражает родителей);
+	  • Локальные 60 FPS процедурные анимации частей всех бобров (голова/лапы/хвост)
+	    и гнома-колдуна (дыхание, поворот головы к игроку, кивок при реплике).
+]]
+
+local Debris = game:GetService("Debris")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local SoundService = game:GetService("SoundService")
+local Workspace = game:GetService("Workspace")
+
+local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Format = require(Shared:WaitForChild("Format"))
+local Anim = require(Shared:WaitForChild("Anim"))
+
+local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+local FeedbackRemote = Remotes:WaitForChild("Feedback") :: RemoteEvent
+
+local player = Players.LocalPlayer
+local rng = Random.new()
+local m2s = Config.METERS_TO_STUDS
+
+-- === ЗВУКОВОЙ МЕНЕДЖЕР (вариация тона ±10%, громкость 0.5) ===
+local function playSound(soundId: string, volumeScale: number?, pitchJitter: boolean?)
+	if type(soundId) ~= "string" or soundId == "" then
+		return
+	end
+	local s = Instance.new("Sound")
+	s.SoundId = soundId
+	s.Volume = Config.feel.soundVolume * (volumeScale or 1)
+	if pitchJitter then
+		s.PlaybackSpeed = rng:NextNumber(Config.feel.soundPitchMin, Config.feel.soundPitchMax)
+	end
+	s.Parent = SoundService
+	s:Play()
+	Debris:AddItem(s, 4)
+end
+
+local function playChopSound()
+	local pool = Config.sounds.chop
+	local valid: { string } = {}
+	for _, id in ipairs(pool) do
+		if type(id) == "string" and id ~= "" then
+			table.insert(valid, id)
+		end
+	end
+	if #valid == 0 then
+		return
+	end
+	local pick = valid[rng:NextInteger(1, #valid)]
+	playSound(pick, 1.0, true)
+end
+
+-- === МИКРОТРЯСКА КАМЕРЫ (никогда не зависает!) ===
+local shakeEnd = 0
+local shakeDur = 0.06
+local shakeAmp = 0.05
+
+local function triggerCameraShake(duration: number, amplitude: number)
+	shakeDur = math.max(duration, 0.02)
+	shakeAmp = amplitude
+	shakeEnd = os.clock() + shakeDur
+end
+
+RunService:BindToRenderStep("GiantTreeCameraShake", Enum.RenderPriority.Camera.Value + 1, function()
+	local now = os.clock()
+	if now >= shakeEnd then
+		return
+	end
+	local cam = Workspace.CurrentCamera
+	if not cam then
+		return
+	end
+	local k = (shakeEnd - now) / shakeDur -- Плавное затухание от 1 к 0
+	local ox = rng:NextNumber(-1, 1) * shakeAmp * k * 2.0
+	local oy = rng:NextNumber(-1, 1) * shakeAmp * k * 2.0
+	cam.CFrame = cam.CFrame * CFrame.new(ox, oy, 0)
+end)
+
+-- === ЩЕПКИ С ГРАВИТАЦИЕЙ (жёсткий лимит <= 20 частиц одновременно) ===
+local activeChips = 0
+local chipTemplate: BasePart? = nil
+
+local function getChipTemplate(): BasePart?
+	if chipTemplate and chipTemplate.Parent then
+		return chipTemplate
+	end
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local props = assets and assets:FindFirstChild("Props")
+	local trees = assets and assets:FindFirstChild("Trees")
+	local found = (trees and trees:FindFirstChild("chip_debris")) or (props and props:FindFirstChild("chip_debris"))
+	if found then
+		local bp = if found:IsA("BasePart") then found else found:FindFirstChildWhichIsA("BasePart", true)
+		if bp then
+			chipTemplate = bp
+			return bp
+		end
+	end
+	return nil
+end
+
+local function spawnWoodChips(origin: Vector3, count: number)
+	local tpl = getChipTemplate()
+	for _ = 1, count do
+		if activeChips >= Config.feel.maxActiveParticles then
+			break
+		end
+		activeChips += 1
+
+		local chip: BasePart
+		if tpl then
+			chip = tpl:Clone()
+		else
+			chip = Instance.new("Part")
+			chip.Size = Vector3.new(0.45, 0.14, 0.24)
+			chip.Color = if rng:NextNumber() > 0.35 then Color3.fromRGB(214, 178, 126) else Color3.fromRGB(142, 98, 56)
+			chip.Material = Enum.Material.Wood
+		end
+
+		chip.Name = "WoodChipFX"
+		chip.Anchored = true
+		chip.CanCollide = false
+		chip.CastShadow = false
+		chip.CFrame = CFrame.new(origin) * CFrame.Angles(rng:NextNumber(0, 6), rng:NextNumber(0, 6), rng:NextNumber(0, 6))
+		chip.Parent = Workspace
+
+		-- Разлёт в сторону игрока (+Z) + случайный веер + гравитация
+		local vel = Vector3.new(
+			rng:NextNumber(-7, 7),
+			rng:NextNumber(5, 11),
+			rng:NextNumber(3, 10)
+		)
+		local spin = Vector3.new(rng:NextNumber(-8, 8), rng:NextNumber(-8, 8), rng:NextNumber(-8, 8))
+		local life = Config.feel.chipLifetime
+
+		task.spawn(function()
+			local t0 = os.clock()
+			local pos = origin
+			local rot = CFrame.Angles(0, 0, 0)
+			while chip.Parent do
+				local dt = RunService.Heartbeat:Wait()
+				local elapsed = os.clock() - t0
+				if elapsed >= life then
+					break
+				end
+				vel += Vector3.new(0, -34 * dt, 0)
+				pos += vel * dt
+				rot = rot * CFrame.Angles(spin.X * dt, spin.Y * dt, spin.Z * dt)
+				chip.CFrame = CFrame.new(pos) * rot
+				if elapsed > life * 0.65 then
+					chip.Transparency = (elapsed - life * 0.65) / (life * 0.35)
+				end
+			end
+			if chip.Parent then
+				chip:Destroy()
+			end
+			activeChips = math.max(0, activeChips - 1)
+		end)
+	end
+end
+
+-- === ОБЛАЧКО ПЫЛИ (смена стадий 4+ и удар упавшего дерева о землю) ===
+local function spawnDustBurst(origin: Vector3, puffCount: number, radius: number)
+	for _ = 1, puffCount do
+		if activeChips >= Config.feel.maxActiveParticles then
+			break
+		end
+		activeChips += 1
+
+		local puff = Instance.new("Part")
+		puff.Name = "DustPuffFX"
+		puff.Shape = Enum.PartType.Ball
+		puff.Anchored = true
+		puff.CanCollide = false
+		puff.CastShadow = false
+		puff.Material = Enum.Material.SmoothPlastic
+		puff.Color = Color3.fromRGB(218, 206, 184)
+		puff.Transparency = 0.35
+		puff.Size = Vector3.new(0.8, 0.8, 0.8)
+		local offset = Vector3.new(rng:NextNumber(-radius, radius), rng:NextNumber(0.5, 2.5), rng:NextNumber(-radius, radius))
+		puff.Position = origin + offset
+		puff.Parent = Workspace
+
+		local targetSize = Vector3.new(radius * 0.9, radius * 0.9, radius * 0.9)
+		local targetPos = puff.Position + Vector3.new(offset.X * 0.6, rng:NextNumber(2.0, 4.5), offset.Z * 0.6)
+		local tw = Anim.to(puff, { Size = targetSize, Position = targetPos, Transparency = 1 }, 0.8)
+		tw:Play()
+		tw.Completed:Once(function()
+			if puff.Parent then
+				puff:Destroy()
+			end
+			activeChips = math.max(0, activeChips - 1)
+		end)
+	end
+end
+
+-- === ВСПЛЫВАЮЩАЯ ЦИФРА «+N» (уплывает вверх за 0.5 с) ===
+local function spawnFloatingNumber(worldPos: Vector3, amount: number, isBeaver: boolean?)
+	local anchor = Instance.new("Part")
+	anchor.Name = "FloatTextAnchor"
+	anchor.Size = Vector3.new(0.2, 0.2, 0.2)
+	anchor.Transparency = 1
+	anchor.Anchored = true
+	anchor.CanCollide = false
+	anchor.Position = worldPos + Vector3.new(rng:NextNumber(-1.4, 1.4), rng:NextNumber(0.2, 1.2), 0)
+	anchor.Parent = Workspace
+
+	local bb = Instance.new("BillboardGui")
+	bb.Size = UDim2.fromOffset(110, 42)
+	bb.AlwaysOnTop = true
+	bb.Parent = anchor
+
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.fromScale(1, 1)
+	lbl.BackgroundTransparency = 1
+	lbl.Font = Enum.Font.GothamBlack
+	lbl.TextScaled = true
+	lbl.TextStrokeTransparency = 0.25
+	lbl.TextColor3 = if isBeaver then Color3.fromRGB(255, 224, 118) else Color3.fromRGB(255, 255, 255)
+	lbl.Text = "+" .. Format.compact(amount)
+	lbl.Parent = bb
+
+	Anim.to(anchor, { Position = anchor.Position + Vector3.new(0, 3.6, 0) }, Config.feel.floatTextDur):Play()
+	Anim.to(lbl, { TextTransparency = 1, TextStrokeTransparency = 1 }, Config.feel.floatTextDur):Play()
+	Debris:AddItem(anchor, Config.feel.floatTextDur + 0.08)
+end
+
+-- === КЛИЕНТСКИЕ АНИМАЦИИ БОБРОВ И ГНОМА (60 FPS) ===
+local activeBeaverStops: { [Instance]: () -> () } = {}
+local wizardController: { nod: () -> (), stop: () -> () }? = nil
+
+local function hookBeaverModel(inst: Instance)
+	if not inst:IsA("Model") or activeBeaverStops[inst] then
+		return
+	end
+	local phase = tonumber(inst:GetAttribute("PhaseOffset")) or rng:NextNumber(0, 1.2)
+	activeBeaverStops[inst] = Anim.startBeaverRig(inst, phase)
+end
+
+local function setupWorldRigs()
+	-- Подключаем анимации к каждому бобру в Workspace/Beavers (текущим и будущим)
+	task.spawn(function()
+		local beavers = Workspace:WaitForChild("Beavers", 15)
+		if not beavers then
+			return
+		end
+		for _, ch in ipairs(beavers:GetChildren()) do
+			hookBeaverModel(ch)
+		end
+		beavers.ChildAdded:Connect(function(ch)
+			task.defer(hookBeaverModel, ch)
+		end)
+		beavers.ChildRemoved:Connect(function(ch)
+			local stop = activeBeaverStops[ch]
+			if stop then
+				stop()
+				activeBeaverStops[ch] = nil
+			end
+		end)
+	end)
+
+	-- Подключаем гнома-колдуна (поворот головы к игроку + дыхание + кивок при репликах)
+	task.spawn(function()
+		local hero = Workspace:WaitForChild("Hero", 15)
+		if not hero then
+			return
+		end
+		local function tryHookWizard()
+			if wizardController then
+				return
+			end
+			local wiz = hero:FindFirstChild("GnomeNPC") or hero:FindFirstChild("wizard_sit") or hero:FindFirstChild("wizard_stand")
+			if wiz and wiz:IsA("Model") then
+				wizardController = Anim.startWizardRig(wiz, function()
+					local char = player.Character
+					local head = char and char:FindFirstChild("Head") :: BasePart?
+					return if head then head.Position else nil
+				end)
+			end
+		end
+		tryHookWizard()
+		hero.ChildAdded:Connect(function()
+			task.defer(tryHookWizard)
+		end)
+	end)
+end
+
+setupWorldRigs()
+
+-- === ОБРАБОТКА СОБЫТИЙ FEEDBACK ОТ СЕРВЕРА ===
+FeedbackRemote.OnClientEvent:Connect(function(kind: string, data: any)
+	if type(data) ~= "table" then
+		data = {}
+	end
+
+	if kind == "hit" then
+		if data.source == "player" then
+			local pos: Vector3 = if typeof(data.hitPos) == "Vector3"
+				then data.hitPos
+				else Vector3.new(0, 1.35 * m2s, 2.45 * m2s)
+			local chipCount = rng:NextInteger(Config.feel.chipCountMin, Config.feel.chipCountMax)
+			spawnWoodChips(pos, chipCount)
+			spawnFloatingNumber(pos + Vector3.new(0, 1.2, 0), tonumber(data.damage) or 1, false)
+			triggerCameraShake(Config.feel.cameraShakeDur, Config.feel.cameraShakeAmp)
+			playChopSound()
+		end
+
+	elseif kind == "beaver_tick" then
+		local perBeaver = tonumber(data.perBeaver) or 1
+		local positions = data.positions
+		if type(positions) == "table" then
+			for _, pos in ipairs(positions) do
+				if typeof(pos) == "Vector3" then
+					spawnWoodChips(pos, 2)
+					spawnFloatingNumber(pos + Vector3.new(0, 0.8, 0), perBeaver, true)
+				end
+			end
+		end
+
+	elseif kind == "stage" then
+		local stage = tonumber(data.stage) or 1
+		if stage >= 4 then
+			spawnDustBurst(Vector3.new(0, 1.4 * m2s, 2.2 * m2s), 6, 4.0)
+			playSound(Config.sounds.crack, 1.2, false)
+			triggerCameraShake(0.14, 0.12)
+		end
+		if stage >= Config.maxStage then
+			playSound(Config.sounds.creak, 1.0, false)
+		end
+
+	elseif kind == "fell" then
+		playSound(Config.sounds.crack, 1.4, false)
+		triggerCameraShake(0.25, 0.18)
+
+	elseif kind == "fell_impact" then
+		playSound(Config.sounds.fall, 1.4, false)
+		triggerCameraShake(0.32, 0.28)
+		spawnDustBurst(Vector3.new(0, 1.5, -18), 10, 12.0)
+
+	elseif kind == "sold" or kind == "bought" then
+		playSound(Config.sounds.coin, 0.9, true)
+		if kind == "bought" and data.item == "beaver" then
+			playSound(Config.sounds.sparkle, 1.0, false)
+		end
+
+	elseif kind == "gnome" then
+		if wizardController then
+			wizardController.nod()
+		end
+	end
+end)
+]]></ProtectedString>
+        </Properties>
+      </Item>
+    </Item>
+  </Item>
+</roblox>
