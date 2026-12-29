@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Песочница анимаций</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #141a20; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #e8e8e8; }
+  #c3d { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+
+  #hud { position: fixed; top: 8px; left: 12px; font-size: 12px; color: #6f8a6f; pointer-events: none; }
+  #status { position: fixed; top: 8px; right: 12px; font-size: 12px; color: #8aa88a; pointer-events: none; max-width: 60%; text-align: right; }
+
+  #stageInfo {
+    position: fixed; top: 30px; left: 50%; transform: translateX(-50%);
+    background: rgba(20,26,32,.78); border: 1px solid #2c3a44; border-radius: 10px;
+    padding: 6px 14px; font-size: 13px; color: #cfe0cf; white-space: nowrap;
+  }
+
+  #bigtext {
+    position: fixed; top: 38%; left: 0; right: 0; text-align: center;
+    font-size: clamp(22px, 7vw, 44px); font-weight: 700; letter-spacing: 2px;
+    color: #e8c15a; text-shadow: 0 3px 20px rgba(0,0,0,.9);
+    opacity: 0; transition: opacity .35s; pointer-events: none;
+  }
+
+  #bubble {
+    position: fixed; display: none; transform: translate(-50%, -130%);
+    background: #f2ead8; color: #2b2118; font-size: 13px; line-height: 1.3;
+    padding: 8px 12px; border-radius: 12px; max-width: 200px; text-align: center;
+    box-shadow: 0 6px 18px rgba(0,0,0,.55); pointer-events: none;
+  }
+  #bubble:after {
+    content: ''; position: absolute; left: 50%; bottom: -7px; margin-left: -7px;
+    border: 7px solid transparent; border-top-color: #f2ead8; border-bottom: 0;
+  }
+
+  .floatnum {
+    position: fixed; transform: translate(-50%, 0); pointer-events: none;
+    font-size: 17px; font-weight: 700; color: #ffd98a;
+    text-shadow: 0 2px 6px rgba(0,0,0,.9); will-change: transform, opacity;
+  }
+
+  #bottom {
+    position: fixed; left: 0; right: 0; bottom: 0; padding: 8px 10px 12px;
+    background: linear-gradient(to top, rgba(12,16,20,.94), rgba(12,16,20,.55) 70%, transparent);
+  }
+
+  .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-bottom: 7px; }
+  .row.two { grid-template-columns: repeat(2, 1fr); }
+  button {
+    font: inherit; font-size: 14px; padding: 11px 6px; border-radius: 11px;
+    border: 1px solid #35434f; background: #1e2830; color: #dfe7ec;
+    active: none; cursor: pointer; min-height: 44px;
+  }
+  button:active { background: #2b3946; }
+  button.hi { background: #2c4a3a; border-color: #3f6b52; color: #dfeee2; }
+  button.warn { background: #4a2c22; border-color: #6b3f30; color: #f3ddd2; }
+
+  #panel {
+    max-height: 0; overflow: hidden; transition: max-height .25s ease;
+  }
+  #panel.open { max-height: 420px; overflow-y: auto; background: #0b100e; border: 1px solid #22302a; border-radius: 10px; padding: 6px 10px 10px; }
+  .slider { display: grid; grid-template-columns: 128px 1fr 46px; align-items: center; gap: 8px; margin: 7px 0; font-size: 13px; color: #b9c7c0; }
+  .slider input[type=range] { width: 100%; accent-color: #6fae87; height: 26px; }
+  .slider span { text-align: right; color: #86c79c; font-variant-numeric: tabular-nums; }
+
+  #log {
+    margin-top: 7px; font-size: 11px; color: #7f8f86; word-break: break-all;
+    max-height: 34px; overflow: hidden;
+  }
+</style>
+</head>
+<body>
+<canvas id="c3d"></canvas>
+
+<div id="hud">—</div>
+<div id="status">загрузка…</div>
+<div id="stageInfo">повреждение 0% · целое</div>
+<div id="bigtext"></div>
+<div id="bubble"></div>
+
+<div id="bottom">
+  <div class="row">
+    <button id="btnHit" class="hi">Удар</button>
+    <button id="btnHold" class="hi">Держать 3 с</button>
+    <button id="btnStage">Стадия +</button>
+  </div>
+  <div class="row">
+    <button id="btnFall" class="warn">Упало!</button>
+    <button id="btnReset">Сброс</button>
+    <button id="btnSay">Гном говорит</button>
+  </div>
+  <div class="row">
+    <button id="camTree">Обзор</button>
+    <button id="camChars">Персонажи</button>
+    <button id="camBeaver">Бобёр</button>
+  </div>
+  <div class="row">
+    <button id="btnBeaver">Бобёр: вкл/выкл</button>
+    <button id="btnSlow">0.25×</button>
+    <button id="btnPanel">⚙ Настройки</button>
+  </div>
+
+  <div id="panel">
+    <div class="slider"><label for="shake">Тряска</label><input id="shake" type="range" min="0" max="3" step="0.1" value="1"><span id="shake_v">1</span></div>
+    <div class="slider"><label for="tilt">Наклон при 100%</label><input id="tilt" type="range" min="0" max="14" step="0.5" value="6"><span id="tilt_v">6</span></div>
+    <div class="slider"><label for="hitDamage">Урон за удар, %</label><input id="hitDamage" type="range" min="0.002" max="0.05" step="0.002" value="0.006"><span id="hitDamage_v">0.6</span></div>
+    <div class="slider"><label for="leanTime">Крен, с</label><input id="leanTime" type="range" min="0" max="2" step="0.1" value="0.6"><span id="leanTime_v">0.6</span></div>
+    <div class="slider"><label for="fallTime">Падение, с</label><input id="fallTime" type="range" min="1" max="5" step="0.1" value="2.5"><span id="fallTime_v">2.5</span></div>
+    <div class="slider"><label for="bobPeriod">Качание бобра, с</label><input id="bobPeriod" type="range" min="0.5" max="3" step="0.1" value="1.2"><span id="bobPeriod_v">1.2</span></div>
+    <div class="slider"><label for="rate">Ударов в секунду</label><input id="rate" type="range" min="0.5" max="5" step="0.1" value="2"><span id="rate_v">2</span></div>
+    <div class="slider"><label for="chipSize">Размер щепок</label><input id="chipSize" type="range" min="0.4" max="2.5" step="0.1" value="1"><span id="chipSize_v">1</span></div>
+    <div class="row two" style="margin-top:10px">
+      <button id="btnJson">Показать настройки</button>
+      <button onclick="location.reload()">Перезагрузить</button>
+    </div>
+    <div id="log">—</div>
+  </div>
+</div>
+
+<script>/*__THREE__*/</script>
+<script>/*__LOADER__*/</script>
+<script>window.__ASSETS = /*__ASSETS__*/;</script>
+<script>/*__APP__*/</script>
+</body>
+</html>
