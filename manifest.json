@@ -1,11 +1,13 @@
 {
-  "generated": "2026-12-29T10:09:09+02:00",
+  "generated": "2026-12-29T10:18:27+02:00",
   "models": [
     {
       "name": "Основание ствола",
       "file": "props/tree/trunk_base.glb",
       "category": "tree",
       "category_title": "Дерево",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
       "tris": 2416,
       "size_kb": 270.1,
       "dims_m": [
@@ -19,6 +21,8 @@
       "file": "props/tree/trunk_mid.glb",
       "category": "tree",
       "category_title": "Дерево",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
       "tris": 1200,
       "size_kb": 134.7,
       "dims_m": [
@@ -32,6 +36,8 @@
       "file": "props/tree/trunk_top.glb",
       "category": "tree",
       "category_title": "Дерево",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
       "tris": 1928,
       "size_kb": 215.8,
       "dims_m": [
@@ -45,6 +51,8 @@
       "file": "props/tree/tree_stump.glb",
       "category": "tree",
       "category_title": "Дерево",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
       "tris": 1488,
       "size_kb": 166.8,
       "dims_m": [
@@ -58,6 +66,8 @@
       "file": "props/tree/fallen_log.glb",
       "category": "tree",
       "category_title": "Дерево",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
       "tris": 1372,
       "size_kb": 153.9,
       "dims_m": [
@@ -71,6 +81,8 @@
       "file": "props/tree/log_section.glb",
       "category": "tree",
       "category_title": "Дерево",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
       "tris": 856,
       "size_kb": 96.4,
       "dims_m": [
@@ -84,6 +96,8 @@
       "file": "props/tree/root_arch.glb",
       "category": "tree",
       "category_title": "Дерево",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
       "tris": 2160,
       "size_kb": 241.6,
       "dims_m": [
@@ -97,6 +111,8 @@
       "file": "props/tree/branch_small.glb",
       "category": "tree",
       "category_title": "Дерево",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
       "tris": 400,
       "size_kb": 45.7,
       "dims_m": [
@@ -110,6 +126,8 @@
       "file": "props/destruction/trunk_base_cut01.glb",
       "category": "destruction",
       "category_title": "Разрушение",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
       "tris": 2752,
       "size_kb": 307.5,
       "dims_m": [
@@ -123,6 +141,8 @@
       "file": "props/destruction/trunk_base_cut02.glb",
       "category": "destruction",
       "category_title": "Разрушение",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
       "tris": 2752,
       "size_kb": 307.5,
       "dims_m": [
@@ -136,6 +156,8 @@
       "file": "props/destruction/trunk_base_cut03.glb",
       "category": "destruction",
       "category_title": "Разрушение",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
       "tris": 2784,
       "size_kb": 311.1,
       "dims_m": [
@@ -149,6 +171,8 @@
       "file": "props/destruction/trunk_base_cut04.glb",
       "category": "destruction",
       "category_title": "Разрушение",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
       "tris": 2752,
       "size_kb": 307.5,
       "dims_m": [
@@ -162,6 +186,8 @@
       "file": "props/destruction/trunk_base_cut05.glb",
       "category": "destruction",
       "category_title": "Разрушение",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
       "tris": 2752,
       "size_kb": 307.5,
       "dims_m": [
@@ -175,6 +201,8 @@
       "file": "props/destruction/trunk_base_cut06.glb",
       "category": "destruction",
       "category_title": "Разрушение",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
       "tris": 2752,
       "size_kb": 307.5,
       "dims_m": [
@@ -188,6 +216,8 @@
       "file": "props/destruction/trunk_base_cut07.glb",
       "category": "destruction",
       "category_title": "Разрушение",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
       "tris": 2752,
       "size_kb": 307.5,
       "dims_m": [
@@ -201,6 +231,8 @@
       "file": "props/destruction/trunk_base_cut08.glb",
       "category": "destruction",
       "category_title": "Разрушение",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
       "tris": 2752,
       "size_kb": 307.5,
       "dims_m": [
@@ -214,6 +246,8 @@
       "file": "props/destruction/trunk_base_cut09.glb",
       "category": "destruction",
       "category_title": "Разрушение",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
       "tris": 2752,
       "size_kb": 307.5,
       "dims_m": [
@@ -227,6 +261,8 @@
       "file": "props/destruction/trunk_base_cut10.glb",
       "category": "destruction",
       "category_title": "Разрушение",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
       "tris": 2720,
       "size_kb": 304.0,
       "dims_m": [
@@ -240,6 +276,8 @@
       "file": "props/destruction/debris_chips.glb",
       "category": "destruction",
       "category_title": "Разрушение",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
       "tris": 576,
       "size_kb": 65.3,
       "dims_m": [
@@ -253,6 +291,8 @@
       "file": "props/destruction/log_piece_short.glb",
       "category": "destruction",
       "category_title": "Разрушение",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
       "tris": 504,
       "size_kb": 57.3,
       "dims_m": [
@@ -266,6 +306,8 @@
       "file": "props/destruction/fall_debris.glb",
       "category": "destruction",
       "category_title": "Разрушение",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
       "tris": 888,
       "size_kb": 100.0,
       "dims_m": [
@@ -279,6 +321,8 @@
       "file": "props/city/barrel.glb",
       "category": "city",
       "category_title": "Город",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
       "tris": 552,
       "size_kb": 62.6,
       "dims_m": [
@@ -292,6 +336,8 @@
       "file": "props/city/crate.glb",
       "category": "city",
       "category_title": "Город",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
       "tris": 780,
       "size_kb": 88.0,
       "dims_m": [
@@ -305,6 +351,8 @@
       "file": "props/city/fence.glb",
       "category": "city",
       "category_title": "Город",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
       "tris": 680,
       "size_kb": 76.8,
       "dims_m": [
@@ -318,6 +366,8 @@
       "file": "props/city/lamppost.glb",
       "category": "city",
       "category_title": "Город",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
       "tris": 836,
       "size_kb": 94.2,
       "dims_m": [
@@ -331,6 +381,8 @@
       "file": "props/city/bench.glb",
       "category": "city",
       "category_title": "Город",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
       "tris": 844,
       "size_kb": 95.1,
       "dims_m": [
@@ -344,6 +396,8 @@
       "file": "props/city/bollard.glb",
       "category": "city",
       "category_title": "Город",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
       "tris": 600,
       "size_kb": 67.9,
       "dims_m": [
@@ -357,6 +411,8 @@
       "file": "props/city/cone.glb",
       "category": "city",
       "category_title": "Город",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
       "tris": 544,
       "size_kb": 61.7,
       "dims_m": [
@@ -370,6 +426,8 @@
       "file": "props/city/barrier.glb",
       "category": "city",
       "category_title": "Город",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
       "tris": 432,
       "size_kb": 49.2,
       "dims_m": [
@@ -383,6 +441,8 @@
       "file": "props/tools/axe_stone.glb",
       "category": "tools",
       "category_title": "Инструменты",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
       "tris": 672,
       "size_kb": 76.0,
       "dims_m": [
@@ -396,6 +456,8 @@
       "file": "props/tools/axe_iron.glb",
       "category": "tools",
       "category_title": "Инструменты",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
       "tris": 828,
       "size_kb": 93.3,
       "dims_m": [
@@ -409,6 +471,8 @@
       "file": "props/tools/axe_rune.glb",
       "category": "tools",
       "category_title": "Инструменты",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
       "tris": 1040,
       "size_kb": 116.9,
       "dims_m": [
@@ -422,6 +486,8 @@
       "file": "props/tools/axe_double.glb",
       "category": "tools",
       "category_title": "Инструменты",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
       "tris": 1000,
       "size_kb": 112.5,
       "dims_m": [
@@ -435,6 +501,8 @@
       "file": "props/tools/chainsaw.glb",
       "category": "tools",
       "category_title": "Инструменты",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
       "tris": 1156,
       "size_kb": 129.9,
       "dims_m": [
@@ -448,6 +516,8 @@
       "file": "props/tools/chainsaw_pro.glb",
       "category": "tools",
       "category_title": "Инструменты",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
       "tris": 1408,
       "size_kb": 157.9,
       "dims_m": [

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Scan props/<category>/*.glb, inspect glTF JSON chunks, and write manifest.json."""
+"""Scan props/<category>/[<author>/]*.glb, inspect glTF JSON chunks, and write manifest.json."""
 
 from __future__ import annotations
 
@@ -15,6 +15,11 @@ from typing import Any, Dict, List, Sequence
 GLB_MAGIC = b"glTF"
 GLB_CHUNK_JSON = b"JSON"
 TRUNK_CUT_RE = re.compile(r"^trunk_base_cut(\d+)$")
+DEFAULT_AUTHOR = "redsanta246"
+
+AUTHOR_TITLES: Dict[str, str] = {
+    "redsanta246": "redsanta246",
+}
 
 CATEGORY_TITLES: Dict[str, str] = {
     "tree": "Дерево",
@@ -152,6 +157,24 @@ def detect_category(glb_path: Path, props_dir: Path) -> str:
     return "other"
 
 
+def detect_author(glb_path: Path, props_dir: Path) -> str:
+    """Derive author ID from props/<category>/<author>/<file>.glb (depth >= 3)."""
+    rel = glb_path.resolve().relative_to(props_dir.resolve())
+    if len(rel.parts) >= 3:
+        author = rel.parts[1].strip().lower()
+        if author:
+            return author
+    return DEFAULT_AUTHOR
+
+
+def author_title(author: str) -> str:
+    """Map machine author ID to a human-readable display name."""
+    key = author.lower()
+    if key in AUTHOR_TITLES:
+        return AUTHOR_TITLES[key]
+    return author.replace("_", " ").replace("-", " ").strip().title()
+
+
 def category_title(category: str) -> str:
     """Map machine folder name to a Russian human-readable category title."""
     key = category.lower()
@@ -171,15 +194,16 @@ def human_name(stem: str, total_cuts: int = 10) -> str:
     return stem.replace("_", " ").replace("-", " ").strip().title()
 
 
-def _prop_sort_key(path: Path, props_dir: Path) -> tuple[int, str, int, int, str]:
+def _prop_sort_key(path: Path, props_dir: Path) -> tuple[int, str, int, int, str, str]:
     cat = detect_category(path, props_dir)
     cat_rank = CATEGORY_ORDER.get(cat, len(CATEGORY_ORDER))
+    author = detect_author(path, props_dir)
     key = path.stem.lower()
     m = TRUNK_CUT_RE.match(key)
     if m:
         # Cut stages come first inside destruction, sorted numerically 1..N
-        return (cat_rank, cat, 0, int(m.group(1)), key)
-    return (cat_rank, cat, 1, PROP_ORDER.get(key, len(PROP_ORDER)), key)
+        return (cat_rank, cat, 0, int(m.group(1)), key, author)
+    return (cat_rank, cat, 1, PROP_ORDER.get(key, len(PROP_ORDER)), key, author)
 
 
 def build_manifest(project_root: Path, props_dir: Path) -> List[Dict[str, Any]]:
@@ -202,6 +226,7 @@ def build_manifest(project_root: Path, props_dir: Path) -> List[Dict[str, Any]]:
         size_kb = round(glb_path.stat().st_size / 1024.0, 1)
         rel_file = glb_path.resolve().relative_to(root_resolved).as_posix()
         cat = detect_category(glb_path, props_dir)
+        author = detect_author(glb_path, props_dir)
 
         entries.append(
             {
@@ -209,6 +234,8 @@ def build_manifest(project_root: Path, props_dir: Path) -> List[Dict[str, Any]]:
                 "file": rel_file,
                 "category": cat,
                 "category_title": category_title(cat),
+                "author": author,
+                "author_title": author_title(author),
                 "tris": tris,
                 "size_kb": size_kb,
                 "dims_m": dims_m,
@@ -222,7 +249,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     default_root = Path(__file__).resolve().parent.parent
 
     parser = argparse.ArgumentParser(
-        description="Scan props/<category>/*.glb and build manifest.json for the 3D gallery."
+        description="Scan props/<category>/[<author>/]*.glb and build manifest.json for the 3D gallery."
     )
     parser.add_argument(
         "--props-dir",

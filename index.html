@@ -29,6 +29,12 @@
       --border-strong: rgba(255, 255, 255, 0.18);
       --ok: #22c55e;
       --ok-soft: rgba(34, 197, 94, 0.16);
+      --ext: #38bdf8;
+      --ext-soft: rgba(56, 189, 248, 0.16);
+      --ext-border: rgba(56, 189, 248, 0.42);
+      --warn: #f59e0b;
+      --warn-soft: rgba(245, 158, 11, 0.14);
+      --warn-border: rgba(245, 158, 11, 0.42);
       --danger: #ff453a;
       --danger-soft: rgba(255, 69, 58, 0.18);
       --shadow: 0 12px 32px rgba(0, 0, 0, 0.36);
@@ -44,6 +50,12 @@
       --bg-stat: rgba(0, 0, 0, 0.04);
       --border: rgba(0, 0, 0, 0.10);
       --border-strong: rgba(0, 0, 0, 0.18);
+      --ext: #0284c7;
+      --ext-soft: rgba(2, 132, 199, 0.12);
+      --ext-border: rgba(2, 132, 199, 0.40);
+      --warn: #b45309;
+      --warn-soft: rgba(217, 119, 6, 0.12);
+      --warn-border: rgba(217, 119, 6, 0.40);
       --shadow: 0 8px 24px rgba(0, 0, 0, 0.09);
     }
 
@@ -225,7 +237,18 @@
       flex-shrink: 0;
     }
 
-    /* Horizontal Scrollable Category Filter Bar */
+    /* Horizontal Scrollable Filter Bars (Categories + Authors) */
+    .filter-bars {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      width: 100%;
+    }
+
+    .filter-bars.hidden {
+      display: none;
+    }
+
     .filter-bar {
       display: flex;
       flex-wrap: nowrap;
@@ -247,6 +270,17 @@
 
     .filter-bar.hidden {
       display: none;
+    }
+
+    .filter-row-label {
+      flex: 0 0 auto;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      padding: 0 2px;
+      white-space: nowrap;
     }
 
     .filter-chip {
@@ -283,6 +317,43 @@
       border-color: var(--accent);
       color: var(--accent-text);
       box-shadow: 0 4px 14px var(--accent-soft);
+    }
+
+    .filter-chip.author-chip {
+      min-height: 36px;
+      padding: 0 12px;
+      font-size: 13px;
+    }
+
+    .filter-chip.author-chip.active {
+      background: var(--ext-soft);
+      border-color: var(--ext-border);
+      color: var(--text);
+      box-shadow: none;
+    }
+
+    /* External Source Error Alerts */
+    .sources-errors {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      width: 100%;
+    }
+
+    .sources-errors.hidden {
+      display: none;
+    }
+
+    .source-error-row {
+      padding: 9px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--warn-soft);
+      border: 1px solid var(--warn-border);
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 600;
+      word-break: break-all;
+      line-height: 1.4;
     }
 
     /* Category Section Heading (in "Все" mode) */
@@ -373,9 +444,21 @@
       line-height: 1.25;
     }
 
+    .prop-source {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ext);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      line-height: 1.3;
+    }
+
     .prop-badges {
       display: flex;
       align-items: center;
+      flex-wrap: wrap;
+      justify-content: flex-end;
       gap: 6px;
       flex-shrink: 0;
     }
@@ -396,6 +479,12 @@
       background: var(--ok-soft);
       border-color: rgba(34, 197, 94, 0.35);
       color: var(--ok);
+    }
+
+    .prop-badge.external {
+      background: var(--ext-soft);
+      border-color: var(--ext-border);
+      color: var(--ext);
     }
 
     .prop-badge.danger {
@@ -446,11 +535,25 @@
     .prop-actions {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 10px;
+      gap: 8px;
       width: 100%;
     }
 
-    @media (max-width: 340px) {
+    .prop-actions .btn-primary {
+      grid-column: 1 / -1;
+    }
+
+    @media (min-width: 520px) {
+      .prop-actions {
+        grid-template-columns: 1.15fr 1fr 1fr;
+      }
+
+      .prop-actions .btn-primary {
+        grid-column: auto;
+      }
+    }
+
+    @media (max-width: 320px) {
       .prop-actions {
         grid-template-columns: 1fr;
       }
@@ -548,6 +651,119 @@
       font-size: 12.5px;
       color: var(--text);
       word-break: break-all;
+    }
+
+    .gallery-notice-actions {
+      margin-top: 4px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    /* Collapsible "How to contribute" Block */
+    .contribute-box {
+      width: 100%;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .contribute-summary {
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      min-height: 50px;
+      padding: 13px 16px;
+      font-size: 14.5px;
+      font-weight: 800;
+      color: var(--text);
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .contribute-summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .contribute-chevron {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: var(--bg-stat);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      font-size: 13px;
+      flex-shrink: 0;
+      transition: transform 0.2s ease;
+    }
+
+    .contribute-box[open] .contribute-chevron {
+      transform: rotate(180deg);
+    }
+
+    .contribute-body {
+      padding: 0 16px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      border-top: 1px solid var(--border);
+      padding-top: 14px;
+    }
+
+    .contribute-option {
+      padding: 12px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-stat);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .contribute-option-title {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: var(--text);
+    }
+
+    .contribute-option-text {
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    .contribute-option code {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 6px;
+      background: var(--bg-card-soft);
+      border: 1px solid var(--border);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      color: var(--text);
+      word-break: break-all;
+    }
+
+    .contribute-code {
+      margin-top: 4px;
+      padding: 10px;
+      border-radius: 8px;
+      background: var(--bg-card-soft);
+      border: 1px solid var(--border);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11.5px;
+      line-height: 1.45;
+      color: var(--text);
+      overflow-x: auto;
+      white-space: pre;
     }
 
     .gallery-footer {
@@ -1121,11 +1337,39 @@
       </div>
     </header>
 
-    <nav class="filter-bar hidden" id="filterBar" aria-label="Фильтр по категориям"></nav>
+    <div class="filter-bars hidden" id="filterBars">
+      <nav class="filter-bar hidden" id="filterBar" aria-label="Фильтр по категориям"></nav>
+      <nav class="filter-bar hidden" id="authorFilterBar" aria-label="Фильтр по авторам"></nav>
+    </div>
+
+    <section class="sources-errors hidden" id="sourcesErrors" role="status" aria-live="polite"></section>
 
     <section class="gallery-notice hidden" id="galleryNotice" role="status"></section>
 
     <section class="gallery-list" id="galleryList" aria-label="Список моделей"></section>
+
+    <!-- Замените @username на актуальный username Telegram-бота -->
+    <details class="contribute-box" id="contributeBox">
+      <summary class="contribute-summary">
+        <span>Как добавить свои модели</span>
+        <span class="contribute-chevron" aria-hidden="true">▾</span>
+      </summary>
+      <div class="contribute-body">
+        <div class="contribute-option">
+          <div class="contribute-option-title">Вариант 1 — отправить модель боту</div>
+          <div class="contribute-option-text">
+            Отправьте файл <code>.glb</code> боту <code>@username</code> — владелец галереи проверит и подтвердит его, после чего модель появится в общем каталоге.
+          </div>
+        </div>
+        <div class="contribute-option">
+          <div class="contribute-option-title">Вариант 2 — подключить свою галерею</div>
+          <div class="contribute-option-text">
+            Создайте свою галерею по шаблону этого репозитория, опубликуйте её на GitHub Pages и добавьте ссылку на <code>manifest.json</code> в файл <code>sources.json</code> в корне проекта:
+          </div>
+          <pre class="contribute-code">{"sources":[{"title":"Галерея друга","url":"https://user.github.io/repo/manifest.json"}]}</pre>
+        </div>
+      </div>
+    </details>
 
     <footer class="gallery-footer">
       <div>Все модели в формате .glb (COLOR_0, Y вверх; пропсы — y = 0, инструменты — pivot в рукояти). Свои файлы открываются локально в браузере.</div>
@@ -1267,12 +1511,18 @@
     const STUD_METERS = 0.28;
     const ROBLOX_TRI_LIMIT = 20000;
     const DEFAULT_BG_HEX = '#0b0b0f';
+    const DEFAULT_AUTHOR = 'redsanta246';
     const FILTER_STORAGE_KEY = 'props_gallery_category';
+    const AUTHOR_STORAGE_KEY = 'props_gallery_author';
+    const EXTERNAL_FETCH_TIMEOUT_MS = 8000;
 
     // DOM Elements
     const fileInput = document.getElementById('fileInput');
     const galleryCount = document.getElementById('galleryCount');
+    const filterBars = document.getElementById('filterBars');
     const filterBar = document.getElementById('filterBar');
+    const authorFilterBar = document.getElementById('authorFilterBar');
+    const sourcesErrors = document.getElementById('sourcesErrors');
     const galleryList = document.getElementById('galleryList');
     const galleryNotice = document.getElementById('galleryNotice');
     const galleryUpdated = document.getElementById('galleryUpdated');
@@ -1800,6 +2050,17 @@
       showToast(`Открыто: ${displayName}`);
     }
 
+    function withCacheBuster(urlStr) {
+      try {
+        const u = new URL(urlStr, window.location.href);
+        u.searchParams.set('t', String(Date.now()));
+        return u.href;
+      } catch (_) {
+        const sep = String(urlStr).includes('?') ? '&' : '?';
+        return `${urlStr}${sep}t=${Date.now()}`;
+      }
+    }
+
     async function openGalleryModel(item) {
       const reqId = ++loadRequestId;
       showViewer();
@@ -1807,8 +2068,10 @@
       viewerLoadingText.textContent = `Загрузка: ${item.name}…`;
       viewerLoading.classList.add('visible');
 
+      const modelUrl = item.resolvedUrl || resolveModelUrl(item.file, window.location.href);
+
       try {
-        const res = await fetch(item.file + '?t=' + Date.now(), { cache: 'no-store' });
+        const res = await fetch(withCacheBuster(modelUrl), { cache: 'no-store' });
         if (!res.ok) {
           throw new Error(`HTTP ${res.status}`);
         }
@@ -1837,7 +2100,7 @@
       } catch (_) {
         if (reqId !== loadRequestId) return;
         viewerLoading.classList.remove('visible');
-        showToast(`Не удалось загрузить ${item.file}`, true);
+        showToast(`Не удалось загрузить ${item.name || item.file}`, true);
       }
     }
 
@@ -1894,40 +2157,99 @@
     }
 
     // ------------------------------------------------------------------
-    // Gallery Rendering, Category Filters & Manifest Loading
+    // Gallery Rendering, Category & Author Filters, External Sources
     // ------------------------------------------------------------------
     let allManifestItems = [];
-    let selectedCategory = readSavedCategory();
+    let selectedCategory = readSavedStorage(FILTER_STORAGE_KEY, 'all');
+    let selectedAuthor = readSavedStorage(AUTHOR_STORAGE_KEY, 'all');
 
-    function readSavedCategory() {
+    function readSavedStorage(key, fallback) {
       try {
-        return localStorage.getItem(FILTER_STORAGE_KEY) || 'all';
+        const val = localStorage.getItem(key);
+        return val && val.trim() ? val.trim() : fallback;
       } catch (_) {
-        return 'all';
+        return fallback;
       }
     }
 
-    function saveSelectedCategory(catId) {
+    function saveStorage(key, val) {
       try {
-        localStorage.setItem(FILTER_STORAGE_KEY, catId);
+        localStorage.setItem(key, val);
       } catch (_) {
         // Ignore storage errors in restricted contexts
       }
     }
 
-    function getItemCategoryId(item) {
-      if (item && typeof item.category === 'string' && item.category.trim()) {
-        return item.category.trim();
+    function resolveModelUrl(filePath, baseHref) {
+      try {
+        return new URL(String(filePath || ''), baseHref || window.location.href).href;
+      } catch (_) {
+        return String(filePath || '');
       }
-      const parts = String(item?.file || '').split('/');
-      return parts.length >= 3 ? parts[1] : 'other';
+    }
+
+    function normalizeManifestItem(raw, sourceMeta = null) {
+      const isExternal = Boolean(sourceMeta && sourceMeta.isExternal);
+      const baseHref = isExternal ? sourceMeta.manifestUrl : window.location.href;
+      const file = String(raw?.file || '');
+      const resolvedUrl = resolveModelUrl(file, baseHref);
+
+      const category = (raw && typeof raw.category === 'string' && raw.category.trim())
+        ? raw.category.trim().toLowerCase()
+        : (() => {
+            const parts = file.split('/');
+            return parts.length >= 3 ? parts[1].toLowerCase() : 'other';
+          })();
+
+      const categoryTitle = (raw && typeof raw.category_title === 'string' && raw.category_title.trim())
+        ? raw.category_title.trim()
+        : category;
+
+      let author = '';
+      let authorTitle = '';
+      if (raw && typeof raw.author === 'string' && raw.author.trim()) {
+        author = raw.author.trim().toLowerCase();
+        authorTitle = (typeof raw.author_title === 'string' && raw.author_title.trim())
+          ? raw.author_title.trim()
+          : raw.author.trim();
+      } else if (isExternal) {
+        const srcLabel = (sourceMeta.title || sourceMeta.rawUrl || 'external').trim();
+        author = 'src:' + srcLabel.toLowerCase();
+        authorTitle = srcLabel;
+      } else {
+        author = DEFAULT_AUTHOR;
+        authorTitle = DEFAULT_AUTHOR;
+      }
+
+      return {
+        ...raw,
+        name: raw?.name || fileBasename(file),
+        file,
+        resolvedUrl,
+        category,
+        category_title: categoryTitle,
+        author,
+        author_title: authorTitle,
+        isExternal,
+        sourceTitle: isExternal ? (sourceMeta.title || sourceMeta.rawUrl) : '',
+        sourceUrl: isExternal ? sourceMeta.rawUrl : ''
+      };
+    }
+
+    function getItemCategoryId(item) {
+      return item.category || 'other';
     }
 
     function getItemCategoryTitle(item) {
-      if (item && typeof item.category_title === 'string' && item.category_title.trim()) {
-        return item.category_title.trim();
-      }
-      return getItemCategoryId(item);
+      return item.category_title || getItemCategoryId(item);
+    }
+
+    function getItemAuthorId(item) {
+      return item.author || DEFAULT_AUTHOR;
+    }
+
+    function getItemAuthorTitle(item) {
+      return item.author_title || getItemAuthorId(item);
     }
 
     function collectCategories(items) {
@@ -1935,6 +2257,21 @@
       for (const item of items) {
         const id = getItemCategoryId(item);
         const title = getItemCategoryTitle(item);
+        const existing = map.get(id);
+        if (existing) {
+          existing.count += 1;
+        } else {
+          map.set(id, { id, title, count: 1 });
+        }
+      }
+      return Array.from(map.values());
+    }
+
+    function collectAuthors(items) {
+      const map = new Map();
+      for (const item of items) {
+        const id = getItemAuthorId(item);
+        const title = getItemAuthorTitle(item);
         const existing = map.get(id);
         if (existing) {
           existing.count += 1;
@@ -1958,11 +2295,26 @@
     }
 
     function fileBasename(relPath) {
-      const parts = String(relPath || 'model.glb').split('/');
+      const clean = String(relPath || 'model.glb').split('?')[0].split('#')[0];
+      const parts = clean.split('/');
       return parts[parts.length - 1] || 'model.glb';
     }
 
-    function showGalleryNotice(title, htmlBody) {
+    async function shareModelUrl(item) {
+      const url = item.resolvedUrl || resolveModelUrl(item.file, window.location.href);
+      try {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          await navigator.clipboard.writeText(url);
+          showToast('Ссылка скопирована');
+          return;
+        }
+      } catch (_) {
+        // Fallback to prompt below when clipboard API is denied or unavailable
+      }
+      window.prompt('Скопируйте ссылку на .glb модель:', url);
+    }
+
+    function showGalleryNotice(title, htmlBody, actions = []) {
       galleryNotice.innerHTML = '';
       const h = document.createElement('div');
       h.className = 'gallery-notice-title';
@@ -1971,7 +2323,39 @@
       p.className = 'gallery-notice-text';
       p.innerHTML = htmlBody;
       galleryNotice.append(h, p);
+
+      if (actions.length) {
+        const row = document.createElement('div');
+        row.className = 'gallery-notice-actions';
+        for (const act of actions) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn-secondary';
+          btn.textContent = act.label;
+          btn.addEventListener('click', act.onClick);
+          row.appendChild(btn);
+        }
+        galleryNotice.appendChild(row);
+      }
+
       galleryNotice.classList.remove('hidden');
+    }
+
+    function renderSourceErrors(failedUrls) {
+      sourcesErrors.innerHTML = '';
+      if (!failedUrls.length) {
+        sourcesErrors.classList.add('hidden');
+        return;
+      }
+      const frag = document.createDocumentFragment();
+      for (const url of failedUrls) {
+        const row = document.createElement('div');
+        row.className = 'source-error-row';
+        row.textContent = `источник недоступен: ${url}`;
+        frag.appendChild(row);
+      }
+      sourcesErrors.appendChild(frag);
+      sourcesErrors.classList.remove('hidden');
     }
 
     function createPropCard(item) {
@@ -1979,9 +2363,14 @@
       const sizeKb = Number(item.size_kb);
       const overLimit = tris > ROBLOX_TRI_LIMIT;
       const catTitle = getItemCategoryTitle(item);
+      const authorTitle = getItemAuthorTitle(item);
+      const modelUrl = item.resolvedUrl || resolveModelUrl(item.file, window.location.href);
 
       const card = document.createElement('article');
       card.className = 'prop-card';
+      if (item.isExternal) {
+        card.classList.add('is-external');
+      }
 
       // Header
       const head = document.createElement('div');
@@ -1990,10 +2379,11 @@
       const titleWrap = document.createElement('div');
       titleWrap.className = 'prop-title-wrap';
 
-      if (catTitle) {
+      const metaParts = [catTitle, authorTitle].filter(Boolean);
+      if (metaParts.length) {
         const catEl = document.createElement('span');
         catEl.className = 'prop-category';
-        catEl.textContent = catTitle;
+        catEl.textContent = metaParts.join(' · ');
         titleWrap.appendChild(catEl);
       }
 
@@ -2002,8 +2392,22 @@
       nameEl.textContent = item.name || fileBasename(item.file);
       titleWrap.appendChild(nameEl);
 
+      if (item.isExternal && item.sourceTitle) {
+        const srcEl = document.createElement('div');
+        srcEl.className = 'prop-source';
+        srcEl.textContent = `Источник: ${item.sourceTitle}`;
+        titleWrap.appendChild(srcEl);
+      }
+
       const badges = document.createElement('div');
       badges.className = 'prop-badges';
+
+      if (item.isExternal) {
+        const extBadge = document.createElement('span');
+        extBadge.className = 'prop-badge external';
+        extBadge.textContent = 'внешний';
+        badges.appendChild(extBadge);
+      }
 
       if (Number.isFinite(sizeKb)) {
         const sizeBadge = document.createElement('span');
@@ -2063,8 +2467,12 @@
 
       const linkDownload = document.createElement('a');
       linkDownload.className = 'btn-secondary';
-      linkDownload.href = item.file;
+      linkDownload.href = modelUrl;
       linkDownload.download = fileBasename(item.file);
+      if (item.isExternal) {
+        linkDownload.target = '_blank';
+        linkDownload.rel = 'noopener noreferrer';
+      }
       linkDownload.innerHTML = `
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
@@ -2074,35 +2482,86 @@
         <span>Скачать .glb</span>
       `;
 
-      actions.append(btnShow, linkDownload);
+      const btnShare = document.createElement('button');
+      btnShare.type = 'button';
+      btnShare.className = 'btn-secondary';
+      btnShare.innerHTML = `
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="18" cy="5" r="3"/>
+          <circle cx="6" cy="12" r="3"/>
+          <circle cx="18" cy="19" r="3"/>
+          <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/>
+          <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
+        </svg>
+        <span>Поделиться</span>
+      `;
+      btnShare.addEventListener('click', () => shareModelUrl(item));
+
+      actions.append(btnShow, linkDownload, btnShare);
 
       card.append(head, metrics, actions);
       return card;
     }
 
-    function renderFilterChips(items) {
+    function getEffectiveCategory(items) {
+      const validIds = new Set(['all', ...collectCategories(items).map((c) => c.id)]);
+      return validIds.has(selectedCategory) ? selectedCategory : 'all';
+    }
+
+    function getEffectiveAuthor(items) {
+      const authors = collectAuthors(items);
+      if (authors.length <= 1) return 'all';
+      const validIds = new Set(['all', ...authors.map((a) => a.id)]);
+      return validIds.has(selectedAuthor) ? selectedAuthor : 'all';
+    }
+
+    function renderFilterChips(items, finalizeSelection = true) {
       filterBar.innerHTML = '';
+      authorFilterBar.innerHTML = '';
+
       const categories = collectCategories(items);
+      const authors = collectAuthors(items);
 
       if (!items.length || !categories.length) {
+        filterBars.classList.add('hidden');
         filterBar.classList.add('hidden');
+        authorFilterBar.classList.add('hidden');
         return;
       }
 
-      const validIds = new Set(['all', ...categories.map((c) => c.id)]);
-      if (!validIds.has(selectedCategory)) {
-        selectedCategory = 'all';
-        saveSelectedCategory('all');
+      const activeCat = getEffectiveCategory(items);
+      const activeAuthor = getEffectiveAuthor(items);
+
+      if (finalizeSelection) {
+        if (activeCat !== selectedCategory) {
+          selectedCategory = activeCat;
+          saveStorage(FILTER_STORAGE_KEY, selectedCategory);
+        }
+        if (authors.length > 1 && activeAuthor !== selectedAuthor) {
+          selectedAuthor = activeAuthor;
+          saveStorage(AUTHOR_STORAGE_KEY, selectedAuthor);
+        }
       }
 
-      const chips = [
-        { id: 'all', title: 'Все', count: items.length },
-        ...categories
+      // Items constrained by the other filter for accurate cross-filter counts
+      const itemsForCatCounts = activeAuthor === 'all'
+        ? items
+        : items.filter((item) => getItemAuthorId(item) === activeAuthor);
+
+      const catCountMap = new Map();
+      for (const item of itemsForCatCounts) {
+        const id = getItemCategoryId(item);
+        catCountMap.set(id, (catCountMap.get(id) || 0) + 1);
+      }
+
+      const catChips = [
+        { id: 'all', title: 'Все', count: itemsForCatCounts.length },
+        ...categories.map((c) => ({ id: c.id, title: c.title, count: catCountMap.get(c.id) || 0 }))
       ];
 
-      const frag = document.createDocumentFragment();
-      for (const chipData of chips) {
-        const isActive = chipData.id === selectedCategory;
+      const catFrag = document.createDocumentFragment();
+      for (const chipData of catChips) {
+        const isActive = chipData.id === activeCat;
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = isActive ? 'filter-chip active' : 'filter-chip';
@@ -2113,32 +2572,71 @@
         btn.addEventListener('click', () => {
           if (selectedCategory === chipData.id) return;
           selectedCategory = chipData.id;
-          saveSelectedCategory(selectedCategory);
-          syncActiveFilterChip(btn);
-          renderGalleryCards(allManifestItems);
+          saveStorage(FILTER_STORAGE_KEY, selectedCategory);
+          renderGallery(allManifestItems, true);
         });
 
-        frag.appendChild(btn);
+        catFrag.appendChild(btn);
       }
-
-      filterBar.appendChild(frag);
+      filterBar.appendChild(catFrag);
       filterBar.classList.remove('hidden');
 
-      const activeBtn = filterBar.querySelector('.filter-chip.active');
-      if (activeBtn && typeof activeBtn.scrollIntoView === 'function') {
-        activeBtn.scrollIntoView({ behavior: 'auto', inline: 'nearest', block: 'nearest' });
-      }
-    }
+      // Second row: authors (shown ONLY when there is more than 1 author)
+      if (authors.length > 1) {
+        const itemsForAuthorCounts = activeCat === 'all'
+          ? items
+          : items.filter((item) => getItemCategoryId(item) === activeCat);
 
-    function syncActiveFilterChip(activeBtn) {
-      const buttons = filterBar.querySelectorAll('.filter-chip');
-      for (const btn of buttons) {
-        const isMatch = btn === activeBtn;
-        btn.classList.toggle('active', isMatch);
-        btn.setAttribute('aria-pressed', String(isMatch));
+        const authorCountMap = new Map();
+        for (const item of itemsForAuthorCounts) {
+          const id = getItemAuthorId(item);
+          authorCountMap.set(id, (authorCountMap.get(id) || 0) + 1);
+        }
+
+        const authorChips = [
+          { id: 'all', title: 'Все авторы', count: itemsForAuthorCounts.length },
+          ...authors.map((a) => ({ id: a.id, title: a.title, count: authorCountMap.get(a.id) || 0 }))
+        ];
+
+        const authorFrag = document.createDocumentFragment();
+        const rowLabel = document.createElement('span');
+        rowLabel.className = 'filter-row-label';
+        rowLabel.textContent = 'Автор:';
+        authorFrag.appendChild(rowLabel);
+
+        for (const chipData of authorChips) {
+          const isActive = chipData.id === activeAuthor;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = isActive ? 'filter-chip author-chip active' : 'filter-chip author-chip';
+          btn.dataset.author = chipData.id;
+          btn.setAttribute('aria-pressed', String(isActive));
+          btn.textContent = `${chipData.title} (${chipData.count})`;
+
+          btn.addEventListener('click', () => {
+            if (selectedAuthor === chipData.id) return;
+            selectedAuthor = chipData.id;
+            saveStorage(AUTHOR_STORAGE_KEY, selectedAuthor);
+            renderGallery(allManifestItems, true);
+          });
+
+          authorFrag.appendChild(btn);
+        }
+        authorFilterBar.appendChild(authorFrag);
+        authorFilterBar.classList.remove('hidden');
+      } else {
+        authorFilterBar.classList.add('hidden');
       }
-      if (activeBtn && typeof activeBtn.scrollIntoView === 'function') {
-        activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
+
+      filterBars.classList.remove('hidden');
+
+      const activeCatBtn = filterBar.querySelector('.filter-chip.active');
+      if (activeCatBtn && typeof activeCatBtn.scrollIntoView === 'function') {
+        activeCatBtn.scrollIntoView({ behavior: 'auto', inline: 'nearest', block: 'nearest' });
+      }
+      const activeAuthorBtn = authorFilterBar.querySelector('.filter-chip.active');
+      if (activeAuthorBtn && typeof activeAuthorBtn.scrollIntoView === 'function') {
+        activeAuthorBtn.scrollIntoView({ behavior: 'auto', inline: 'nearest', block: 'nearest' });
       }
     }
 
@@ -2155,18 +2653,44 @@
         return;
       }
 
-      const isAllMode = selectedCategory === 'all';
-      const visibleItems = isAllMode
-        ? items
-        : items.filter((item) => getItemCategoryId(item) === selectedCategory);
+      const activeCat = getEffectiveCategory(items);
+      const activeAuthor = getEffectiveAuthor(items);
+      const isAllCat = activeCat === 'all';
+      const isAllAuthor = activeAuthor === 'all';
 
-      galleryCount.textContent = isAllMode
+      const visibleItems = items.filter((item) => {
+        if (!isAllCat && getItemCategoryId(item) !== activeCat) return false;
+        if (!isAllAuthor && getItemAuthorId(item) !== activeAuthor) return false;
+        return true;
+      });
+
+      galleryCount.textContent = (isAllCat && isAllAuthor)
         ? `${items.length} мод.`
         : `${visibleItems.length} / ${items.length}`;
 
+      if (!visibleItems.length) {
+        showGalleryNotice(
+          'Нет моделей по выбранным фильтрам',
+          'Попробуйте выбрать другую категорию или автора, либо сбросьте фильтры.',
+          [
+            {
+              label: 'Сбросить фильтры',
+              onClick: () => {
+                selectedCategory = 'all';
+                selectedAuthor = 'all';
+                saveStorage(FILTER_STORAGE_KEY, 'all');
+                saveStorage(AUTHOR_STORAGE_KEY, 'all');
+                renderGallery(allManifestItems, true);
+              }
+            }
+          ]
+        );
+        return;
+      }
+
       const frag = document.createDocumentFragment();
 
-      if (isAllMode) {
+      if (isAllCat) {
         const groups = new Map();
         for (const item of visibleItems) {
           const id = getItemCategoryId(item);
@@ -2204,6 +2728,11 @@
       galleryList.appendChild(frag);
     }
 
+    function renderGallery(items, finalizeSelection = true) {
+      renderFilterChips(items, finalizeSelection);
+      renderGalleryCards(items);
+    }
+
     function formatGeneratedTime(isoString) {
       if (!isoString) return '';
       const date = new Date(isoString);
@@ -2217,26 +2746,107 @@
       galleryUpdated.textContent = formatted ? `каталог обновлён ${formatted}` : '';
     }
 
-    async function loadManifest() {
+    async function fetchJsonWithTimeout(url, timeoutMs = EXTERNAL_FETCH_TIMEOUT_MS) {
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
       try {
-        const res = await fetch('manifest.json?t=' + Date.now(), { cache: 'no-store' });
+        const res = await fetch(withCacheBuster(url), {
+          cache: 'no-store',
+          signal: controller ? controller.signal : undefined
+        });
         if (!res.ok) {
           throw new Error(`HTTP ${res.status}`);
         }
+        return await res.json();
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    }
+
+    function extractManifestModels(data) {
+      if (Array.isArray(data)) return data;
+      if (data && Array.isArray(data.models)) return data.models;
+      return null;
+    }
+
+    async function loadSourcesConfig() {
+      try {
+        const res = await fetch(withCacheBuster('sources.json'), { cache: 'no-store' });
+        if (!res.ok) return [];
         const data = await res.json();
-        const items = Array.isArray(data)
-          ? data
-          : (data && Array.isArray(data.models) ? data.models : null);
-        if (!items) {
-          throw new Error('Invalid manifest format');
-        }
-        allManifestItems = items;
-        renderFilterChips(allManifestItems);
-        renderGalleryCards(allManifestItems);
-        renderManifestTimestamp(Array.isArray(data) ? null : data.generated);
+        if (!data || !Array.isArray(data.sources)) return [];
+        return data.sources
+          .filter((s) => s && typeof s.url === 'string' && s.url.trim())
+          .map((s) => ({
+            title: (typeof s.title === 'string' && s.title.trim()) ? s.title.trim() : s.url.trim(),
+            url: s.url.trim()
+          }));
       } catch (_) {
+        return [];
+      }
+    }
+
+    async function loadExternalSources(sources) {
+      const externalItems = [];
+      const failedUrls = [];
+
+      const results = await Promise.allSettled(
+        sources.map(async (src) => {
+          const manifestUrl = resolveModelUrl(src.url, window.location.href);
+          const data = await fetchJsonWithTimeout(manifestUrl);
+          const rawModels = extractManifestModels(data);
+          if (!rawModels) {
+            throw new Error('Invalid external manifest format');
+          }
+          return rawModels.map((item) =>
+            normalizeManifestItem(item, {
+              isExternal: true,
+              title: src.title,
+              rawUrl: src.url,
+              manifestUrl
+            })
+          );
+        })
+      );
+
+      results.forEach((result, idx) => {
+        if (result.status === 'fulfilled') {
+          externalItems.push(...result.value);
+        } else {
+          failedUrls.push(sources[idx].url);
+        }
+      });
+
+      return { externalItems, failedUrls };
+    }
+
+    async function loadManifest() {
+      renderSourceErrors([]);
+
+      const [localResult, sources] = await Promise.all([
+        (async () => {
+          const res = await fetch(withCacheBuster('manifest.json'), { cache: 'no-store' });
+          if (!res.ok) {
+            throw new Error(`HTTP ${res.status}`);
+          }
+          const data = await res.json();
+          const rawModels = extractManifestModels(data);
+          if (!rawModels) {
+            throw new Error('Invalid manifest format');
+          }
+          return {
+            items: rawModels.map((item) => normalizeManifestItem(item, null)),
+            generated: Array.isArray(data) ? null : data.generated
+          };
+        })().catch((err) => ({ error: err })),
+        loadSourcesConfig()
+      ]);
+
+      if (localResult.error) {
         allManifestItems = [];
+        filterBars.classList.add('hidden');
         filterBar.classList.add('hidden');
+        authorFilterBar.classList.add('hidden');
         galleryCount.textContent = 'Локально';
         galleryList.innerHTML = '';
         galleryUpdated.textContent = '';
@@ -2244,7 +2854,27 @@
           'Откройте через HTTP или по ссылке Pages',
           'Не удалось загрузить каталог <code>manifest.json</code> (обычно так происходит, если страница открыта как файл с диска <code>file://</code>). Запустите <code>python3 -m http.server</code> или откройте ссылку GitHub Pages.<br><br>Вы всё равно можете просмотреть любую свою модель кнопкой <strong>«Открыть свой файл»</strong> выше.'
         );
+        return;
       }
+
+      const localItems = localResult.items;
+      renderManifestTimestamp(localResult.generated);
+
+      if (!sources.length) {
+        allManifestItems = localItems;
+        renderGallery(allManifestItems, true);
+        return;
+      }
+
+      // Render local models immediately without overwriting saved external filters
+      allManifestItems = localItems;
+      renderGallery(allManifestItems, false);
+
+      // Fetch external manifests in parallel, then merge and apply persisted filters
+      const { externalItems, failedUrls } = await loadExternalSources(sources);
+      renderSourceErrors(failedUrls);
+      allManifestItems = [...localItems, ...externalItems];
+      renderGallery(allManifestItems, true);
     }
 
     // ------------------------------------------------------------------
