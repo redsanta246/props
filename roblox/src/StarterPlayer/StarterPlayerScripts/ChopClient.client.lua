@@ -137,7 +137,7 @@ end
 
 local function defaultHitFacingPlayer(): Vector3
 	local treePos = Config.sceneMeters.tree * m2s
-	local y = Config.tree.chopYMidMeters * m2s
+	local y = Config.treeVisual.chopYMidMeters * m2s
 	local char = player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if root then
@@ -217,8 +217,8 @@ RunService.Heartbeat:Connect(function()
 		local treePos = Config.sceneMeters.tree * m2s
 		local hitY = math.clamp(
 			lastHitPos.Y,
-			Config.tree.chopYBotMeters * m2s,
-			Config.tree.chopYTopMeters * m2s
+			Config.treeVisual.chopYBotMeters * m2s,
+			Config.treeVisual.chopYTopMeters * m2s
 		)
 		local flatOut = Vector3.new(lastHitPos.X - treePos.X, 0, lastHitPos.Z - treePos.Z)
 		local radialDir = if flatOut.Magnitude > 0.01 then flatOut.Unit else Vector3.new(0, 0, 1)

@@ -68,17 +68,17 @@ Config.inv = {
 	max = 10,
 }
 
--- Параметры 360° круговой рубки (в стиле The Forest: 12 секторов × 4 слоя до тонкой шпильки)
+-- Параметры 360° круговой рубки (в стиле The Forest: 24 сектора × 6 мелких слоёв до тонкой шпильки)
 Config.treeVisual = {
-	radialSectors = 12,         -- 12 секторов по 30° вокруг всего ствола
-	radialLayers = 4,           -- 4 концентрических V-слоя глубины в каждом секторе (48 кусков)
-	chopYBotMeters = 1.25,      -- Верх пня trunk_stump_base (корни 100% ниже, кора не слетает)
-	chopYMidMeters = 1.80,      -- Высота талии шпильки и оси падения
-	chopYTopMeters = 2.35,      -- Низ падающего ствола trunk_upper_tall
-	splitHeightMeters = 1.80,   -- Совместимость со старым режимом
+	radialSectors = 24,         -- 24 сектора по 15° (~0.58 м ширины) вокруг всего ствола
+	radialLayers = 6,           -- 6 мелких V-слоёв глубины в каждом секторе (144 куска)
+	chopYBotMeters = 1.30,      -- Верх пня trunk_stump_base (корни 100% ниже, кора не слетает)
+	chopYMidMeters = 1.75,      -- Высота талии шпильки и оси падения
+	chopYTopMeters = 2.20,      -- Низ падающего ствола trunk_upper_tall
+	splitHeightMeters = 1.75,   -- Совместимость со старым режимом
 	vplugMaxSlideMeters = 2.05, -- Совместимость со старым режимом
 	maxStageLeanDeg = 3.0,      -- Наклон на стадиях 7..9 (+1° за стадию)
-	fallDurationSec = 4.0,      -- Длительность финального падения после слома шпильки
+	fallDurationSec = 4.2,      -- Тяжёлое падение 23-метрового гиганта после слома шпильки
 	fallAngleDeg = 85.0,
 }
 
@@ -106,7 +106,7 @@ Config.sceneMeters = {
 	camp = Vector3.new(12, 0, 7),
 	shop = Vector3.new(-12, 0, 6),
 	bridge = Vector3.new(9, 0, -8),
-	gnomeSeat = Vector3.new(13.4, 0.0, 4.2), -- Точно совпадает с stump_seat (посох стоит на земле!)
+	gnomeSeat = Vector3.new(13.8, 0.0, 5.2), -- Точно совпадает с stump_seat (посох стоит на земле!)
 	spawn = Vector3.new(0, 1.5, 11),         -- Игрок появляется лицом к дереву
 }
 

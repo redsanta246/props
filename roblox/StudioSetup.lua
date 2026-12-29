@@ -185,7 +185,7 @@ if hasAnyTrunk then
 	treeRoot.Parent = Workspace
 	CollectionService:AddTag(treeRoot, "Hero")
 
-	local splitStuds = 1.80 * M2S
+	local splitStuds = 1.75 * M2S
 	local falling = Instance.new("Model")
 	falling.Name = "FallingAssembly"
 	falling.Parent = treeRoot
@@ -201,27 +201,27 @@ if hasAnyTrunk then
 	falling.PrimaryPart = fallPivot
 
 	if hasRadialTrunk then
-		-- Новый режим 360° (The Forest): пень 0..1.25 м + кольцо рубки 1.25..2.35 м (48 кусков + шпилька) + верх 2.35..8 м
+		-- Новый режим 360° (The Forest): пень 0..1.30 м + кольцо рубки 1.30..2.20 м (24×6 = 144 куска + шпилька) + верх 2.20..8 м
 		local tplStump = treesFolder:FindFirstChild("trunk_stump_base")
 		if tplStump then
 			placeHero(tplStump, "trunk_stump_base", Vector3.new(0, 0, 0), 0, 1, treeRoot, false)
-			table.insert(placedLog, "trunk_stump_base (0..1.25 м)")
+			table.insert(placedLog, "trunk_stump_base (0..1.30 м)")
 		else
 			table.insert(missingLog, "trunk_stump_base")
 		end
 
 		local tplRing = treesFolder:FindFirstChild("trunk_chop_ring")
 		if tplRing then
-			placeHero(tplRing, "trunk_chop_ring", Vector3.new(0, 1.25, 0), 0, 1, treeRoot, false)
-			table.insert(placedLog, "trunk_chop_ring (12×4 + шпилька)")
+			placeHero(tplRing, "trunk_chop_ring", Vector3.new(0, 1.30, 0), 0, 1, treeRoot, false)
+			table.insert(placedLog, "trunk_chop_ring (24×6 + шпилька)")
 		else
 			table.insert(missingLog, "trunk_chop_ring")
 		end
 
 		local tplUpperTall = treesFolder:FindFirstChild("trunk_upper_tall")
 		if tplUpperTall then
-			placeHero(tplUpperTall, "trunk_upper_tall", Vector3.new(0, 2.35, 0), 0, 1, falling, false)
-			table.insert(placedLog, "trunk_upper_tall (2.35..8 м в FallingAssembly)")
+			placeHero(tplUpperTall, "trunk_upper_tall", Vector3.new(0, 2.20, 0), 0, 1, falling, false)
+			table.insert(placedLog, "trunk_upper_tall (2.20..8 м в FallingAssembly)")
 		else
 			table.insert(missingLog, "trunk_upper_tall")
 		end
@@ -290,9 +290,9 @@ local heroLayout = {
 	-- Лагерь лесоруба (точка отсчёта 12, 0, 7)
 	{ stem = "tent",            pos = Vector3.new(12.0, 0, 9.5),    yaw = 20,  top = false },
 	{ stem = "campfire",        pos = Vector3.new(12.0, 0, 5.5),    yaw = 0,   top = false },
-	{ stem = "stump_seat",      pos = Vector3.new(13.4, 0, 4.2),    yaw = 35,  top = false },
+	{ stem = "stump_seat",      pos = Vector3.new(13.8, 0, 5.2),    yaw = 35,  top = false },
 	{ stem = "workbench",       pos = Vector3.new(9.0, 0, 7.0),     yaw = -90, top = false },
-	{ stem = "woodpile",        pos = Vector3.new(15.0, 0, 7.2),    yaw = 90,  top = false },
+	{ stem = "woodpile",        pos = Vector3.new(15.0, 0, 7.6),    yaw = 90,  top = false },
 	-- Магазин (точка отсчёта -12, 0, 6)
 	{ stem = "merchant_stand",  pos = Vector3.new(-12.0, 0, 6.0),   yaw = 90,  top = false },
 	{ stem = "tool_stand",      pos = Vector3.new(-14.5, 0, 7.8),   yaw = 115, top = false },
@@ -303,11 +303,11 @@ local heroLayout = {
 	{ stem = "upgrade_pedestal", name = "upgrade_pedestal_1", pos = Vector3.new(-13.2, 0, 3.4), yaw = 0, top = false },
 	{ stem = "upgrade_pedestal", name = "upgrade_pedestal_2", pos = Vector3.new(-11.5, 0, 2.8), yaw = 0, top = false },
 	{ stem = "upgrade_pedestal", name = "upgrade_pedestal_3", pos = Vector3.new(-9.8,  0, 3.2), yaw = 0, top = false },
-	-- Эльфийские постройки (у лестницы и фонаря точка крепления наверху!)
-	{ stem = "elf_platform",    pos = Vector3.new(4.3, 14.0, 0),    yaw = 0,   top = false },
-	{ stem = "rope_ladder",     pos = Vector3.new(6.2, 13.9, 0),    yaw = 0,   top = true  },
-	{ stem = "hanging_lantern", pos = Vector3.new(-3.0, 17.0, 2.0), yaw = 0,   top = true  },
-	{ stem = "log_bridge",      pos = Vector3.new(9.0, 3.4, -8.0),  yaw = 0,   top = false },
+	-- Эльфийские постройки (вплотную к стволу и кроне; у лестницы и фонаря крепление наверху!)
+	{ stem = "elf_platform",    pos = Vector3.new(3.2, 13.6, 0),    yaw = 0,   top = false },
+	{ stem = "rope_ladder",     pos = Vector3.new(5.15, 14.2, 0),   yaw = 90,  top = true  },
+	{ stem = "hanging_lantern", pos = Vector3.new(-2.4, 19.2, 1.5), yaw = 0,   top = true  },
+	{ stem = "log_bridge",      pos = Vector3.new(9.0, 0.0, -8.0),  yaw = 0,   top = false },
 }
 
 local movedOriginals = {}
@@ -343,7 +343,7 @@ if heroFolder:FindFirstChild("merchant_stand") then
 	end
 end
 
--- 4. Сажаем гнома-колдуна на stump_seat (13.4, 0, 4.2) лицом к дереву
+-- 4. Сажаем гнома-колдуна на stump_seat (13.8, 0, 5.2) лицом к дереву
 -- (в wizard_sit.glb сиденье уже на высоте 0.44 м, а низ посоха ровно на Y=0!)
 local wizTpl = charsFolder:FindFirstChild("wizard_sit") or charsFolder:FindFirstChild("wizard_stand")
 if wizTpl then
@@ -351,7 +351,7 @@ if wizTpl then
 	if oldGnome then
 		oldGnome:Destroy()
 	end
-	local seatPos = Vector3.new(13.4, 0, 4.2)
+	local seatPos = Vector3.new(13.8, 0, 5.2)
 	local wiz = placeHero(wizTpl, "GnomeNPC", seatPos, 0, 1, heroFolder, false)
 	local posStuds = wiz:GetPivot().Position
 	wiz:PivotTo(CFrame.lookAt(posStuds, Vector3.new(0, posStuds.Y, 0)))

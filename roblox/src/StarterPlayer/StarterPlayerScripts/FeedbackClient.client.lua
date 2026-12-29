@@ -351,11 +351,12 @@ FeedbackRemote.OnClientEvent:Connect(function(kind: string, data: any)
 
 	elseif kind == "fell" then
 		playSound(Config.sounds.crack, 1.4, false)
-		triggerCameraShake(0.25, 0.18)
+		-- Камера начинает дрожать в начале падения гиганта и прекращает сразу после приземления
+		triggerCameraShake(Config.treeVisual.fallDurationSec, 0.16)
 
 	elseif kind == "fell_impact" then
 		playSound(Config.sounds.fall, 1.4, false)
-		triggerCameraShake(0.32, 0.28)
+		triggerCameraShake(0.45, 0.28)
 		spawnDustBurst(Vector3.new(0, 1.5, -18), 10, 12.0)
 
 	elseif kind == "sold" or kind == "bought" then
