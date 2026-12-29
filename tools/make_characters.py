@@ -2526,12 +2526,336 @@ def _add_beaver_body(
     )
 
 
+def _add_beaver_01_cute_v2(
+    m: MeshBuilder,
+    ft: FeatureTracker,
+) -> None:
+    """Build cute snowman-proportioned beaver_01 (v2) facing -Z with flat paddle tail in +Z.
+
+    Strict exact proportions:
+      - Head: sphere r = 0.17 m (Ø0.34 m), center y = 0.50 (0.33..0.67), 16 segments
+      - Body: sphere r = 0.155 m (Ø0.31 m), center y = 0.22 (0.065..0.375) — SMALLER than head
+      - Belly: flush squashed sphere Ø0.16 (#C0A183) at y = 0.22, z = -0.10, protruding <= 0.01 m
+      - Face (ONLY these elements — NO brows, NO mouth line, NO cheek rolls):
+          1) 2 sclera disks Ø0.085 (depth 0.02, #F5F0E4) at x = ±0.065, y = 0.55, z = -0.150
+          2) 2 pupils Ø0.045 (#2A2018) at center of sclera, z = -0.162, looking straight ahead,
+             each with catchlight glint Ø0.012 (#FFFFFF) in upper-left
+          3) 1 small dark triangular nose Ø0.035 (#2A2018) at y = 0.47, z = -0.170
+          4) 2 rectangular teeth 0.045 x 0.055 x 0.02 (#F5EFDC) at x = ±0.024, y = 0.385..0.440
+      - Ears: 2 small hemispheres Ø0.06 at x = ±0.10, y = 0.64
+      - Front paws: attached to body, raised toward -Z, mittens Ø0.07 at x = ±0.12, y = 0.30, z = -0.12
+      - Hind feet: 2 small feet Ø0.07 at x = ±0.09, y = 0.03 (grounded at y = 0)
+      - Tail: flat paddle 0.22 x 0.04 x 0.18 (#5E4630) on ground at y = 0.02 into +Z w/ 2 stripes
+    """
+    P = BEAVER_PAL
+
+    # --- 1) BODY: exact sphere r = 0.155 m (Ø0.310 m), center (0, 0.22, 0) ---
+    s_body = len(m.positions)
+    body_c: Vec3 = (0.0, 0.220, 0.0)
+    body_r = 0.155
+
+    def fur_shade(nx: float, ny: float, nz: float, iv: int, iu: int) -> ColorRGB:
+        if ny > 0.55:
+            return P["fur_mid"]
+        if ny < -0.55:
+            return P["fur_dark"]
+        return P["fur_main"]
+
+    add_ellipsoid(
+        m,
+        center=body_c,
+        radii=(body_r, body_r, body_r),
+        seg_u=16,
+        seg_v=12,
+        color=fur_shade,
+    )
+    ft.mark(m, "body", s_body)
+
+    # --- 2) BELLY: flush squashed sphere Ø0.16 (#C0A183) at y = 0.22, z = -0.10, protrude <= 0.01 m ---
+    # Front surface: -0.10 - 0.063 = -0.163 vs body front -0.155 -> protrudes 0.008 m <= 0.010 m!
+    s_belly = len(m.positions)
+    add_ellipsoid(
+        m,
+        center=(0.0, 0.220, -0.100),
+        radii=(0.080, 0.080, 0.063),
+        seg_u=12,
+        seg_v=8,
+        color=lambda nx, ny, nz, iv, iu: (
+            P["belly_hi"] if (nz < -0.55 and ny > 0.0) else (P["belly_shade"] if ny < -0.55 else P["belly_main"])
+        ),
+    )
+    ft.mark(m, "belly", s_belly)
+
+    # --- 3) HEAD: exact sphere r = 0.170 m (Ø0.340 m), center (0, 0.50, 0), 16 segments ---
+    s_head = len(m.positions)
+    head_c: Vec3 = (0.0, 0.500, 0.0)
+    head_r = 0.170
+    add_ellipsoid(
+        m,
+        center=head_c,
+        radii=(head_r, head_r, head_r),
+        seg_u=16,
+        seg_v=14,
+        color=fur_shade,
+    )
+    ft.mark(m, "head", s_head)
+
+    # --- 4) EARS: two small hemispheres Ø0.06 on crown at x = ±0.10, y = 0.64 ---
+    s_ears = len(m.positions)
+    for sx in (-1.0, 1.0):
+        add_ellipsoid(
+            m,
+            center=(sx * 0.100, 0.640, 0.000),
+            radii=(0.030, 0.030, 0.020),
+            seg_u=10,
+            seg_v=4,
+            color=lambda nx, ny, nz, iv, iu: P["ear_inner"] if nz < -0.35 else P["fur_dark"],
+            rz=-sx * 0.30,
+        )
+    ft.mark(m, "ears", s_ears)
+
+    # --- 5) FACE — ONLY THE SPECIFIED ELEMENTS (NO brows, NO mouth line, NO cheek rolls!) ---
+    # 5a) 2 Eyes (sclera): white squashed disks Ø0.085, depth 0.02, pressed to head at x=±0.065, y=0.55, z=-0.150
+    s_eyes_all = len(m.positions)
+    s_sclera = len(m.positions)
+    eye_rx = +0.24
+    eye_ry_mag = 0.36
+    for idx_s, sx in enumerate((-1.0, 1.0)):
+        s_one = len(m.positions)
+        add_ellipsoid(
+            m,
+            center=(sx * 0.065, 0.550, -0.150),
+            radii=(0.0425, 0.0425, 0.010),
+            seg_u=12,
+            seg_v=5,
+            color=lambda nx, ny, nz, iv, iu: P["sclera_shade"] if nz > 0.25 else P["sclera_main"],
+            rx=eye_rx,
+            ry=-sx * eye_ry_mag,
+        )
+        ft.mark(m, f"sclera_{idx_s}", s_one)
+    ft.mark(m, "sclera", s_sclera)
+
+    # 5b) 2 Pupils: Ø0.045 (#2A2018) centered in sclera at z = -0.162, looking strictly forward,
+    #     plus catchlight glint Ø0.012 (#FFFFFF) in upper-left of each pupil!
+    s_pupils = len(m.positions)
+    pupil_rx = +0.18
+    pupil_ry_mag = 0.24
+    for idx_p, sx in enumerate((-1.0, 1.0)):
+        s_one_p = len(m.positions)
+        p_center: Vec3 = (sx * 0.065, 0.550, -0.162)
+        p_ry = -sx * pupil_ry_mag
+        add_ellipsoid(
+            m,
+            center=p_center,
+            radii=(0.0225, 0.0225, 0.006),
+            seg_u=10,
+            seg_v=4,
+            color=P["dark_feature"],
+            rx=pupil_rx,
+            ry=p_ry,
+        )
+        ft.mark(m, f"pupil_{idx_p}", s_one_p)
+
+        # White catchlight glint Ø0.012 (#FFFFFF) in upper-left of pupil (when viewing -Z face: +X is left, +Y is up)
+        s_one_g = len(m.positions)
+        glint_local = (+0.0080, +0.0080, -0.0060)
+        glint_c = _xform_local(glint_local, p_center, rx=pupil_rx, ry=p_ry)
+        add_ellipsoid(
+            m,
+            center=glint_c,
+            radii=(0.006, 0.006, 0.0032),
+            seg_u=6,
+            seg_v=3,
+            color=P["eye_glint"],
+            rx=pupil_rx,
+            ry=p_ry,
+        )
+        ft.mark(m, f"glint_{idx_p}", s_one_g)
+        ft.mark(m, "glint", s_one_g)
+    ft.mark(m, "pupil", s_pupils)
+    ft.mark(m, "eyes", s_eyes_all)
+
+    # 5c) 1 Nose: small dark rounded-triangular nose Ø0.035 (#2A2018) at y = 0.47, z = -0.170
+    s_nose = len(m.positions)
+    _add_triangular_nose(
+        m,
+        center=(0.0, 0.470, -0.170),
+        width=0.035,
+        height=0.031,
+        depth=0.020,
+    )
+    ft.mark(m, "nose", s_nose)
+
+    # 5d) 2 Teeth: TWO rectangular boxes 0.045 x 0.055 x 0.020 (#F5EFDC) side-by-side at x = ±0.024,
+    #     top edge y = 0.440, bottom edge y = 0.385 (well above chin at y = 0.330!)
+    s_teeth = len(m.positions)
+    for idx_t, sx in enumerate((-1.0, 1.0)):
+        s_one_t = len(m.positions)
+        add_tapered_box(
+            m,
+            center=(sx * 0.024, 0.4125, -0.153),
+            size_bot=(0.045, 0.020),
+            size_top=(0.045, 0.020),
+            height=0.055,
+            color=P["tooth_main"],
+            top_color=P["tooth_shade"],
+            bot_color=P["tooth_hi"],
+        )
+        ft.mark(m, f"tooth_{idx_t}", s_one_t)
+    ft.mark(m, "teeth", s_teeth)
+
+    # --- 6) FRONT PAWS: attached solidly to body, raised toward -Z, mittens Ø0.07 at x=±0.12, y=0.30, z=-0.12 ---
+    s_fpaws = len(m.positions)
+    for sx in (-1.0, 1.0):
+        # Short stubby arm anchored deep inside the body sphere -> wrist at mitten back
+        arm_pts = [
+            (sx * 0.092, 0.252, -0.012),
+            (sx * 0.120, 0.278, -0.068),
+            (sx * 0.120, 0.296, -0.112),
+        ]
+        add_curved_tube(
+            m,
+            arm_pts,
+            [(0.038, 0.036), (0.032, 0.031), (0.027, 0.027)],
+            segments=7,
+            band_colors=[P["fur_main"], P["fur_mid"]],
+            cap_start=True,
+            cap_end=True,
+            cap_start_color=P["fur_dark"],
+            cap_end_color=P["fur_main"],
+            up_hint=(0.0, 1.0, 0.0),
+        )
+        # Mitten palm Ø0.07 (r = 0.035) at exact (x = ±0.12, y = 0.30, z = -0.12)
+        mit_c: Vec3 = (sx * 0.120, 0.300, -0.120)
+        add_ellipsoid(
+            m,
+            center=mit_c,
+            radii=(0.035, 0.032, 0.035),
+            seg_u=8,
+            seg_v=5,
+            color=lambda nx, ny, nz, iv, iu: P["paw_dark"] if ny < -0.35 else P["paw_main"],
+            rx=0.22,
+            ry=sx * 0.20,
+        )
+        # Cute small inner thumb bump on mitten
+        thumb_c = _xform_local((-sx * 0.024, +0.010, -0.008), mit_c, rx=0.22, ry=sx * 0.20)
+        add_ellipsoid(
+            m,
+            center=thumb_c,
+            radii=(0.013, 0.013, 0.016),
+            seg_u=6,
+            seg_v=3,
+            color=P["paw_dark"],
+            rx=0.22,
+            ry=sx * 0.20 - sx * 0.30,
+        )
+    ft.mark(m, "front_paws", s_fpaws)
+
+    # --- 7) HIND FEET: two small feet Ø0.07 at x = ±0.09, y = 0.03 (grounded flat at y = 0.000) ---
+    s_hfeet = len(m.positions)
+    for sx in (-1.0, 1.0):
+        # Soft plump rounded haunch/ankle tucked naturally under the round body (no thin pipe!)
+        add_ellipsoid(
+            m,
+            center=(sx * 0.082, 0.082, -0.006),
+            radii=(0.044, 0.056, 0.046),
+            seg_u=8,
+            seg_v=5,
+            color=lambda nx, ny, nz, iv, iu: P["fur_deep"] if ny < -0.35 else P["fur_dark"],
+            rz=-sx * 0.14,
+        )
+        # Small rounded foot Ø0.07 at x = ±0.09, y = 0.030 (bottom rests cleanly on y = 0.000)
+        add_ellipsoid(
+            m,
+            center=(sx * 0.090, 0.030, -0.022),
+            radii=(0.035, 0.030, 0.042),
+            seg_u=8,
+            seg_v=5,
+            color=lambda nx, ny, nz, iv, iu: P["paw_dark"] if ny < -0.25 else P["paw_main"],
+            ry=-sx * 0.18,
+            deform=lambda x, y, z: (x, max(-0.030, y), z),
+        )
+    ft.mark(m, "hind_feet", s_hfeet)
+
+    # --- 8) TAIL: flat paddle 0.22 x 0.04 x 0.18 (#5E4630), on ground at y = 0.02 into +Z, 2 stripes ---
+    # Smoothly sweeps down from lower back rump onto ground at y = 0.02 (zero vertical peg!), strictly z > 0.
+    s_tail = len(m.positions)
+    tail_z0 = 0.036
+    tail_len = 0.176
+    tail_w = 0.220
+    tail_h = 0.040
+    # Stations along t in [0, 1]: gentle organic drop from rump at t=0..0.24, then flat on ground y=0.02
+    # with 2 crisp dark transverse stripes at t = 0.45..0.51 and t = 0.72..0.78!
+    stations_spec: List[Tuple[float, bool]] = [
+        (0.00, False),  # tucked inside lower back of body sphere
+        (0.14, False),  # emerging smoothly downward from lower back
+        (0.28, False),  # resting flat on ground (y = 0.020)
+        (0.42, False),
+        (0.48, True),   # transverse stripe 1
+        (0.54, False),
+        (0.68, False),
+        (0.74, True),   # transverse stripe 2
+        (0.80, False),
+        (0.92, False),
+    ]
+    t_pts: List[Vec3] = []
+    t_rads: List[Tuple[float, float]] = []
+    t_stripe: List[bool] = []
+    for t, is_s in stations_spec:
+        tz = tail_z0 + tail_len * t
+        # Broad rounded flat beaver paddle reaching exact width 0.22 m around mid-paddle
+        w_prof = math.sin(math.pi * (0.14 + 0.76 * t)) ** 0.50
+        rw = (tail_w * 0.5) * max(0.36, w_prof)
+        rh = (tail_h * 0.5) * (0.86 if is_s else 1.00)
+        if t < 0.28:
+            u = t / 0.28
+            s_curve = u * u * (3.0 - 2.0 * u)
+            ty = _lerp(0.088, 0.020, s_curve)
+            rh = (tail_h * 0.5) * _lerp(1.15, 1.00, s_curve)
+            rw = _lerp(0.052, rw, s_curve)
+        else:
+            ty = 0.020
+        t_pts.append((0.0, ty, tz))
+        t_rads.append((rw, rh))
+        t_stripe.append(is_s)
+
+    t_tip: Vec3 = (0.0, 0.020, tail_z0 + tail_len)
+    t_segs = 10
+    t_seg_cols: List[List[ColorRGB]] = []
+    for b in range(len(t_pts) - 1):
+        sb = t_stripe[b] or t_stripe[b + 1]
+        row: List[ColorRGB] = []
+        for j in range(t_segs):
+            if sb:
+                row.append(P["tail_groove"])
+            else:
+                row.append(P["tail_light"] if j in (1, 2, 3) else (P["tail_dark"] if j >= 6 else P["tail_main"]))
+        t_seg_cols.append(row)
+
+    add_curved_tube(
+        m,
+        t_pts,
+        t_rads,
+        segments=t_segs,
+        band_colors=[P["tail_main"]],
+        per_segment_colors=t_seg_cols,
+        cap_start=True,
+        cap_end=False,
+        apex_end=t_tip,
+        cap_start_color=P["tail_dark"],
+        cap_end_color=P["tail_dark"],
+        up_hint=(0.0, 1.0, 0.0),
+    )
+    ft.mark(m, "tail", s_tail)
+
+
 def make_beaver_01() -> Tuple[MeshBuilder, FeatureTracker]:
-    """3) beaver_01 — Cartoon standing gnawing beaver, height 0.72 m (1800-2400 tris)."""
+    """3) beaver_01 — Cute snowman-proportioned cartoon beaver v2 (1800-2400 tris)."""
     m = MeshBuilder("Beaver01")
     ft = FeatureTracker()
-    _add_beaver_body(m, ft, "beaver_01")
-    _scale_to_height(m, 0.72)
+    _add_beaver_01_cute_v2(m, ft)
+    m.ground_to_zero(center_xz=True)
+    _recompute_flat_normals(m)
     return m, ft
 
 
@@ -2745,6 +3069,31 @@ def validate_character_mesh(
                 beaver_props_ok = False
         else:
             beaver_props_ok = False
+
+        # Strict v2 checks for beaver_01
+        if name == "beaver_01":
+            bb = ft.bounds_of(m, "body")
+            tb = ft.bounds_of(m, "teeth")
+            eb = ft.bounds_of(m, "eyes")
+            nb = ft.bounds_of(m, "nose")
+            tail_b = ft.bounds_of(m, "tail")
+            if hb is None or bb is None or tb is None or eb is None or nb is None or tail_b is None:
+                beaver_props_ok = False
+            else:
+                head_diam = hb[1][0] - hb[0][0]
+                body_diam = bb[1][0] - bb[0][0]
+                teeth_min_y = tb[0][1]
+                face_min_z = min(eb[0][2], nb[0][2], tb[0][2])
+                tail_min_z = tail_b[0][2]
+                face_tags = ("sclera_0", "sclera_1", "pupil_0", "pupil_1", "nose", "tooth_0", "tooth_1")
+                if not (
+                    head_diam > body_diam
+                    and teeth_min_y > 0.38
+                    and face_min_z >= -0.20
+                    and tail_min_z > 0.0
+                    and all(ft.bounds_of(m, t) is not None for t in face_tags)
+                ):
+                    beaver_props_ok = False
 
     ok = (
         signed_vol > 0.0
