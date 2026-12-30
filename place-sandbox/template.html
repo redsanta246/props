@@ -58,8 +58,22 @@
   }
   .cam-btn.active { background: var(--accent-bg); border-color: var(--accent-border); color: #dffbe9; }
 
+  .tod-strip {
+    pointer-events: auto;
+    display: inline-flex; align-self: flex-start; gap: 4px;
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 11px; padding: 3px; backdrop-filter: blur(8px);
+  }
+  .tod-btn {
+    border: 1px solid transparent; background: transparent; color: var(--muted);
+    border-radius: 8px; padding: 5px 10px; font-size: 11.5px; font-weight: 700; cursor: pointer;
+  }
+  .tod-btn.active[data-tod="dawn"] { background: rgba(226, 146, 86, 0.34); border-color: rgba(246, 180, 120, 0.65); color: #ffebd6; }
+  .tod-btn.active[data-tod="day"]  { background: rgba(88, 172, 232, 0.34); border-color: rgba(138, 206, 252, 0.65); color: #e6f5ff; }
+  .tod-btn.active[data-tod="night"]{ background: rgba(82, 108, 212, 0.42); border-color: rgba(136, 166, 255, 0.72); color: #e2eaff; }
+
   #banner {
-    position: fixed; top: calc(86px + var(--safe-top)); left: 50%; transform: translateX(-50%);
+    position: fixed; top: calc(122px + var(--safe-top)); left: 50%; transform: translateX(-50%);
     background: rgba(20, 42, 30, 0.92); border: 1px solid var(--accent-border);
     color: #dffbe9; padding: 6px 14px; border-radius: 12px; font-size: 12px; font-weight: 600;
     z-index: 12; display: none; text-align: center; max-width: 90vw;
@@ -187,6 +201,11 @@
     <button class="cam-btn" data-cam="elf">🧝 Деревня</button>
     <button class="cam-btn" data-cam="top">🗺 Карта</button>
   </div>
+  <div class="tod-strip" id="todStrip">
+    <button class="tod-btn active" data-tod="dawn">🌅 Рассвет</button>
+    <button class="tod-btn" data-tod="day">☀️ День</button>
+    <button class="tod-btn" data-tod="night">🌙 Ночь</button>
+  </div>
 </div>
 
 <div id="banner"></div>
@@ -225,7 +244,7 @@
     <div class="sheet-title">Добавить объект (⚡ сразу / 🌐 из сети)</div>
     <button class="close-btn" data-close="catalogSheet">Готово</button>
   </div>
-  <input id="catSearch" type="search" placeholder="Поиск модели (например: эльф, домик, мост, бобёр, фонарь)…">
+  <input id="catSearch" type="search" placeholder="Поиск модели (например: фонарь, прудик, кристалл, скамья, цветок)…">
   <div class="cat-strip" id="catTabs"></div>
   <div id="catList"></div>
 </div>
@@ -240,15 +259,14 @@
     <button class="ui" id="btnToggleForest">🌿 Скрыть/показать лес</button>
     <button class="ui" id="btnToggleZones">⭕ Зоны Roblox</button>
     <button class="ui" id="btnToggleGrid">⊞ Сетка 1 м</button>
-    <button class="ui" id="btnToggleDay">🌅 Закат / День</button>
+    <button class="ui" id="btnCycleTod">🌅 Рассвет → День → Ночь</button>
     <button class="ui danger" id="btnResetPlace">↺ Сбросить макет</button>
   </div>
   <div class="hint-box">
     <b>Как пользоваться с телефона:</b><br>
-    • 1 палец — крутить камеру; 2 пальца — зум и сдвиг по поляне.<br>
-    • Тап по любому объекту — выделить его (появится зелёное кольцо).<br>
-    • Нажми <b>«✋ Двигать»</b> и тапай по земле — объект мгновенно встанет туда.<br>
-    • 44 основные модели (дерево, лагерь, магазин, бесконечный лес и эльфийская деревня) вшиты прямо в файл — открывается мгновенно даже из Telegram! Остальные из 140 подгружаются с GitHub Pages.
+    • Наверху переключай время суток: <b>🌅 Рассвет</b>, <b>☀️ День</b> или <b>🌙 Ночь</b> — свет, небо, туман, свечение фонарей/кристаллов и светлячки перестроятся мгновенно.<br>
+    • 1 палец — крутить камеру; 2 пальца — зум и сдвиг по поляне. Тап по объекту — выделить и двигать.<br>
+    • 64 основные модели вшиты прямо в файл (открывается оффлайн за ~1 сек!), остальные из 146 — с GitHub Pages.
   </div>
 </div>
 
@@ -278,7 +296,7 @@
 (function () {
 'use strict';
 
-var STORAGE_KEY = 'giant_tree_place_layout_v2';
+var STORAGE_KEY = 'giant_tree_place_layout_v3';
 var REMOTE_BASE = 'https://redsanta246.github.io/props/';
 var IS_HTTP = (location.protocol === 'http:' || location.protocol === 'https:');
 var ASSET_BASE = IS_HTTP ? './' : REMOTE_BASE;
@@ -315,6 +333,17 @@ var RING1_BRIDGES = [
   [8, 7], // T8 <-> T7 (восток)
   [7, 6]  // T7 <-> T6 (юго-восток за лагерем)
 ];
+
+// Стволы, чьи светящиеся элементы (фонари, окна, костёр, кристаллы, светящиеся растения) динамически разгораются ночью!
+var GLOW_WARM_STEMS = {
+  campfire: true, elf_wrap_balcony: true, elf_house_tree: true, elf_watchtower_pod: true,
+  elf_rope_bridge: true, elf_lantern_bracket: true, elf_arch_gate: true,
+  elf_lamp_post: true, elf_signpost: true, firefly_jar_post: true, hanging_lantern: true
+};
+var GLOW_MAGIC_STEMS = {
+  glow_crystal_cluster: true, glow_flora_01: true, glow_flora_02: true, glow_flora_03: true,
+  mushroom_ring_01: true, mushroom_ring_02: true, mushroom_glow: true, upgrade_pedestal: true
+};
 
 function buildDefaultHeroLayout() {
   var list = [
@@ -359,7 +388,54 @@ function buildDefaultHeroLayout() {
 
     // 2 эльфийские арки-ворота на северной и южной лесных тропах (на земле Y=0)
     { stem: 'elf_arch_gate',    x: 0.0,  y: 0,    z: -21.5, yaw: 0,  scale: 1.05, label: 'Северная арка в лес' },
-    { stem: 'elf_arch_gate',    x: 0.0,  y: 0,    z:  21.5, yaw: 0,  scale: 1.05, label: 'Южная арка тропы' }
+    { stem: 'elf_arch_gate',    x: 0.0,  y: 0,    z:  21.5, yaw: 0,  scale: 1.05, label: 'Южная арка тропы' },
+
+    // Уютные детали живой поляны: фонарные столбы вдоль троп, указатель, банки светлячков, скамьи, прудики и кристаллы!
+    { stem: 'elf_lamp_post',    x:  5.9, y: 0, z:   6.3, yaw: -125, scale: 1.0, label: 'Фонарь тропы (лагерь)' },
+    { stem: 'elf_lamp_post',    x: -5.9, y: 0, z:   6.1, yaw:  125, scale: 1.0, label: 'Фонарь тропы (магазин)' },
+    { stem: 'elf_lamp_post',    x:  9.2, y: 0, z:  10.2, yaw:  -55, scale: 0.95, label: 'Фонарь у лагеря' },
+    { stem: 'elf_lamp_post',    x: -9.2, y: 0, z:   9.6, yaw:   60, scale: 0.95, label: 'Фонарь у магазина' },
+    { stem: 'elf_lamp_post',    x:  3.2, y: 0, z: -18.2, yaw: -105, scale: 1.0, label: 'Фонарь северной арки' },
+    { stem: 'elf_lamp_post',    x: -3.2, y: 0, z:  18.0, yaw:   75, scale: 1.0, label: 'Фонарь южной арки' },
+
+    { stem: 'elf_signpost',     x:  3.2, y: 0, z:   9.8, yaw:  -25, scale: 1.0, label: 'Указатель у спавна' },
+
+    { stem: 'firefly_jar_post', x: -3.2, y: 0, z: -12.8, yaw:   80, scale: 1.0 },
+    { stem: 'firefly_jar_post', x:  3.3, y: 0, z: -10.4, yaw:  -80, scale: 1.0 },
+    { stem: 'firefly_jar_post', x: 15.0, y: 0, z:   2.0, yaw: -115, scale: 1.0 },
+    { stem: 'firefly_jar_post', x:-15.0, y: 0, z:  -1.4, yaw:  110, scale: 1.0 },
+
+    { stem: 'mossy_stone_bench', x:  7.0, y: 0, z:  11.4, yaw:  -32, scale: 1.0 },
+    { stem: 'mossy_stone_bench', x: -7.2, y: 0, z:  11.2, yaw:   34, scale: 1.0 },
+
+    // Северо-западный лесной прудик с кувшинками, кристаллами, камышом и цветами
+    { stem: 'forest_pond_lily',     x: -11.5, y: 0, z: -12.2, yaw:  28, scale: 1.15, label: 'Лесной прудик (СЗ)' },
+    { stem: 'glow_crystal_cluster', x: -14.4, y: 0, z: -13.8, yaw:  42, scale: 1.10 },
+    { stem: 'reeds_01',             x:  -9.0, y: 0, z: -13.4, yaw:  15, scale: 1.15 },
+    { stem: 'reeds_01',             x: -13.6, y: 0, z: -10.0, yaw: 140, scale: 1.05 },
+    { stem: 'glow_flora_01',        x: -10.2, y: 0, z:  -9.8, yaw:  20, scale: 1.10 },
+    { stem: 'flower_patch_02',      x:  -8.4, y: 0, z: -11.4, yaw:  55, scale: 1.25 },
+    { stem: 'fern_02',              x: -14.0, y: 0, z: -11.4, yaw:  90, scale: 1.15 },
+
+    // Северо-восточный лесной прудик с кувшинками, скамейкой и кристаллами
+    { stem: 'forest_pond_lily',     x:  12.6, y: 0, z: -10.6, yaw: -35, scale: 1.08, label: 'Лесной прудик (СВ)' },
+    { stem: 'glow_crystal_cluster', x:  15.2, y: 0, z: -11.8, yaw: -48, scale: 1.05 },
+    { stem: 'mossy_stone_bench',    x:   9.8, y: 0, z:  -8.4, yaw: -142, scale: 0.95 },
+    { stem: 'reeds_01',             x:  14.8, y: 0, z:  -8.8, yaw: -20, scale: 1.10 },
+    { stem: 'glow_flora_02',        x:  10.8, y: 0, z: -12.6, yaw:  70, scale: 1.10 },
+    { stem: 'flower_patch_03',      x:  12.4, y: 0, z:  -7.8, yaw:  15, scale: 1.20 },
+    { stem: 'berry_bush_02',        x:  15.4, y: 0, z:  -6.8, yaw: 110, scale: 1.05 },
+
+    // Дополнительные светящиеся кристаллы по краю поляны (запад / восток)
+    { stem: 'glow_crystal_cluster', x: -16.8, y: 0, z:  12.2, yaw:  65, scale: 0.95 },
+    { stem: 'glow_crystal_cluster', x:  16.8, y: 0, z:  13.2, yaw: -65, scale: 0.95 },
+
+    // Каменные дорожки-ступеньки вдоль тропинок
+    { stem: 'stepping_stones_01',   x:   0.0, y: 0, z:  -9.8, yaw:   5, scale: 1.05 },
+    { stem: 'stepping_stones_01',   x:   0.0, y: 0, z: -15.6, yaw:  -8, scale: 1.05 },
+    { stem: 'stepping_stones_01',   x:   5.8, y: 0, z:   3.4, yaw:  58, scale: 0.95 },
+    { stem: 'stepping_stones_01',   x:  -6.0, y: 0, z:   3.0, yaw: -62, scale: 0.95 },
+    { stem: 'stepping_stones_01',   x:   0.0, y: 0, z:  15.6, yaw:  12, scale: 1.00 }
   ];
 
   // Сборка Кольца 1: 10 великанов + обхватные балконы (Y=11.8) + домики/беседки + винтовые лестницы + фонари
@@ -385,7 +461,6 @@ function buildDefaultHeroLayout() {
     }
 
     if (t.building === 'elf_house_tree') {
-      // Домик стоит всей подошвой (2.15×1.99 м) на деревянном настиле террасы, задней стеной к коре!
       var hr = 2.48;
       list.push({
         stem: 'elf_house_tree',
@@ -394,7 +469,6 @@ function buildDefaultHeroLayout() {
         label: 'Эльфийский домик ' + t.id
       });
     } else if (t.building === 'elf_watchtower_pod') {
-      // 6-колонная беседка стоит всеми опорами на настиле террасы!
       var wr = 2.45;
       list.push({
         stem: 'elf_watchtower_pod',
@@ -405,7 +479,6 @@ function buildDefaultHeroLayout() {
     }
 
     if (t.stairYaw !== null) {
-      // Винтовая лестница от каменной ступени на земле Y=0 ровно до балкона Y=11.8!
       list.push({
         stem: 'elf_spiral_stair', x: t.x, y: 0, z: t.z,
         yaw: t.stairYaw, scale: round2(BALCONY_Y / 12.0),
@@ -414,7 +487,6 @@ function buildDefaultHeroLayout() {
     }
 
     if (t.lantern) {
-      // Фонарь на кронштейне, вбитом прямо в кору на высоте 4.8 м лицом к поляне
       list.push({
         stem: 'elf_lantern_bracket',
         x: round2(t.x + ux * t.rTrunk), y: 4.8, z: round2(t.z + uz * t.rTrunk),
@@ -452,17 +524,19 @@ function buildDefaultHeroLayout() {
 var DEFAULT_HERO_LAYOUT = buildDefaultHeroLayout();
 
 var EXCLUSION_ZONES = [
-  { name: 'Гигантское дерево', x: 0,   z: 0,     r: 8.5, color: 0xe6a84c },
-  { name: 'Лагерь',            x: 12,  z: 7,     r: 7.2, color: 0x56c785 },
-  { name: 'Магазин',           x: -12, z: 6,     r: 7.2, color: 0x67b0e8 },
-  { name: 'Спавн игрока',      x: 0,   z: 11,    r: 4.5, color: 0xe07070 },
-  { name: 'Северная арка',     x: 0,   z: -21.5, r: 4.5, color: 0xc292e8 },
-  { name: 'Южная арка',        x: 0,   z:  21.5, r: 4.5, color: 0xc292e8 }
+  { name: 'Гигантское дерево', x: 0,     z: 0,     r: 7.4, color: 0xe6a84c },
+  { name: 'Лагерь',            x: 12,    z: 7,     r: 6.2, color: 0x56c785 },
+  { name: 'Магазин',           x: -12,   z: 6,     r: 6.2, color: 0x67b0e8 },
+  { name: 'Спавн игрока',      x: 0,     z: 11,    r: 4.0, color: 0xe07070 },
+  { name: 'Северная арка',     x: 0,     z: -21.5, r: 4.2, color: 0xc292e8 },
+  { name: 'Южная арка',        x: 0,     z:  21.5, r: 4.2, color: 0xc292e8 },
+  { name: 'Пруд СЗ',           x: -11.5, z: -12.2, r: 4.2, color: 0x58c7e0 },
+  { name: 'Пруд СВ',           x:  12.6, z: -10.6, r: 4.0, color: 0x58c7e0 }
 ];
 
 var CAM_PRESETS = {
-  overview: { tx: 0,    ty: 7.5,  tz: -4,    dist: 26,   yaw: 0.14,  pitch: 0.25 },
-  spawn:    { tx: -0.6, ty: 7.4,  tz: -4,    dist: 20.5, yaw: 0.16,  pitch: -0.25, eyeAt: [2.8, 2.2, 16.5] },
+  overview: { tx: 0,    ty: 7.2,  tz: -4,    dist: 26,   yaw: 0.14,  pitch: 0.25 },
+  spawn:    { tx: -0.6, ty: 6.8,  tz: -4,    dist: 20.5, yaw: 0.16,  pitch: -0.22, eyeAt: [2.8, 2.2, 16.5] },
   tree:     { tx: 0,    ty: 6.5,  tz: 0,     dist: 17,   yaw: 0.38,  pitch: 0.16 },
   camp:     { tx: 12.2, ty: 1.4,  tz: 6.4,   dist: 11,   yaw: -0.55, pitch: 0.24 },
   shop:     { tx: -12,  ty: 1.4,  tz: 5.6,   dist: 11.5, yaw: 0.85,  pitch: 0.24 },
@@ -470,18 +544,26 @@ var CAM_PRESETS = {
   top:      { tx: 0,    ty: 0,    tz: 0,     dist: 76,   yaw: 0.0,   pitch: 1.48 }
 };
 
-// Подлесок на земле (строго вне поляны, троп и стволов великанов!)
+// Густой живой подлесок прямо в видимой зоне поляны и Кольца 1 (135 растений без лишних скрытых draw-calls!)
 var FOREST_POOL = [
-  { stems: ['tree_young_01', 'tree_young_02'], count: 14, rMin: 21, rMax: 44, sc: [0.95, 1.45] },
-  { stems: ['boulder_mossy', 'rock_outcrop_01'], count: 12, rMin: 16, rMax: 42, sc: [0.9, 1.4] },
-  { stems: ['fallen_log_mossy_01', 'stump_hollow_01'], count: 8, rMin: 17, rMax: 38, sc: [0.95, 1.25] },
-  { stems: ['bush', 'berry_bush_01'], count: 16, rMin: 15, rMax: 40, sc: [0.9, 1.35] },
-  { stems: ['fern', 'grass_tuft', 'flower_patch'], count: 22, rMin: 11, rMax: 34, sc: [0.95, 1.35] },
-  { stems: ['mushroom_ring_01', 'glow_flora_01'], count: 12, rMin: 13, rMax: 36, sc: [0.9, 1.25] }
+  { stems: ['tree_young_01', 'tree_young_02'],                     count: 10, rMin: 18,  rMax: 34, sc: [0.95, 1.45] },
+  { stems: ['boulder_mossy', 'rock_outcrop_01'],                   count: 10, rMin: 14,  rMax: 32, sc: [0.85, 1.35] },
+  { stems: ['rock_small_02', 'rock_small_03'],                     count: 14, rMin: 8.2, rMax: 28, sc: [0.85, 1.35] },
+  { stems: ['fallen_log_mossy_01', 'stump_hollow_01', 'dead_branch_02'], count: 10, rMin: 12, rMax: 30, sc: [0.90, 1.25] },
+  { stems: ['bush', 'bush_02', 'berry_bush_01', 'berry_bush_02'],  count: 20, rMin: 9.5, rMax: 31, sc: [0.90, 1.35] },
+  { stems: ['fern', 'fern_02'],                                    count: 20, rMin: 7.8, rMax: 29, sc: [0.95, 1.40] },
+  { stems: ['grass_tuft', 'grass_tuft_02', 'leaves_pile_02'],      count: 22, rMin: 7.6, rMax: 27, sc: [0.95, 1.45] },
+  { stems: ['flower_patch', 'flower_patch_02', 'flower_patch_03'], count: 18, rMin: 7.8, rMax: 26, sc: [1.00, 1.45] },
+  { stems: ['mushroom_cluster_02', 'mushroom_ring_01'],            count: 12, rMin: 8.5, rMax: 28, sc: [0.90, 1.30] },
+  { stems: ['glow_flora_01', 'glow_flora_02'],                     count: 14, rMin: 8.2, rMax: 28, sc: [0.95, 1.35] }
 ];
 
 var renderer, scene, camera, clock, canvas;
-var sunLight, hemiLight, fireLight, lanternLight;
+var sunLight, hemiLight, rimLight, fireLight, heroLanternLight;
+var villageLights = [], magicLights = [];
+var skyDome, skyCanvas, skyCtx, skyTex, starField, sunOrb, moonOrb;
+var firefliesPoints, firefliesBase = [];
+var warmGlowMat, magicGlowMat, warmHaloMat, magicHaloMat;
 var gridHelper, zonesGroup, spawnMarker, selectionRing;
 var placedGroup, forestGroup;
 var manifest = null;
@@ -493,14 +575,14 @@ var nextId = 1;
 var selectedItem = null;
 var moveMode = false;
 var forestVisible = true;
-var sunsetMode = true;
+var timeOfDay = 'dawn'; // 'dawn' | 'day' | 'night'
 var exportTab = 'lua';
 var includeForestInExport = false;
 var forestSeed = 42;
 
-var camTarget = new THREE.Vector3(0, 7.5, -4);
+var camTarget = new THREE.Vector3(0, 7.2, -4);
 var camDist = 26, camYaw = 0.14, camPitch = 0.25;
-var camGoal = { tx: 0, ty: 7.5, tz: -4, dist: 26, yaw: 0.14, pitch: 0.25 };
+var camGoal = { tx: 0, ty: 7.2, tz: -4, dist: 26, yaw: 0.14, pitch: 0.25 };
 var povMode = false;
 var pointers = {}, dragMoved = false, pinchStart = 0, pinchDist0 = 0;
 
@@ -532,6 +614,34 @@ function gunzip(bytes) {
   return new Response(stream).arrayBuffer();
 }
 
+function makeRadialTexture(c0, c1, c2) {
+  var c = document.createElement('canvas');
+  c.width = 64; c.height = 64;
+  var ctx = c.getContext('2d');
+  var g = ctx.createRadialGradient(32, 32, 2, 32, 32, 31);
+  g.addColorStop(0.0, c0);
+  g.addColorStop(0.35, c1);
+  g.addColorStop(1.0, c2);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+  var tex = new THREE.CanvasTexture(c);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function initGlowMaterials() {
+  warmGlowMat = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0xffeed0 });
+  magicGlowMat = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0xd8fff8 });
+  warmHaloMat = new THREE.SpriteMaterial({
+    map: makeRadialTexture('rgba(255,235,165,0.95)', 'rgba(255,175,68,0.42)', 'rgba(255,140,30,0)'),
+    blending: THREE.AdditiveBlending, transparent: true, opacity: 0.28, depthWrite: false
+  });
+  magicHaloMat = new THREE.SpriteMaterial({
+    map: makeRadialTexture('rgba(160,255,240,0.95)', 'rgba(72,225,205,0.38)', 'rgba(30,170,180,0)'),
+    blending: THREE.AdditiveBlending, transparent: true, opacity: 0.20, depthWrite: false
+  });
+}
+
 function showBanner(msg, autoHideMs) {
   if (!elBanner) return;
   if (!msg) { elBanner.classList.remove('show'); return; }
@@ -549,13 +659,137 @@ function updateStats() {
   elStats.textContent = 'Объекты: ' + placedItems.length + ' · Лес: ' + fCount;
 }
 
+// Авто-выделение светящихся граней (фонари, окна домиков, костёр, кристаллы, светящиеся растения) для Рассвета/Дня/Ночи!
+function enhanceGlowTemplate(root, stem) {
+  var wantWarm = !!GLOW_WARM_STEMS[stem];
+  var wantMagic = !!GLOW_MAGIC_STEMS[stem];
+  if (!wantWarm && !wantMagic) return;
+
+  var additions = [];
+  root.traverse(function (o) {
+    if (!o.isMesh || !o.geometry) return;
+    var geo = o.geometry;
+    var pos = geo.getAttribute('position');
+    var col = geo.getAttribute('color');
+    if (!pos || !col) return;
+    var idx = geo.getIndex();
+    var triCount = idx ? Math.floor(idx.count / 3) : Math.floor(pos.count / 3);
+    var baseIdx = [];
+    var warmIdx = [];
+    var magicIdx = [];
+    var warmPts = [];
+    var magicPts = [];
+
+    for (var t = 0; t < triCount; t++) {
+      var i0 = idx ? idx.getX(t * 3) : t * 3;
+      var i1 = idx ? idx.getX(t * 3 + 1) : t * 3 + 1;
+      var i2 = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
+      var r = (col.getX(i0) + col.getX(i1) + col.getX(i2)) / 3;
+      var g = (col.getY(i0) + col.getY(i1) + col.getY(i2)) / 3;
+      var b = (col.getZ(i0) + col.getZ(i1) + col.getZ(i2)) / 3;
+
+      var isWarm = wantWarm && (r > 0.74 && g > 0.36 && b < 0.52 && (r - b) > 0.44);
+      var isMagic = wantMagic && (
+        (g > 0.55 && b > 0.42 && r < 0.50) ||
+        (r > 0.48 && b > 0.48 && g < 0.45) ||
+        (r > 0.75 && g > 0.65 && b < 0.40)
+      );
+
+      if (isWarm) {
+        warmIdx.push(i0, i1, i2);
+        warmPts.push([
+          (pos.getX(i0) + pos.getX(i1) + pos.getX(i2)) / 3,
+          (pos.getY(i0) + pos.getY(i1) + pos.getY(i2)) / 3,
+          (pos.getZ(i0) + pos.getZ(i1) + pos.getZ(i2)) / 3
+        ]);
+      } else if (isMagic) {
+        magicIdx.push(i0, i1, i2);
+        magicPts.push([
+          (pos.getX(i0) + pos.getX(i1) + pos.getX(i2)) / 3,
+          (pos.getY(i0) + pos.getY(i1) + pos.getY(i2)) / 3,
+          (pos.getZ(i0) + pos.getZ(i1) + pos.getZ(i2)) / 3
+        ]);
+      } else {
+        baseIdx.push(i0, i1, i2);
+      }
+    }
+
+    if (!warmIdx.length && !magicIdx.length) return;
+
+    function cloneSubGeo(indicesArr) {
+      var g2 = new THREE.BufferGeometry();
+      g2.setAttribute('position', pos);
+      g2.setAttribute('color', col);
+      if (geo.getAttribute('normal')) g2.setAttribute('normal', geo.getAttribute('normal'));
+      g2.setIndex(indicesArr);
+      return g2;
+    }
+
+    if (baseIdx.length) {
+      o.geometry = cloneSubGeo(baseIdx);
+    } else {
+      o.visible = false;
+    }
+
+    function addHaloClusters(pts, mat, scale, maxClusters) {
+      if (!pts.length) return;
+      // Группируем светящиеся грани в компактные центры (например, 4 фонаря на террасе или 2 на арке)
+      var clusters = [];
+      for (var p = 0; p < pts.length; p++) {
+        var pt = pts[p];
+        var placed = false;
+        for (var c = 0; c < clusters.length; c++) {
+          var cl = clusters[c];
+          var d = Math.hypot(pt[0] - cl.x / cl.n, pt[1] - cl.y / cl.n, pt[2] - cl.z / cl.n);
+          if (d < 1.35) {
+            cl.x += pt[0]; cl.y += pt[1]; cl.z += pt[2]; cl.n++;
+            placed = true;
+            break;
+          }
+        }
+        if (!placed && clusters.length < maxClusters) {
+          clusters.push({ x: pt[0], y: pt[1], z: pt[2], n: 1 });
+        }
+      }
+      clusters.forEach(function (cl) {
+        var sp = new THREE.Sprite(mat);
+        sp.position.set(cl.x / cl.n, cl.y / cl.n, cl.z / cl.n);
+        sp.scale.setScalar(scale);
+        sp.raycast = function () {}; // не мешает тапу по 3D-модели!
+        additions.push({ parent: o.parent || root, obj: sp });
+      });
+    }
+
+    if (warmIdx.length) {
+      var wm = new THREE.Mesh(cloneSubGeo(warmIdx), warmGlowMat);
+      wm.position.copy(o.position);
+      wm.rotation.copy(o.rotation);
+      wm.scale.copy(o.scale);
+      additions.push({ parent: o.parent || root, obj: wm });
+      var hScale = (stem === 'campfire') ? 2.4 : (stem === 'elf_house_tree' ? 2.2 : 1.35);
+      addHaloClusters(warmPts, warmHaloMat, hScale, stem === 'elf_wrap_balcony' ? 4 : 3);
+    }
+    if (magicIdx.length) {
+      var mm = new THREE.Mesh(cloneSubGeo(magicIdx), magicGlowMat);
+      mm.position.copy(o.position);
+      mm.rotation.copy(o.rotation);
+      mm.scale.copy(o.scale);
+      additions.push({ parent: o.parent || root, obj: mm });
+      addHaloClusters(magicPts, magicHaloMat, stem === 'glow_crystal_cluster' ? 2.3 : 1.15, 2);
+    }
+  });
+
+  additions.forEach(function (a) { a.parent.add(a.obj); });
+}
+
 // Гибридный загрузчик: сначала мгновенно из встроенного base64+gzip, иначе из сети!
 var gltfLoader = null;
-function finalizeTemplate(root) {
+function finalizeTemplate(root, stem) {
   var box = new THREE.Box3().setFromObject(root);
   root.userData.minY = isFinite(box.min.y) ? box.min.y : 0;
   root.userData.maxY = isFinite(box.max.y) ? box.max.y : 1;
   root.userData.radius = Math.max(0.45, Math.hypot(box.max.x - box.min.x, box.max.z - box.min.z) * 0.5);
+  enhanceGlowTemplate(root, stem);
   return root;
 }
 
@@ -565,7 +799,7 @@ function loadModelTemplate(stem) {
     glbCache[stem] = gunzip(b64ToBytes(BUNDLED[stem])).then(function (buf) {
       return new Promise(function (resolve, reject) {
         new THREE.GLTFLoader().parse(buf, '', function (gltf) {
-          resolve(finalizeTemplate(gltf.scene));
+          resolve(finalizeTemplate(gltf.scene, stem));
         }, reject);
       });
     });
@@ -576,12 +810,205 @@ function loadModelTemplate(stem) {
   var url = ASSET_BASE + item.file;
   glbCache[stem] = new Promise(function (resolve, reject) {
     gltfLoader.load(url, function (gltf) {
-      resolve(finalizeTemplate(gltf.scene));
+      resolve(finalizeTemplate(gltf.scene, stem));
     }, undefined, function () {
       reject(new Error('Не удалось скачать ' + stem + ' (нужен интернет)'));
     });
   });
   return glbCache[stem];
+}
+
+function buildSkyAndParticles() {
+  // 1) Процедурный купол неба с плавным вертикальным градиентом (Рассвет / День / Ночь)
+  skyCanvas = document.createElement('canvas');
+  skyCanvas.width = 4; skyCanvas.height = 128;
+  skyCtx = skyCanvas.getContext('2d');
+  skyTex = new THREE.CanvasTexture(skyCanvas);
+  skyDome = new THREE.Mesh(
+    new THREE.SphereGeometry(240, 24, 16),
+    new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false, depthWrite: false })
+  );
+  scene.add(skyDome);
+
+  // 2) Звёздное небо (380 звёзд на верхней полусфере — загорается ночью!)
+  var starPos = new Float32Array(380 * 3);
+  var sRng = mulberry32(777);
+  for (var s = 0; s < 380; s++) {
+    var th = sRng() * Math.PI * 2;
+    var phi = 0.14 + sRng() * 1.25;
+    var sr = 215;
+    starPos[s * 3]     = sr * Math.cos(phi) * Math.sin(th);
+    starPos[s * 3 + 1] = sr * Math.sin(phi);
+    starPos[s * 3 + 2] = sr * Math.cos(phi) * Math.cos(th);
+  }
+  var starGeo = new THREE.BufferGeometry();
+  starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+  starField = new THREE.Points(
+    starGeo,
+    new THREE.PointsMaterial({ color: 0xeaf2ff, size: 2.1, sizeAttenuation: true, transparent: true, opacity: 0.0, fog: false, depthWrite: false })
+  );
+  scene.add(starField);
+
+  // 3) Солнце (Рассвет / День) и Луна (Ночь) с мягким сиянием
+  sunOrb = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: makeRadialTexture('rgba(255,252,225,1)', 'rgba(255,205,120,0.55)', 'rgba(255,155,60,0)'),
+    blending: THREE.AdditiveBlending, transparent: true, fog: false, depthWrite: false
+  }));
+  sunOrb.scale.set(46, 46, 1);
+  scene.add(sunOrb);
+
+  moonOrb = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: makeRadialTexture('rgba(248,252,255,1)', 'rgba(175,212,255,0.52)', 'rgba(95,140,220,0)'),
+    blending: THREE.AdditiveBlending, transparent: true, fog: false, depthWrite: false
+  }));
+  moonOrb.scale.set(34, 34, 1);
+  moonOrb.position.set(-68, 86, -110);
+  scene.add(moonOrb);
+
+  // 4) Живые светлячки / утренние пылинки (150 анимированных частиц по поляне, прудикам и кронам!)
+  var nFF = 150;
+  var ffPos = new Float32Array(nFF * 3);
+  var ffCol = new Float32Array(nFF * 3);
+  var fRng = mulberry32(909);
+  for (var f = 0; f < nFF; f++) {
+    var ang = fRng() * Math.PI * 2;
+    var rad = 3.5 + Math.sqrt(fRng()) * 27.0;
+    var fx = Math.cos(ang) * rad;
+    var fz = Math.sin(ang) * rad;
+    var fy = (f % 4 === 0) ? (9.0 + fRng() * 7.0) : (0.6 + fRng() * 4.2);
+    ffPos[f * 3] = fx; ffPos[f * 3 + 1] = fy; ffPos[f * 3 + 2] = fz;
+    firefliesBase.push({ x: fx, y: fy, z: fz, ph: fRng() * Math.PI * 2, sp: 0.7 + fRng() * 1.1, amp: 0.35 + fRng() * 0.55 });
+    var isCyan = (f % 5 === 0);
+    ffCol[f * 3]     = isCyan ? 0.45 : 1.00;
+    ffCol[f * 3 + 1] = isCyan ? 1.00 : 0.88;
+    ffCol[f * 3 + 2] = isCyan ? 0.92 : 0.42;
+  }
+  var ffGeo = new THREE.BufferGeometry();
+  ffGeo.setAttribute('position', new THREE.BufferAttribute(ffPos, 3));
+  ffGeo.setAttribute('color', new THREE.BufferAttribute(ffCol, 3));
+  firefliesPoints = new THREE.Points(
+    ffGeo,
+    new THREE.PointsMaterial({
+      map: makeRadialTexture('rgba(255,255,255,1)', 'rgba(255,245,190,0.65)', 'rgba(255,220,120,0)'),
+      size: 0.72, vertexColors: true, transparent: true, opacity: 0.7,
+      blending: THREE.AdditiveBlending, depthWrite: false
+    })
+  );
+  scene.add(firefliesPoints);
+}
+
+function paintSkyGradient(topHex, midHex, botHex) {
+  var g = skyCtx.createLinearGradient(0, 0, 0, 128);
+  g.addColorStop(0.0, topHex);
+  g.addColorStop(0.45, midHex);
+  g.addColorStop(0.62, botHex);
+  g.addColorStop(1.0, botHex);
+  skyCtx.fillStyle = g;
+  skyCtx.fillRect(0, 0, 4, 128);
+  skyTex.needsUpdate = true;
+}
+
+function setTimeOfDay(mode) {
+  if (mode !== 'dawn' && mode !== 'day' && mode !== 'night') mode = 'dawn';
+  timeOfDay = mode;
+
+  // Обновляем активную кнопку в верхней панели
+  var strip = document.getElementById('todStrip');
+  if (strip) {
+    Array.prototype.forEach.call(strip.children, function (b) {
+      b.classList.toggle('active', b.dataset.tod === mode);
+    });
+  }
+
+  if (mode === 'dawn') {
+    paintSkyGradient('#425e94', '#db846c', '#f3bb82');
+    scene.background = new THREE.Color(0xdc9674);
+    scene.fog = new THREE.Fog(0xdc9674, 32, 94);
+    hemiLight.color.setHex(0xffcfb0);
+    hemiLight.groundColor.setHex(0x283f26);
+    hemiLight.intensity = 0.92;
+    sunLight.color.setHex(0xffad6c);
+    sunLight.intensity = 1.18;
+    sunLight.position.set(54, 18, 24);
+    rimLight.color.setHex(0x7a96d4);
+    rimLight.intensity = 0.38;
+
+    sunOrb.visible = true;
+    sunOrb.position.set(135, 34, -85);
+    sunOrb.scale.set(54, 54, 1);
+    moonOrb.visible = false;
+    starField.material.opacity = 0.0;
+
+    warmGlowMat.color.setHex(0xffe6b8);
+    magicGlowMat.color.setHex(0x9beee2);
+    warmHaloMat.opacity = 0.30;
+    magicHaloMat.opacity = 0.22;
+
+    villageLights.forEach(function (l) { l.intensity = l.userData.dawnI; });
+    magicLights.forEach(function (l) { l.intensity = 0.45; });
+
+    firefliesPoints.material.opacity = 0.42;
+    firefliesPoints.material.size = 0.36;
+  } else if (mode === 'day') {
+    paintSkyGradient('#3a86d4', '#79beef', '#c6e4f2');
+    scene.background = new THREE.Color(0xa6cfe4);
+    scene.fog = new THREE.Fog(0xa6cfe4, 44, 124);
+    hemiLight.color.setHex(0xe8f6ff);
+    hemiLight.groundColor.setHex(0x3a5d2f);
+    hemiLight.intensity = 1.08;
+    sunLight.color.setHex(0xfff5dc);
+    sunLight.intensity = 1.18;
+    sunLight.position.set(32, 56, 24);
+    rimLight.color.setHex(0x9bc8f0);
+    rimLight.intensity = 0.32;
+
+    sunOrb.visible = true;
+    sunOrb.position.set(60, 140, -60);
+    sunOrb.scale.set(40, 40, 1);
+    moonOrb.visible = false;
+    starField.material.opacity = 0.0;
+
+    // Днём фонари и окна спокойные, естественные, без неонового пересвета
+    warmGlowMat.color.setHex(0xbfa06c);
+    magicGlowMat.color.setHex(0x7ac7bd);
+    warmHaloMat.opacity = 0.0;
+    magicHaloMat.opacity = 0.0;
+
+    villageLights.forEach(function (l) { l.intensity = l.userData.dayI; });
+    magicLights.forEach(function (l) { l.intensity = 0.08; });
+
+    firefliesPoints.material.opacity = 0.26;
+    firefliesPoints.material.size = 0.26;
+  } else {
+    // 🌙 НОЧЬ — глубокий лунный сине-изумрудный лес, звёздное небо, тёплые островки света у фонарей, костра и кристаллов!
+    paintSkyGradient('#050a19', '#0c1835', '#17294b');
+    scene.background = new THREE.Color(0x0f1c33);
+    scene.fog = new THREE.Fog(0x0f1c33, 24, 82);
+    hemiLight.color.setHex(0x213966);
+    hemiLight.groundColor.setHex(0x0b1718);
+    hemiLight.intensity = 0.46;
+    sunLight.color.setHex(0x6d98dc);
+    sunLight.intensity = 0.50;
+    sunLight.position.set(-34, 42, -32);
+    rimLight.color.setHex(0x2d5e7a);
+    rimLight.intensity = 0.28;
+
+    sunOrb.visible = false;
+    moonOrb.visible = true;
+    starField.material.opacity = 0.94;
+
+    // Ночью все фонари, окна домиков, банки светлячков, костёр и кристаллы сияют ярким контрастом!
+    warmGlowMat.color.setHex(0xffffff);
+    magicGlowMat.color.setHex(0xffffff);
+    warmHaloMat.opacity = 0.72;
+    magicHaloMat.opacity = 0.60;
+
+    villageLights.forEach(function (l) { l.intensity = l.userData.nightI; });
+    magicLights.forEach(function (l) { l.intensity = 0.65; });
+
+    firefliesPoints.material.opacity = 0.95;
+    firefliesPoints.material.size = 0.66;
+  }
 }
 
 function init() {
@@ -593,59 +1020,86 @@ function init() {
   elSelCoords = document.getElementById('selCoords');
 
   gltfLoader = new THREE.GLTFLoader();
+  initGlowMaterials();
 
   renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(window.innerWidth, window.innerHeight, false);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.02;
 
   scene = new THREE.Scene();
   camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.15, 360);
   clock = new THREE.Clock();
 
-  hemiLight = new THREE.HemisphereLight(0xffdfb8, 0x324a2b, 1.05);
+  hemiLight = new THREE.HemisphereLight(0xffcfb0, 0x283f26, 0.92);
   scene.add(hemiLight);
-  sunLight = new THREE.DirectionalLight(0xffcf92, 1.18);
-  sunLight.position.set(42, 26, 28);
+  sunLight = new THREE.DirectionalLight(0xffad6c, 1.18);
+  sunLight.position.set(54, 18, 24);
   scene.add(sunLight);
-  var rimLight = new THREE.DirectionalLight(0x7ca2d6, 0.38);
+  rimLight = new THREE.DirectionalLight(0x7a96d4, 0.38);
   rimLight.position.set(-32, 18, -28);
   scene.add(rimLight);
 
-  fireLight = new THREE.PointLight(0xff8e3c, 2.2, 15, 1.6);
-  fireLight.position.set(12.0, 1.2, 5.5);
+  fireLight = new THREE.PointLight(0xff842e, 0.9, 14, 2.0);
+  fireLight.position.set(12.0, 1.5, 5.5);
   scene.add(fireLight);
 
-  lanternLight = new THREE.PointLight(0xffd97a, 2.1, 26, 1.4);
-  lanternLight.position.set(0.0, 11.6, 2.2);
-  scene.add(lanternLight);
+  heroLanternLight = new THREE.PointLight(0xffcf6a, 0.7, 20, 2.0);
+  heroLanternLight.position.set(0.0, 11.4, 2.6);
+  scene.add(heroLanternLight);
 
-  // Тёплый акцент на северной эльфийской деревне и арке
-  var elfGlow = new THREE.PointLight(0xffd078, 1.9, 36, 1.4);
-  elfGlow.position.set(-1.5, 12.2, -23.0);
-  scene.add(elfGlow);
+  // 2 стратегических пула света с мягким затуханием (decay=2.0) — земля остаётся глубокой лунной!
+  var lVillage = new THREE.PointLight(0xffc866, 0.65, 28, 2.0);
+  lVillage.position.set(-1.0, 12.6, -22.5);
+  lVillage.userData = { dawnI: 0.65, dayI: 0.08, nightI: 1.15 };
+  scene.add(lVillage);
+  villageLights.push(lVillage);
 
-  applyAtmosphere(true);
+  var lMagic = new THREE.PointLight(0x4bf0da, 0.3, 10, 2.0);
+  lMagic.position.set(-12.2, 1.8, -12.8);
+  scene.add(lMagic);
+  magicLights.push(lMagic);
 
-  // Глубокая лесная подстилка (R=130 м) + светлая игровая поляна (R=23 м)
+  buildSkyAndParticles();
+  setTimeOfDay('dawn');
+
+  // Глубокая лесная подстилка + насыщенная разнотонная поляна (сочный лесной зелёный без кислотности!)
   var deepGround = new THREE.Mesh(
     new THREE.CircleGeometry(130, 64),
-    new THREE.MeshStandardMaterial({ color: 0x375529, roughness: 1 })
+    new THREE.MeshStandardMaterial({ color: 0x26411d, roughness: 1 })
   );
   deepGround.rotation.x = -Math.PI / 2;
   deepGround.name = '__GROUND__';
   scene.add(deepGround);
 
   var clearingMeadow = new THREE.Mesh(
-    new THREE.CircleGeometry(22.5, 56),
-    new THREE.MeshStandardMaterial({ color: 0x567c41, roughness: 1 })
+    new THREE.CircleGeometry(23.5, 56),
+    new THREE.MeshStandardMaterial({ color: 0x3e652f, roughness: 1 })
   );
   clearingMeadow.rotation.x = -Math.PI / 2;
-  clearingMeadow.position.y = 0.008;
+  clearingMeadow.position.y = 0.006;
   clearingMeadow.name = '__GROUND__';
   scene.add(clearingMeadow);
 
-  var clearingMat = new THREE.MeshStandardMaterial({ color: 0x766447, roughness: 1 });
-  var clearing = new THREE.Mesh(new THREE.CircleGeometry(7.2, 36), clearingMat);
+  // Живые органические пятна луговой травы и мха по поляне и под деревьями
+  var patchMats = [
+    new THREE.MeshStandardMaterial({ color: 0x335627, roughness: 1 }),
+    new THREE.MeshStandardMaterial({ color: 0x4b7438, roughness: 1 }),
+    new THREE.MeshStandardMaterial({ color: 0x2c4b22, roughness: 1 })
+  ];
+  var pRng = mulberry32(101);
+  for (var gp = 0; gp < 26; gp++) {
+    var pang = pRng() * Math.PI * 2;
+    var prad = 6.5 + pRng() * 24.0;
+    var pMesh = new THREE.Mesh(new THREE.CircleGeometry(2.2 + pRng() * 3.8, 12), patchMats[gp % patchMats.length]);
+    pMesh.rotation.x = -Math.PI / 2;
+    pMesh.position.set(Math.cos(pang) * prad, 0.011 + (gp % 3) * 0.001, Math.sin(pang) * prad);
+    scene.add(pMesh);
+  }
+
+  var clearingMat = new THREE.MeshStandardMaterial({ color: 0x625039, roughness: 1 });
+  var clearing = new THREE.Mesh(new THREE.CircleGeometry(7.0, 36), clearingMat);
   clearing.rotation.x = -Math.PI / 2;
   clearing.position.y = 0.018;
   scene.add(clearing);
@@ -658,10 +1112,10 @@ function init() {
     p.position.set((x1 + x2) * 0.5, 0.015, (z1 + z2) * 0.5);
     scene.add(p);
   }
-  addPath(0, 0, 12, 7, 2.6);
-  addPath(0, 0, -12, 6, 2.6);
-  addPath(0, 0, 0, 26, 2.5);
-  addPath(0, 0, 0, -26, 2.5);
+  addPath(0, 0, 12, 7, 2.5);
+  addPath(0, 0, -12, 6, 2.5);
+  addPath(0, 0, 0, 26, 2.4);
+  addPath(0, 0, 0, -26, 2.4);
 
   gridHelper = new THREE.GridHelper(120, 120, 0x3b4d3b, 0x2a382a);
   gridHelper.position.y = 0.03;
@@ -730,36 +1184,13 @@ function init() {
     .then(function () { return generateForest(forestSeed); })
     .then(function () {
       updateStats();
-      showBanner('Бесконечный лес и эльфийская деревня готовы!', 2600);
+      showBanner('Попробуй наверху: 🌅 Рассвет · ☀️ День · 🌙 Ночь!', 2800);
       window.__PLACE_READY = true;
     })
     .catch(function (err) {
       elStats.textContent = 'Ошибка: ' + err.message;
       showBanner('Ошибка загрузки: ' + err.message);
     });
-}
-
-function applyAtmosphere(isSunset) {
-  sunsetMode = isSunset;
-  if (isSunset) {
-    scene.background = new THREE.Color(0xc5865d);
-    scene.fog = new THREE.Fog(0xc5865d, 36, 98);
-    hemiLight.color.setHex(0xffdfb8);
-    hemiLight.groundColor.setHex(0x324a2b);
-    hemiLight.intensity = 1.05;
-    sunLight.color.setHex(0xffc985);
-    sunLight.intensity = 1.22;
-    sunLight.position.set(42, 22, 28);
-  } else {
-    scene.background = new THREE.Color(0x88bce5);
-    scene.fog = new THREE.Fog(0x9ac5dc, 42, 114);
-    hemiLight.color.setHex(0xdff0ff);
-    hemiLight.groundColor.setHex(0x3d5c32);
-    hemiLight.intensity = 1.15;
-    sunLight.color.setHex(0xfff4dd);
-    sunLight.intensity = 1.08;
-    sunLight.position.set(28, 48, 22);
-  }
 }
 
 function applyItemTransform(rec) {
@@ -829,7 +1260,6 @@ function loadInitialPlace() {
 function loadHeroLayout(layout) {
   clearGroup(placedGroup, placedItems);
   selectItem(null);
-  // Сначала прогреваем уникальные шаблоны (31 шт.), потом мгновенно клонируем всю деревню!
   var validSpecs = layout.filter(function (sp) { return !!(propByStem[sp.stem] || BUNDLED[sp.stem]); });
   var unique = {};
   validSpecs.forEach(function (sp) { unique[sp.stem] = true; });
@@ -873,15 +1303,21 @@ function saveLayoutLocal() {
 
 function isInsideExclusion(x, z) {
   // Держим чистыми северную и южную лесные тропы через эльфийские арки!
-  if (Math.abs(x) < 3.4 && Math.abs(z) < 28.5) return true;
+  if (Math.abs(x) < 2.8 && Math.abs(z) < 28.5) return true;
+  // Держим чистыми диагональные тропинки к лагерю и магазину!
+  if (z > 0 && z < 8.5) {
+    var dCamp = Math.abs(x * 7 - z * 12) / Math.hypot(12, 7);
+    if (x > 0 && x < 12.5 && dCamp < 2.0) return true;
+    var dShop = Math.abs(x * 6 + z * 12) / Math.hypot(12, 6);
+    if (x < 0 && x > -12.5 && dShop < 2.0) return true;
+  }
   for (var i = 0; i < EXCLUSION_ZONES.length; i++) {
     var ez = EXCLUSION_ZONES[i];
     if (Math.hypot(x - ez.x, z - ez.z) < ez.r) return true;
   }
-  // Не ставим кусты/валуны прямо в стволы великанов Кольца 1
   for (var j = 0; j < RING1_TREES.length; j++) {
     var rt = RING1_TREES[j];
-    if (Math.hypot(x - rt.x, z - rt.z) < 4.2) return true;
+    if (Math.hypot(x - rt.x, z - rt.z) < 3.6) return true;
   }
   return false;
 }
@@ -901,7 +1337,6 @@ function generateForest(seed) {
     var st2 = (i2 % 2 === 0) ? 'giant_bg_tree_02' : 'giant_bg_tree_01';
     var sc2 = round2(1.06 + rng() * 0.24);
     specs.push({ stem: st2, x: x2, y: 0, z: z2, yaw: Math.floor(rng() * 360), scale: sc2 });
-    // На 4 дальних великанах виднеются силуэты эльфийских террас — ощущение огромного леса-деревни!
     if (i2 % 5 === 1) {
       specs.push({
         stem: 'elf_wrap_balcony', x: x2, y: round2(13.8 * sc2), z: z2,
@@ -925,7 +1360,25 @@ function generateForest(seed) {
     });
   }
 
-  // 3) Живой подлесок на земле (камни, поваленные брёвна, кусты, папоротники, грибы, светящиеся цветы)
+  // 3) Пышные прикорневые клумбы у каждого великана Кольца 1 (кусты, папоротники, камни, грибы — не мешают лестницам!)
+  var rootFlora = ['fern_02', 'berry_bush_01', 'bush_02', 'flower_patch_02', 'mushroom_cluster_02', 'glow_flora_01', 'rock_small_02'];
+  RING1_TREES.forEach(function (rt, idx) {
+    for (var k = 0; k < 4; k++) {
+      var ra = (k / 4) * Math.PI * 2 + idx * 0.65 + rng() * 0.4;
+      var rr = 3.9 + rng() * 1.9;
+      var rx = rt.x + Math.cos(ra) * rr;
+      var rz = rt.z + Math.sin(ra) * rr;
+      if (Math.abs(rx) < 3.0 && Math.abs(rz) < 28.0) continue;
+      specs.push({
+        stem: rootFlora[(idx * 3 + k) % rootFlora.length],
+        x: round2(rx), y: 0, z: round2(rz),
+        yaw: Math.floor(rng() * 360),
+        scale: round2(0.9 + rng() * 0.4)
+      });
+    }
+  });
+
+  // 4) Живой густой подлесок по всей поляне и лесу (~210 разнообразных растений, цветов, мшистых камней и грибов!)
   FOREST_POOL.forEach(function (group) {
     var validStems = group.stems.filter(function (s) { return !!(BUNDLED[s] || propByStem[s]); });
     if (!validStems.length) return;
@@ -945,7 +1398,6 @@ function generateForest(seed) {
     }
   });
 
-  // Прогреваем уникальные шаблоны леса, затем мгновенно клонируем все кольца и подлесок!
   var unique = {};
   specs.forEach(function (sp) { unique[sp.stem] = true; });
   var seq = Promise.resolve();
@@ -1156,6 +1608,11 @@ function bindUI() {
     if (b && b.dataset.cam) setCameraPreset(b.dataset.cam);
   });
 
+  document.getElementById('todStrip').addEventListener('click', function (e) {
+    var b = e.target.closest('.tod-btn');
+    if (b && b.dataset.tod) setTimeOfDay(b.dataset.tod);
+  });
+
   document.querySelectorAll('[data-close]').forEach(function (b) {
     b.addEventListener('click', closeAllSheets);
   });
@@ -1259,8 +1716,9 @@ function bindUI() {
   document.getElementById('btnToggleGrid').addEventListener('click', function () {
     gridHelper.visible = !gridHelper.visible;
   });
-  document.getElementById('btnToggleDay').addEventListener('click', function () {
-    applyAtmosphere(!sunsetMode);
+  document.getElementById('btnCycleTod').addEventListener('click', function () {
+    var next = (timeOfDay === 'dawn') ? 'day' : (timeOfDay === 'day' ? 'night' : 'dawn');
+    setTimeOfDay(next);
   });
   document.getElementById('btnResetPlace').addEventListener('click', function () {
     try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
@@ -1426,8 +1884,11 @@ window.__placeSelect = function (stem) {
 window.__placeStats = function () {
   return { hero: placedItems.length, forest: forestItems.length, totalModels: manifest ? manifest.props.length : 0 };
 };
+window.__placeSetTod = function (mode) {
+  setTimeOfDay(mode);
+};
 window.__placeSetDay = function (isDay) {
-  applyAtmosphere(!isDay);
+  setTimeOfDay(isDay ? 'day' : 'dawn');
 };
 window.__placeSetOrbit = function (tx, ty, tz, dist, yaw, pitch) {
   povMode = false;
@@ -1453,8 +1914,32 @@ function animate() {
   camTarget.z = lerp(camTarget.z, camGoal.tz, k);
   updateCamera();
 
-  if (fireLight) fireLight.intensity = 2.0 + Math.sin(tAnim * 9.5) * 0.35 + Math.sin(tAnim * 17.3) * 0.18;
-  if (lanternLight) lanternLight.intensity = 1.55 + Math.sin(tAnim * 2.4) * 0.15;
+  // Мерцание костра и фонарей с учётом времени суток (тёплый локальный свет без засветки поляны!)
+  var fireBase = (timeOfDay === 'night') ? 1.25 : (timeOfDay === 'dawn' ? 0.80 : 0.28);
+  if (fireLight) fireLight.intensity = fireBase + Math.sin(tAnim * 9.5) * 0.18 + Math.sin(tAnim * 17.3) * 0.09;
+
+  var lanternBase = (timeOfDay === 'night') ? 0.95 : (timeOfDay === 'dawn' ? 0.55 : 0.10);
+  if (heroLanternLight) heroLanternLight.intensity = lanternBase + Math.sin(tAnim * 2.4) * 0.08;
+
+  // Лёгкое живое движение светлячков / утренних пылинок
+  if (firefliesPoints && firefliesBase.length) {
+    var posAttr = firefliesPoints.geometry.getAttribute('position');
+    for (var fi = 0; fi < firefliesBase.length; fi++) {
+      var fb = firefliesBase[fi];
+      var a = tAnim * fb.sp + fb.ph;
+      posAttr.setXYZ(
+        fi,
+        fb.x + Math.sin(a * 0.8) * fb.amp,
+        fb.y + Math.sin(a * 1.35) * (fb.amp * 0.75),
+        fb.z + Math.cos(a * 0.75) * fb.amp
+      );
+    }
+    posAttr.needsUpdate = true;
+    if (timeOfDay === 'night') {
+      firefliesPoints.material.opacity = 0.82 + Math.sin(tAnim * 2.6) * 0.14;
+      if (starField) starField.material.opacity = 0.86 + Math.sin(tAnim * 1.4) * 0.10;
+    }
+  }
 
   for (var i = 0; i < placedItems.length; i++) {
     var rec = placedItems[i];

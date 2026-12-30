@@ -22,19 +22,25 @@ CORE_STEMS = [
     "trunk_mid", "trunk_top", "canopy_cluster",
     # Бесконечный лес великанов (3)
     "giant_bg_tree_01", "giant_bg_tree_02", "forest_backdrop_wall",
-    # Эльфийская деревня на деревьях (7)
+    # Эльфийская деревня и уютные детали поляны (10)
     "elf_wrap_balcony", "elf_house_tree", "elf_watchtower_pod",
     "elf_rope_bridge", "elf_lantern_bracket", "elf_spiral_stair", "elf_arch_gate",
+    "elf_lamp_post", "elf_signpost", "firefly_jar_post",
     # Лагерь (6)
     "tent", "campfire", "stump_seat", "wizard_sit", "workbench", "woodpile",
     # Магазин (6)
     "merchant_stand", "tool_stand", "sign_board", "log_pile_sale", "coin_pile", "upgrade_pedestal",
     # 3 милых бобра (3)
     "beaver_01", "beaver_02", "beaver_03",
-    # Подлесок и декор для мгновенного оффлайн-генератора (13)
-    "tree_young_01", "tree_young_02", "boulder_mossy", "rock_outcrop_01",
-    "fallen_log_mossy_01", "stump_hollow_01", "bush", "berry_bush_01",
-    "fern", "grass_tuft", "flower_patch", "mushroom_ring_01", "glow_flora_01",
+    # Живой подлесок, прудики, кристаллы, скамьи, тропинки и разнообразие растений (27)
+    "forest_pond_lily", "glow_crystal_cluster", "mossy_stone_bench",
+    "stepping_stones_01", "reeds_01", "tree_young_01", "tree_young_02",
+    "boulder_mossy", "rock_outcrop_01", "rock_small_02", "rock_small_03",
+    "fallen_log_mossy_01", "stump_hollow_01", "dead_branch_02", "leaves_pile_02",
+    "bush", "bush_02", "berry_bush_01", "berry_bush_02",
+    "fern", "fern_02", "grass_tuft", "grass_tuft_02",
+    "flower_patch", "flower_patch_02", "flower_patch_03",
+    "mushroom_cluster_02", "mushroom_ring_01", "glow_flora_01", "glow_flora_02",
 ]
 
 
