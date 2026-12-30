@@ -20,15 +20,18 @@ CORE_STEMS = [
     # Гигантское дерево (6)
     "trunk_stump_base", "trunk_chop_ring", "trunk_upper_tall",
     "trunk_mid", "trunk_top", "canopy_cluster",
+    # Бесконечный лес великанов (3)
+    "giant_bg_tree_01", "giant_bg_tree_02", "forest_backdrop_wall",
+    # Эльфийская деревня на деревьях (7)
+    "elf_wrap_balcony", "elf_house_tree", "elf_watchtower_pod",
+    "elf_rope_bridge", "elf_lantern_bracket", "elf_spiral_stair", "elf_arch_gate",
     # Лагерь (6)
     "tent", "campfire", "stump_seat", "wizard_sit", "workbench", "woodpile",
     # Магазин (6)
     "merchant_stand", "tool_stand", "sign_board", "log_pile_sale", "coin_pile", "upgrade_pedestal",
-    # Эльфийские постройки (4)
-    "elf_platform", "rope_ladder", "hanging_lantern", "log_bridge",
     # 3 милых бобра (3)
     "beaver_01", "beaver_02", "beaver_03",
-    # Базовый лес для мгновенного оффлайн-генератора (13)
+    # Подлесок и декор для мгновенного оффлайн-генератора (13)
     "tree_young_01", "tree_young_02", "boulder_mossy", "rock_outcrop_01",
     "fallen_log_mossy_01", "stump_hollow_01", "bush", "berry_bush_01",
     "fern", "grass_tuft", "flower_patch", "mushroom_ring_01", "glow_flora_01",
