@@ -134,6 +134,9 @@ PROP_NAMES: Dict[str, str] = {
     "stepping_stones_03": "Дорожка из камней 3/3",
     "mushroom_ring_01": "Грибной круг 1/2",
     "mushroom_ring_02": "Грибной круг 2/2",
+    "glow_crystal_cluster": "Светящиеся лесные кристаллы",
+    "forest_pond_lily": "Лесной прудик с кувшинками",
+    "mossy_stone_bench": "Мшистая скамья-бревно",
     # camp
     "tent": "Шатёр",
     "campfire": "Костёр",
@@ -152,6 +155,9 @@ PROP_NAMES: Dict[str, str] = {
     "elf_lantern_bracket": "Фонарь на кронштейне в ствол",
     "elf_spiral_stair": "Винтовая лестница вокруг ствола",
     "elf_arch_gate": "Эльфийская арка-ворота",
+    "elf_lamp_post": "Эльфийский фонарный столб",
+    "elf_signpost": "Эльфийский указатель дорог",
+    "firefly_jar_post": "Столбик с банкой светлячков",
     # characters (Batch G1)
     "wizard_stand": "Колдун (стоит)",
     "wizard_sit": "Колдун (сидит)",
