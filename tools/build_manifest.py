@@ -47,6 +47,9 @@ PROP_NAMES: Dict[str, str] = {
     "root_arch": "Корневая арка",
     "branch_small": "Сук",
     "canopy_cluster": "Крона гиганта",
+    "giant_bg_tree_01": "Фоновый гигант 1/2 (25 м)",
+    "giant_bg_tree_02": "Фоновый гигант 2/2 (29 м)",
+    "forest_backdrop_wall": "Стена леса для горизонта (32 м)",
     # destruction (cut01..cutNN handled dynamically)
     "trunk_stump_base": "Пень-основание с корнями (0…1.30 м)",
     "trunk_chop_ring": "Кольцо рубки 360° + шпилька (24×6, 145 узлов)",
@@ -142,6 +145,13 @@ PROP_NAMES: Dict[str, str] = {
     "rope_ladder": "Верёвочная лестница",
     "log_bridge": "Мост-бревно",
     "hanging_lantern": "Фонарь на верёвке",
+    "elf_wrap_balcony": "Круговая терраса вокруг ствола",
+    "elf_house_tree": "Эльфийский домик на дереве",
+    "elf_watchtower_pod": "Эльфийская беседка-башенка",
+    "elf_rope_bridge": "Подвесной эльфийский мост (14 м)",
+    "elf_lantern_bracket": "Фонарь на кронштейне в ствол",
+    "elf_spiral_stair": "Винтовая лестница вокруг ствола",
+    "elf_arch_gate": "Эльфийская арка-ворота",
     # characters (Batch G1)
     "wizard_stand": "Колдун (стоит)",
     "wizard_sit": "Колдун (сидит)",
