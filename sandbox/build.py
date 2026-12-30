@@ -1,18 +1,32 @@
 #!/usr/bin/env python3
-"""Собирает самодостаточный HTML: three.js + GLTFLoader + модели (gzip+base64) + код."""
+"""Собирает самодостаточный HTML anim-sandbox.html: three.js + GLTFLoader + модели (gzip+base64) + код v2."""
 import base64
 import gzip
 import json
 import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
 ASSETS_DIR = os.path.join(HERE, "assets")
-OUT = os.path.join(os.path.dirname(HERE), "anim-sandbox.html")
+OUT = os.path.join(ROOT, "anim-sandbox.html")
 
 MODELS = [
-    "trunk_stump_base", "trunk_chop_ring", "trunk_upper_tall",
-    "trunk_mid", "trunk_top", "canopy_cluster", "chip_debris",
-    "wizard_sit", "beaver_01", "stump_seat", "campfire",
+    ("trunk_stump_base", os.path.join(ASSETS_DIR, "trunk_stump_base.glb")),
+    ("trunk_chop_ring", os.path.join(ASSETS_DIR, "trunk_chop_ring.glb")),
+    ("trunk_upper_tall", os.path.join(ASSETS_DIR, "trunk_upper_tall.glb")),
+    ("trunk_mid", os.path.join(ASSETS_DIR, "trunk_mid.glb")),
+    ("trunk_top", os.path.join(ASSETS_DIR, "trunk_top.glb")),
+    ("canopy_cluster", os.path.join(ASSETS_DIR, "canopy_cluster.glb")),
+    ("chip_debris", os.path.join(ASSETS_DIR, "chip_debris.glb")),
+    ("wizard_sit", os.path.join(ASSETS_DIR, "wizard_sit.glb")),
+    ("beaver_01", os.path.join(ASSETS_DIR, "beaver_01.glb")),
+    ("beaver_02", os.path.join(ROOT, "props", "characters", "beaver_02.glb")),
+    ("stump_seat", os.path.join(ASSETS_DIR, "stump_seat.glb")),
+    ("campfire", os.path.join(ASSETS_DIR, "campfire.glb")),
+    ("axe_iron", os.path.join(ROOT, "props", "tools", "axe_iron.glb")),
+    ("axe_rune", os.path.join(ROOT, "props", "tools", "axe_rune.glb")),
+    ("chainsaw", os.path.join(ROOT, "props", "tools", "chainsaw.glb")),
+    ("chainsaw_pro", os.path.join(ROOT, "props", "tools", "chainsaw_pro.glb")),
 ]
 
 
@@ -28,8 +42,8 @@ def main():
     app = read(os.path.join(HERE, "app.js")).decode("utf-8")
 
     assets = {}
-    for name in MODELS:
-        raw = read(os.path.join(ASSETS_DIR, name + ".glb"))
+    for name, path in MODELS:
+        raw = read(path)
         gz = gzip.compress(raw, 9)
         assets[name] = base64.b64encode(gz).decode("ascii")
         print(f"{name:22} raw={len(raw)/1024:6.1f}K gz={len(gz)/1024:6.1f}K")

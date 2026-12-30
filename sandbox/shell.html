@@ -3,34 +3,66 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Песочница анимаций</title>
+<title>Песочница механик v2 — Гигантское дерево</title>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #141a20; }
   body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #e8e8e8; }
   #c3d { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 
-  #hud { position: fixed; top: 8px; left: 12px; font-size: 12px; color: #6f8a6f; pointer-events: none; }
-  #status { position: fixed; top: 8px; right: 12px; font-size: 12px; color: #8aa88a; pointer-events: none; max-width: 60%; text-align: right; }
+  #hud { position: fixed; top: 6px; left: 10px; font-size: 11px; color: #6f8a6f; pointer-events: none; z-index: 5; }
+  #status { position: fixed; top: 6px; right: 10px; font-size: 11px; color: #8aa88a; pointer-events: none; max-width: 68%; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; z-index: 5; }
 
-  #stageInfo {
-    position: fixed; top: 30px; left: 50%; transform: translateX(-50%);
-    background: rgba(20,26,32,.78); border: 1px solid #2c3a44; border-radius: 10px;
-    padding: 6px 14px; font-size: 13px; color: #cfe0cf; white-space: nowrap;
+  /* Верхняя полоса v2 (Опилки | Рюкзак | Жёлуди) — БЕЗ полоски HP дерева! */
+  #topHud {
+    position: fixed; top: 24px; left: 50%; transform: translateX(-50%);
+    width: min(95vw, 520px); display: grid; grid-template-columns: 1fr 1.15fr 0.85fr; gap: 6px;
+    background: rgba(16,24,20,.84); border: 1px solid #355644; border-radius: 12px;
+    padding: 5px; z-index: 10; backdrop-filter: blur(4px);
+  }
+  .pill {
+    background: rgba(26,40,32,.9); border-radius: 8px; padding: 6px 6px;
+    text-align: center; font-size: 13px; font-weight: 700; white-space: nowrap;
+    font-variant-numeric: tabular-nums; border: 1px solid rgba(90,140,108,.22);
+  }
+  #pillBank { color: #ffdc69; }
+  #pillBag { color: #e4f0e6; cursor: pointer; transition: background .2s, border-color .2s; }
+  #pillBag.full { background: #6b5218; border-color: #f4c84a; color: #fff2b2; animation: pulseBag .9s infinite alternate; }
+  #pillAcorns { color: #ffbe70; }
+  @keyframes pulseBag { from { transform: scale(1); } to { transform: scale(1.03); } }
+
+  /* Шкала перегрева бензопилы */
+  #heatWrap {
+    position: fixed; top: 68px; left: 50%; transform: translateX(-50%);
+    width: min(92vw, 340px); height: 22px; border-radius: 8px; overflow: hidden;
+    background: rgba(26,18,18,.88); border: 1px solid #7c4234; display: none; z-index: 10;
+  }
+  #heatFill { height: 100%; width: 0%; background: linear-gradient(90deg, #f5b242, #ee5b38); transition: width .08s linear; }
+  #heatFill.over { background: linear-gradient(90deg, #d83834, #ff4e42); }
+  #heatLabel {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 800; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.9);
+  }
+
+  #sellToast {
+    position: fixed; top: 96px; left: 50%; transform: translateX(-50%);
+    background: #e4b234; color: #1a1408; font-size: 12px; font-weight: 800;
+    padding: 5px 12px; border-radius: 10px; display: none; cursor: pointer; z-index: 11;
+    box-shadow: 0 4px 12px rgba(0,0,0,.45);
   }
 
   #bigtext {
     position: fixed; top: 38%; left: 0; right: 0; text-align: center;
     font-size: clamp(22px, 7vw, 44px); font-weight: 700; letter-spacing: 2px;
     color: #e8c15a; text-shadow: 0 3px 20px rgba(0,0,0,.9);
-    opacity: 0; transition: opacity .35s; pointer-events: none;
+    opacity: 0; transition: opacity .35s; pointer-events: none; z-index: 15;
   }
 
   #bubble {
     position: fixed; display: none; transform: translate(-50%, -130%);
-    background: #f2ead8; color: #2b2118; font-size: 13px; line-height: 1.3;
-    padding: 8px 12px; border-radius: 12px; max-width: 200px; text-align: center;
-    box-shadow: 0 6px 18px rgba(0,0,0,.55); pointer-events: none;
+    background: #f2ead8; color: #2b2118; font-size: 12.5px; line-height: 1.3;
+    padding: 7px 11px; border-radius: 11px; max-width: 220px; text-align: center;
+    box-shadow: 0 6px 18px rgba(0,0,0,.55); pointer-events: none; z-index: 12;
   }
   #bubble:after {
     content: ''; position: absolute; left: 50%; bottom: -7px; margin-left: -7px;
@@ -39,38 +71,72 @@
 
   .floatnum {
     position: fixed; transform: translate(-50%, 0); pointer-events: none;
-    font-size: 17px; font-weight: 700; color: #ffd98a;
-    text-shadow: 0 2px 6px rgba(0,0,0,.9); will-change: transform, opacity;
+    font-size: 16px; font-weight: 800; color: #ffd98a;
+    text-shadow: 0 2px 6px rgba(0,0,0,.9); will-change: transform, opacity; z-index: 14;
   }
+
+  /* Выдвижной магазин v2 с 4 вкладками */
+  #shopDrawer {
+    position: fixed; left: 50%; bottom: 136px; transform: translateX(-50%);
+    width: min(95vw, 520px); max-height: 48vh; display: none; flex-direction: column;
+    background: rgba(15,23,19,.96); border: 1.5px solid #4e8c65; border-radius: 14px;
+    padding: 8px; z-index: 20; box-shadow: 0 10px 28px rgba(0,0,0,.7);
+  }
+  #shopDrawer.open { display: flex; }
+  .shopTop { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .shopTop b { font-size: 14px; color: #d6f4e0; }
+  .shopClose { min-height: 28px; padding: 3px 10px; font-size: 13px; border-radius: 8px; }
+  .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 7px; }
+  .tabs button { min-height: 32px; font-size: 12px; padding: 5px 4px; border-radius: 8px; }
+  .tabs button.active { background: #368e58; border-color: #6bd492; color: #fff; font-weight: 700; }
+  #shopList { overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 2px; }
+  .card {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    background: #1a241f; border: 1px solid #304238; border-radius: 10px; padding: 7px 9px;
+  }
+  .card.can { background: #1c3125; border-color: #5fc283; }
+  .card.maxed { background: #192930; border-color: #6bc4dc; }
+  .cardInfo { min-width: 0; }
+  .cardTitle { font-size: 13px; font-weight: 700; color: #eef7f1; }
+  .cardSub { font-size: 11px; color: #9db8a6; margin-top: 2px; line-height: 1.25; }
+  .cardBtn {
+    flex-shrink: 0; min-width: 96px; min-height: 38px; font-size: 12px; font-weight: 700;
+    padding: 5px 8px; border-radius: 9px; line-height: 1.15;
+  }
+  .cardBtn.buySaw { background: #46bc72; border-color: #82e8a6; color: #0e1a12; }
+  .cardBtn.buyAcorn { background: #e0a23a; border-color: #f8cd78; color: #1a1206; }
+  .cardBtn.maxBtn { background: #2c5b6a; border-color: #70cee6; color: #d8f6ff; }
+  .cardBtn.locked { background: #2a312e; border-color: #444d49; color: #8c9691; }
 
   #bottom {
-    position: fixed; left: 0; right: 0; bottom: 0; padding: 8px 10px 12px;
-    background: linear-gradient(to top, rgba(12,16,20,.94), rgba(12,16,20,.55) 70%, transparent);
+    position: fixed; left: 0; right: 0; bottom: 0; padding: 6px 8px 10px;
+    background: linear-gradient(to top, rgba(12,16,20,.96), rgba(12,16,20,.65) 75%, transparent);
+    z-index: 15;
   }
-
-  .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-bottom: 7px; }
+  .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 6px; }
+  .row.four { grid-template-columns: repeat(4, 1fr); }
   .row.two { grid-template-columns: repeat(2, 1fr); }
   button {
-    font: inherit; font-size: 14px; padding: 11px 6px; border-radius: 11px;
+    font: inherit; font-size: 13px; padding: 8px 5px; border-radius: 10px;
     border: 1px solid #35434f; background: #1e2830; color: #dfe7ec;
-    active: none; cursor: pointer; min-height: 44px;
+    cursor: pointer; min-height: 40px; position: relative;
   }
   button:active { background: #2b3946; }
-  button.hi { background: #2c4a3a; border-color: #3f6b52; color: #dfeee2; }
+  button.hi { background: #2c543e; border-color: #4ea372; color: #e8f8ec; font-weight: 700; }
+  button.sawOn { background: #8f471f; border-color: #e68c4c; color: #fff2e6; font-weight: 700; }
+  button.overBtn { background: #7a2422; border-color: #e85850; color: #ffd8d4; }
   button.warn { background: #4a2c22; border-color: #6b3f30; color: #f3ddd2; }
-
-  #panel {
-    max-height: 0; overflow: hidden; transition: max-height .25s ease;
+  button.shopGlow::after {
+    content: ''; position: absolute; top: 5px; right: 6px; width: 9px; height: 9px;
+    border-radius: 50%; background: #ffe048; box-shadow: 0 0 8px #ffe048;
   }
-  #panel.open { max-height: 420px; overflow-y: auto; background: #0b100e; border: 1px solid #22302a; border-radius: 10px; padding: 6px 10px 10px; }
-  .slider { display: grid; grid-template-columns: 128px 1fr 46px; align-items: center; gap: 8px; margin: 7px 0; font-size: 13px; color: #b9c7c0; }
-  .slider input[type=range] { width: 100%; accent-color: #6fae87; height: 26px; }
+
+  #panel { max-height: 0; overflow: hidden; transition: max-height .25s ease; }
+  #panel.open { max-height: 360px; overflow-y: auto; background: #0b100e; border: 1px solid #22302a; border-radius: 10px; padding: 7px 10px 10px; margin-top: 4px; }
+  .slider { display: grid; grid-template-columns: 128px 1fr 44px; align-items: center; gap: 8px; margin: 6px 0; font-size: 12px; color: #b9c7c0; }
+  .slider input[type=range] { width: 100%; accent-color: #6fae87; height: 24px; }
   .slider span { text-align: right; color: #86c79c; font-variant-numeric: tabular-nums; }
-
-  #log {
-    margin-top: 7px; font-size: 11px; color: #7f8f86; word-break: break-all;
-    max-height: 34px; overflow: hidden;
-  }
+  #log { margin-top: 6px; font-size: 11px; color: #7f8f86; word-break: break-all; max-height: 34px; overflow: hidden; }
 </style>
 </head>
 <body>
@@ -78,45 +144,69 @@
 
 <div id="hud">—</div>
 <div id="status">загрузка…</div>
-<div id="stageInfo">вырублено 0/144 · целое</div>
+
+<div id="topHud">
+  <div id="pillBank" class="pill">🪵 0</div>
+  <div id="pillBag" class="pill" title="Нажми, чтобы сдать опилки Торговцу">🎒 0/25</div>
+  <div id="pillAcorns" class="pill">🌰 0</div>
+</div>
+
+<div id="heatWrap">
+  <div id="heatFill"></div>
+  <div id="heatLabel">🔥 Нагрев 0%</div>
+</div>
+<div id="sellToast">🎒 Рюкзак полон! Нажми, чтобы сдать опилки</div>
+
 <div id="bigtext"></div>
 <div id="bubble"></div>
 
+<div id="shopDrawer">
+  <div class="shopTop">
+    <b>🛒 Лавка улучшений v2</b>
+    <button id="btnShopClose" class="shopClose">✕</button>
+  </div>
+  <div class="tabs">
+    <button data-tab="axe" class="active">🪓 Топор</button>
+    <button data-tab="char">🧑 Перс</button>
+    <button data-tab="saw">⚙️ Пила</button>
+    <button data-tab="beaver">🦫 Бобры</button>
+  </div>
+  <div id="shopList"></div>
+</div>
+
 <div id="bottom">
+  <div class="row">
+    <button id="btnToolAxe" class="hi">✊ Руки</button>
+    <button id="btnToolSaw">🔒 Пила</button>
+    <button id="btnShop" class="hi">🛒 Магазин</button>
+  </div>
   <div class="row">
     <button id="btnHit" class="hi">Удар</button>
     <button id="btnHold" class="hi">Держать 3 с</button>
-    <button id="btnStage">Стадия +</button>
+    <button id="btnSpeedMode">Тест: 1×</button>
   </div>
-  <div class="row">
-    <button id="btnFall" class="warn">Упало!</button>
-    <button id="btnReset">Сброс</button>
-    <button id="btnSay">Гном говорит</button>
-  </div>
-  <div class="row">
+  <div class="row four">
     <button id="camTree">Обзор</button>
     <button id="camChars">Гном</button>
-    <button id="camBeaver">Бобёр</button>
-  </div>
-  <div class="row">
-    <button id="btnBeaver">Бобёр: вкл/выкл</button>
-    <button id="btnSlow">0.25×</button>
-    <button id="btnPanel">⚙ Настройки</button>
+    <button id="camBeaver">Бобры</button>
+    <button id="btnPanel">⚙ Ещё</button>
   </div>
 
   <div id="panel">
-    <div class="slider"><label for="shake">Тряска</label><input id="shake" type="range" min="0" max="3" step="0.1" value="1"><span id="shake_v">1</span></div>
-    <div class="slider"><label for="tilt">Наклон при 100%</label><input id="tilt" type="range" min="0" max="14" step="0.5" value="4"><span id="tilt_v">4</span></div>
-    <div class="slider"><label for="hitDamage">Урон за удар, %</label><input id="hitDamage" type="range" min="0.002" max="0.03" step="0.001" value="0.007"><span id="hitDamage_v">0.7</span></div>
-    <div class="slider"><label for="leanTime">Крен на шпильке, с</label><input id="leanTime" type="range" min="0.4" max="3.0" step="0.1" value="1.4"><span id="leanTime_v">1.4</span></div>
-    <div class="slider"><label for="fallTime">Падение гиганта, с</label><input id="fallTime" type="range" min="2.0" max="7.0" step="0.2" value="4.2"><span id="fallTime_v">4.2</span></div>
-    <div class="slider"><label for="bobPeriod">Качание бобра, с</label><input id="bobPeriod" type="range" min="0.5" max="3" step="0.1" value="1.2"><span id="bobPeriod_v">1.2</span></div>
-    <div class="slider"><label for="rate">Ударов в секунду</label><input id="rate" type="range" min="0.5" max="5" step="0.1" value="2.4"><span id="rate_v">2.4</span></div>
-    <div class="slider"><label for="chipSize">Размер щепок</label><input id="chipSize" type="range" min="0.4" max="2.5" step="0.1" value="1"><span id="chipSize_v">1</span></div>
-    <div class="row two" style="margin-top:10px">
-      <button id="btnJson">Показать настройки</button>
-      <button onclick="location.reload()">Перезагрузить</button>
+    <div class="row">
+      <button id="btnStage">Слой +18</button>
+      <button id="btnFall" class="warn">Упало!</button>
+      <button id="btnReset">Сброс</button>
     </div>
+    <div class="row">
+      <button id="btnTestBoost">🎁 +Ресурсы</button>
+      <button id="btnSay">Гном говорит</button>
+      <button id="btnSlow">0.25×</button>
+    </div>
+    <div class="slider"><label for="shake">Тряска</label><input id="shake" type="range" min="0" max="3" step="0.1" value="1"><span id="shake_v">1</span></div>
+    <div class="slider"><label for="tilt">Наклон</label><input id="tilt" type="range" min="0" max="14" step="0.5" value="4"><span id="tilt_v">4</span></div>
+    <div class="slider"><label for="fallTime">Падение, с</label><input id="fallTime" type="range" min="2.0" max="7.0" step="0.2" value="4.2"><span id="fallTime_v">4.2</span></div>
+    <div class="slider"><label for="chipSize">Щепки</label><input id="chipSize" type="range" min="0.4" max="2.5" step="0.1" value="1"><span id="chipSize_v">1</span></div>
     <div id="log">—</div>
   </div>
 </div>
