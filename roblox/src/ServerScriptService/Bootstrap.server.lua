@@ -1,12 +1,11 @@
 --!strict
 --[[
-	Bootstrap.server.lua — Главная точка входа сервера «Гигантское дерево».
+	Bootstrap.server.lua — Главная точка входа сервера «Гигантское дерево» v2.
 	Подключает все сервисы в строгом порядке:
-	  1. Создаёт ReplicatedStorage/Remotes и папки Assets (если их ещё нет).
-	  2. Гарантирует базовую сцену (земля, спавн, прилавок торговца, гном на пне) —
-	     если модели Hero уже расставлены через StudioSetup.lua, заглушки не создаются!
+	  1. Создаёт ReplicatedStorage/Remotes (включая SwapToolRequest) и папки Assets.
+	  2. Гарантирует базовую сцену (если StudioSetup.lua ещё не запускался).
 	  3. Запускает SaveService -> EconomyService -> TreeService -> BeaverService -> ChopService.
-	  4. Подключает RemoteEvents (BuyRequest, SellRequest, RestartRequest) и вход/выход игроков.
+	  4. Применяет WalkSpeed игрока при спавне и при прокачке скорости бега.
 ]]
 
 local CollectionService = game:GetService("CollectionService")
@@ -44,12 +43,9 @@ local function ensureRemote(parent: Folder, name: string): RemoteEvent
 	return created
 end
 
--- Создаёт минимальные ориентиры (земля, спавн, лавка торговца, гном на пне),
--- если пользователь ещё не импортировал .glb модели через StudioSetup.lua
 local function ensurePlayableEnvironment()
 	local m2s = Config.METERS_TO_STUDS
 
-	-- 1. Ровная травяная земля 200x2x200 м (если в Workspace нет земли)
 	if not Workspace:FindFirstChild("Baseplate") and not Workspace:FindFirstChild("Ground") then
 		local ground = Instance.new("Part")
 		ground.Name = "Ground"
@@ -61,7 +57,6 @@ local function ensurePlayableEnvironment()
 		ground.Parent = Workspace
 	end
 
-	-- 2. Точка появления игрока лицом к надрубу дерева (+Z -> 0)
 	if not Workspace:FindFirstChild("SpawnLocation") then
 		local sp = Instance.new("SpawnLocation")
 		sp.Name = "SpawnLocation"
@@ -80,7 +75,6 @@ local function ensurePlayableEnvironment()
 	local hero = ensureFolder(Workspace, "Hero")
 	CollectionService:AddTag(hero, "Hero")
 
-	-- 3. Зона торговца (если merchant_stand ещё не импортирован)
 	if not hero:FindFirstChild("merchant_stand") and not hero:FindFirstChild("PlaceholderMerchant") then
 		local shopPos = Config.sceneMeters.shop * m2s
 		local stall = Instance.new("Model")
@@ -118,7 +112,7 @@ local function ensurePlayableEnvironment()
 		lbl.TextColor3 = Color3.fromRGB(255, 224, 120)
 		lbl.Font = Enum.Font.GothamBold
 		lbl.TextScaled = true
-		lbl.Text = "🪙 ТОРГОВЕЦ"
+		lbl.Text = "🪵 СДАЧА ОПИЛОК"
 		lbl.Parent = signGui
 
 		local corner = Instance.new("UICorner")
@@ -130,7 +124,6 @@ local function ensurePlayableEnvironment()
 		CollectionService:AddTag(stall, "Hero")
 	end
 
-	-- 4. Гном-колдун на пне у костра (если wizard_sit ещё не импортирован)
 	if not hero:FindFirstChild("wizard_sit") and not hero:FindFirstChild("GnomeNPC") then
 		local assets = ReplicatedStorage:FindFirstChild("Assets")
 		local chars = assets and assets:FindFirstChild("Characters")
@@ -200,12 +193,13 @@ local function ensurePlayableEnvironment()
 	end
 end
 
--- === ЗАПУСК СЕРВЕРА ===
+-- === ЗАПУСК СЕРВЕРА v2 ===
 
-print("[Bootstrap] Config загружен (maxStage=" .. tostring(Config.maxStage) .. ", tools=" .. tostring(Config.maxToolIndex + 1) .. ")")
+print(string.format("[Bootstrap] Config v2 загружен (%dx%d выемок, макс. бобров=%d)", Config.tree.sectors, Config.tree.layers, Config.beaver.max))
 
 local remotes = ensureFolder(ReplicatedStorage, "Remotes")
 local _chopReq = ensureRemote(remotes, "ChopRequest")
+local swapToolReq = ensureRemote(remotes, "SwapToolRequest")
 local buyReq = ensureRemote(remotes, "BuyRequest")
 local sellReq = ensureRemote(remotes, "SellRequest")
 local restartReq = ensureRemote(remotes, "RestartRequest")
@@ -219,7 +213,6 @@ ensureFolder(assetsFolder, "Props")
 
 ensurePlayableEnvironment()
 
--- Ограничение частоты реплик гнома (не чаще раза в 20 секунд, кроме финала и старта)
 local lastGnomeLineAt: { [number]: number } = {}
 local function sendGnomeLine(player: Player, eventKey: string)
 	local text = Config.gnomeLines[eventKey]
@@ -227,7 +220,7 @@ local function sendGnomeLine(player: Player, eventKey: string)
 		return
 	end
 	local now = os.clock()
-	local force = (eventKey == "start" or eventKey == "finale")
+	local force = (eventKey == "start" or eventKey == "finale" or eventKey == "axe_evo" or eventKey == "saw_evo")
 	if not force and lastGnomeLineAt[player.UserId] and (now - lastGnomeLineAt[player.UserId]) < Config.feel.gnomeCooldownSec then
 		return
 	end
@@ -243,7 +236,7 @@ SaveService.init()
 EconomyService.init({
 	SaveService = SaveService,
 	Remotes = remotes,
-	onBeaverBought = function(_player: Player, newCount: number)
+	onBeaverChanged = function(_player: Player, newCount: number)
 		BeaverService.syncCount(newCount)
 	end,
 	onGnomeEvent = sendGnomeLine,
@@ -254,8 +247,9 @@ TreeService.init({
 	EconomyService = EconomyService,
 	Remotes = remotes,
 	onGnomeEvent = sendGnomeLine,
-	onRestartReset = function(_player: Player)
+	onRestartReset = function(player: Player)
 		BeaverService.syncCount(0)
+		ChopService.resetHeat(player)
 	end,
 })
 
@@ -271,9 +265,11 @@ ChopService.init({
 	EconomyService = EconomyService,
 	TreeService = TreeService,
 	Remotes = remotes,
+	onGnomeEvent = sendGnomeLine,
 })
 
--- Подключаем покупки, продажу у торговца и перезапуск после титров
+EconomyService.setHeatProvider(ChopService.getHeatState)
+
 buyReq.OnServerEvent:Connect(function(player: Player, itemId: any)
 	if type(itemId) ~= "string" then
 		return
@@ -284,8 +280,15 @@ buyReq.OnServerEvent:Connect(function(player: Player, itemId: any)
 	end
 end)
 
+swapToolReq.OnServerEvent:Connect(function(player: Player, targetTool: any)
+	if type(targetTool) ~= "string" then
+		return
+	end
+	EconomyService.swapTool(player, targetTool)
+end)
+
 sellReq.OnServerEvent:Connect(function(player: Player)
-	EconomyService.sellWood(player, false)
+	EconomyService.sellSawdust(player, false)
 end)
 
 restartReq.OnServerEvent:Connect(function(player: Player)
@@ -294,11 +297,17 @@ end)
 
 local function onPlayerAdded(player: Player)
 	local data = SaveService.load(player)
-	TreeService.syncVisual(data.stage, data.treeHp, data.finished, data.sectorProgress)
+	TreeService.syncVisual(data.sectorLayers, data.ringsCleared, data.finished)
 	BeaverService.syncCount(data.beavers)
+	EconomyService.applyWalkSpeed(player)
 	EconomyService.pushState(player)
 
-	-- Приветственная реплика гнома через пару секунд после входа
+	player.CharacterAdded:Connect(function()
+		task.defer(function()
+			EconomyService.applyWalkSpeed(player)
+		end)
+	end)
+
 	task.delay(2.5, function()
 		if player.Parent and not data.finished then
 			sendGnomeLine(player, "start")
@@ -313,8 +322,9 @@ end
 
 Players.PlayerRemoving:Connect(function(player: Player)
 	ChopService.clearPlayer(player)
+	BeaverService.clearPlayer(player)
 	lastGnomeLineAt[player.UserId] = nil
 	SaveService.release(player)
 end)
 
-print("[Bootstrap] Все сервисы «Гигантское дерево» успешно запущены!")
+print("[Bootstrap] Все сервисы v2 «Гигантское дерево» успешно запущены!")

@@ -1,15 +1,12 @@
 --!strict
 --[[
-	FeedbackClient.client.lua — 90% удовольствия кликера: сочный отклик на каждый удар!
-	По спецификации oschuschenie-igry.md и animacii.md:
-	  • Щепки (3–5 шт, живут 0.6 с, жёсткий лимит ≤ 20 частиц одновременно, с гравитацией);
-	  • Всплывающие цифры «+N» (уплывают вверх за 0.5 с);
-	  • Микротряска камеры (0.06 с, амплитуда 0.05 — и гарантированно возвращается на место!);
-	  • Облачко пыли и звук «треск» на смене стадий 4+, скрип на стадии 10;
-	  • Громкий «бум» + облако пыли + тряска 0.3 с при ударе упавшего дерева о землю;
-	  • Звук «тук» с рандомной высотой тона ±10% и громкостью 0.5 (не раздражает родителей);
-	  • Локальные 60 FPS процедурные анимации частей всех бобров (голова/лапы/хвост)
-	    и гнома-колдуна (дыхание, поворот головы к игроку, кивок при реплике).
+	FeedbackClient.client.lua — Сочный отклик v2 БЕЗ цифр урона и HP!
+	  • Щепки с гравитацией (жёсткий лимит <= 20 частиц для 30+ FPS на телефоне).
+	  • НИКАКИХ всплывающих цифр урона! Всплывают только:
+	      - «+N 🌰» (жёлуди при пробитии выемки или спиле кольца 360°),
+	      - «+N 🪵» при сдаче рюкзака опилок у Торговца.
+	  • Облако пара при перегреве бензопилы + золотая вспышка при эволюции инструмента!
+	  • 60 FPS процедурные анимации бобров (0..2) и гнома-колдуна.
 ]]
 
 local Debris = game:GetService("Debris")
@@ -31,7 +28,6 @@ local player = Players.LocalPlayer
 local rng = Random.new()
 local m2s = Config.METERS_TO_STUDS
 
--- === ЗВУКОВОЙ МЕНЕДЖЕР (вариация тона ±10%, громкость 0.5) ===
 local function playSound(soundId: string, volumeScale: number?, pitchJitter: boolean?)
 	if type(soundId) ~= "string" or soundId == "" then
 		return
@@ -47,7 +43,11 @@ local function playSound(soundId: string, volumeScale: number?, pitchJitter: boo
 	Debris:AddItem(s, 4)
 end
 
-local function playChopSound()
+local function playChopSound(tool: string?)
+	if tool == "chainsaw" and Config.sounds.sawTick ~= "" then
+		playSound(Config.sounds.sawTick, 0.75, true)
+		return
+	end
 	local pool = Config.sounds.chop
 	local valid: { string } = {}
 	for _, id in ipairs(pool) do
@@ -58,11 +58,10 @@ local function playChopSound()
 	if #valid == 0 then
 		return
 	end
-	local pick = valid[rng:NextInteger(1, #valid)]
-	playSound(pick, 1.0, true)
+	playSound(valid[rng:NextInteger(1, #valid)], 1.0, true)
 end
 
--- === МИКРОТРЯСКА КАМЕРЫ (никогда не зависает!) ===
+-- === МИКРОТРЯСКА КАМЕРЫ ===
 local shakeEnd = 0
 local shakeDur = 0.06
 local shakeAmp = 0.05
@@ -82,13 +81,13 @@ RunService:BindToRenderStep("GiantTreeCameraShake", Enum.RenderPriority.Camera.V
 	if not cam then
 		return
 	end
-	local k = (shakeEnd - now) / shakeDur -- Плавное затухание от 1 к 0
+	local k = (shakeEnd - now) / shakeDur
 	local ox = rng:NextNumber(-1, 1) * shakeAmp * k * 2.0
 	local oy = rng:NextNumber(-1, 1) * shakeAmp * k * 2.0
 	cam.CFrame = cam.CFrame * CFrame.new(ox, oy, 0)
 end)
 
--- === ЩЕПКИ С ГРАВИТАЦИЕЙ (жёсткий лимит <= 20 частиц одновременно) ===
+-- === ЩЕПКИ С ГРАВИТАЦИЕЙ (жёсткий лимит <= 20) ===
 local activeChips = 0
 local chipTemplate: BasePart? = nil
 
@@ -135,12 +134,7 @@ local function spawnWoodChips(origin: Vector3, count: number)
 		chip.CFrame = CFrame.new(origin) * CFrame.Angles(rng:NextNumber(0, 6), rng:NextNumber(0, 6), rng:NextNumber(0, 6))
 		chip.Parent = Workspace
 
-		-- Разлёт в сторону игрока (+Z) + случайный веер + гравитация
-		local vel = Vector3.new(
-			rng:NextNumber(-7, 7),
-			rng:NextNumber(5, 11),
-			rng:NextNumber(3, 10)
-		)
+		local vel = Vector3.new(rng:NextNumber(-7, 7), rng:NextNumber(5, 11), rng:NextNumber(3, 10))
 		local spin = Vector3.new(rng:NextNumber(-8, 8), rng:NextNumber(-8, 8), rng:NextNumber(-8, 8))
 		local life = Config.feel.chipLifetime
 
@@ -170,8 +164,8 @@ local function spawnWoodChips(origin: Vector3, count: number)
 	end
 end
 
--- === ОБЛАЧКО ПЫЛИ (смена стадий 4+ и удар упавшего дерева о землю) ===
-local function spawnDustBurst(origin: Vector3, puffCount: number, radius: number)
+-- === ОБЛАЧКО ПЫЛИ / ПАРА / ИСКР ЭВОЛЮЦИИ ===
+local function spawnDustBurst(origin: Vector3, puffCount: number, radius: number, color: Color3?)
 	for _ = 1, puffCount do
 		if activeChips >= Config.feel.maxActiveParticles then
 			break
@@ -185,10 +179,10 @@ local function spawnDustBurst(origin: Vector3, puffCount: number, radius: number
 		puff.CanCollide = false
 		puff.CastShadow = false
 		puff.Material = Enum.Material.SmoothPlastic
-		puff.Color = Color3.fromRGB(218, 206, 184)
-		puff.Transparency = 0.35
+		puff.Color = color or Color3.fromRGB(218, 206, 184)
+		puff.Transparency = 0.3
 		puff.Size = Vector3.new(0.8, 0.8, 0.8)
-		local offset = Vector3.new(rng:NextNumber(-radius, radius), rng:NextNumber(0.5, 2.5), rng:NextNumber(-radius, radius))
+		local offset = Vector3.new(rng:NextNumber(-radius, radius), rng:NextNumber(0.4, 2.2), rng:NextNumber(-radius, radius))
 		puff.Position = origin + offset
 		puff.Parent = Workspace
 
@@ -205,19 +199,19 @@ local function spawnDustBurst(origin: Vector3, puffCount: number, radius: number
 	end
 end
 
--- === ВСПЛЫВАЮЩАЯ ЦИФРА «+N» (уплывает вверх за 0.5 с) ===
-local function spawnFloatingNumber(worldPos: Vector3, amount: number, isBeaver: boolean?)
+-- === ВСПЛЫВАЮЩИЙ БЕЙДЖ (ТОЛЬКО для Жёлудей и Эволюций — НИКАКИХ цифр урона!) ===
+local function spawnFloatingBadge(worldPos: Vector3, text: string, color: Color3)
 	local anchor = Instance.new("Part")
-	anchor.Name = "FloatTextAnchor"
+	anchor.Name = "FloatBadgeAnchor"
 	anchor.Size = Vector3.new(0.2, 0.2, 0.2)
 	anchor.Transparency = 1
 	anchor.Anchored = true
 	anchor.CanCollide = false
-	anchor.Position = worldPos + Vector3.new(rng:NextNumber(-1.4, 1.4), rng:NextNumber(0.2, 1.2), 0)
+	anchor.Position = worldPos + Vector3.new(rng:NextNumber(-1.2, 1.2), rng:NextNumber(0.3, 1.3), 0)
 	anchor.Parent = Workspace
 
 	local bb = Instance.new("BillboardGui")
-	bb.Size = UDim2.fromOffset(110, 42)
+	bb.Size = UDim2.fromOffset(150, 46)
 	bb.AlwaysOnTop = true
 	bb.Parent = anchor
 
@@ -226,17 +220,17 @@ local function spawnFloatingNumber(worldPos: Vector3, amount: number, isBeaver: 
 	lbl.BackgroundTransparency = 1
 	lbl.Font = Enum.Font.GothamBlack
 	lbl.TextScaled = true
-	lbl.TextStrokeTransparency = 0.25
-	lbl.TextColor3 = if isBeaver then Color3.fromRGB(255, 224, 118) else Color3.fromRGB(255, 255, 255)
-	lbl.Text = "+" .. Format.compact(amount)
+	lbl.TextStrokeTransparency = 0.2
+	lbl.TextColor3 = color
+	lbl.Text = text
 	lbl.Parent = bb
 
-	Anim.to(anchor, { Position = anchor.Position + Vector3.new(0, 3.6, 0) }, Config.feel.floatTextDur):Play()
+	Anim.to(anchor, { Position = anchor.Position + Vector3.new(0, 4.2, 0) }, Config.feel.floatTextDur):Play()
 	Anim.to(lbl, { TextTransparency = 1, TextStrokeTransparency = 1 }, Config.feel.floatTextDur):Play()
 	Debris:AddItem(anchor, Config.feel.floatTextDur + 0.08)
 end
 
--- === КЛИЕНТСКИЕ АНИМАЦИИ БОБРОВ И ГНОМА (60 FPS) ===
+-- === 60 FPS АНИМАЦИИ БОБРОВ И ГНОМА ===
 local activeBeaverStops: { [Instance]: () -> () } = {}
 local wizardController: { nod: () -> (), stop: () -> () }? = nil
 
@@ -249,7 +243,6 @@ local function hookBeaverModel(inst: Instance)
 end
 
 local function setupWorldRigs()
-	-- Подключаем анимации к каждому бобру в Workspace/Beavers (текущим и будущим)
 	task.spawn(function()
 		local beavers = Workspace:WaitForChild("Beavers", 15)
 		if not beavers then
@@ -270,7 +263,6 @@ local function setupWorldRigs()
 		end)
 	end)
 
-	-- Подключаем гнома-колдуна (поворот головы к игроку + дыхание + кивок при репликах)
 	task.spawn(function()
 		local hero = Workspace:WaitForChild("Hero", 15)
 		if not hero then
@@ -298,7 +290,7 @@ end
 
 setupWorldRigs()
 
--- === ОБРАБОТКА СОБЫТИЙ FEEDBACK ОТ СЕРВЕРА ===
+-- === ОБРАБОТКА СОБЫТИЙ FEEDBACK v2 ===
 FeedbackRemote.OnClientEvent:Connect(function(kind: string, data: any)
 	if type(data) ~= "table" then
 		data = {}
@@ -308,60 +300,85 @@ FeedbackRemote.OnClientEvent:Connect(function(kind: string, data: any)
 		if data.source == "player" then
 			local pos: Vector3 = if typeof(data.hitPos) == "Vector3"
 				then data.hitPos
-				else Vector3.new(0, 1.35 * m2s, 2.45 * m2s)
-			local chipCount = rng:NextInteger(Config.feel.chipCountMin, Config.feel.chipCountMax)
+				else Vector3.new(0, 1.75 * m2s, 2.45 * m2s)
+			local chipCount = if data.tool == "chainsaw" then 2 else rng:NextInteger(Config.feel.chipCountMin, Config.feel.chipCountMax)
 			spawnWoodChips(pos, chipCount)
-			spawnFloatingNumber(pos + Vector3.new(0, 1.2, 0), tonumber(data.damage) or 1, false)
-			triggerCameraShake(Config.feel.cameraShakeDur, Config.feel.cameraShakeAmp)
-			playChopSound()
+			triggerCameraShake(
+				if data.tool == "chainsaw" then 0.04 else Config.feel.cameraShakeDur,
+				if data.tool == "chainsaw" then 0.035 else Config.feel.cameraShakeAmp
+			)
+			playChopSound(tostring(data.tool or "hands"))
 		end
 
 	elseif kind == "beaver_tick" then
-		local perBeaver = tonumber(data.perBeaver) or 1
 		local positions = data.positions
 		if type(positions) == "table" then
 			for _, pos in ipairs(positions) do
 				if typeof(pos) == "Vector3" then
 					spawnWoodChips(pos, 2)
-					spawnFloatingNumber(pos + Vector3.new(0, 0.8, 0), perBeaver, true)
 				end
 			end
 		end
 
 	elseif kind == "chunk_pop" then
-		-- Отлетел целый кусок сектора (как в The Forest) — сочный выброс щепок и хруст!
 		local popPos: Vector3 = if typeof(data.pos) == "Vector3"
 			then data.pos
 			else Vector3.new(0, 1.8 * m2s, 2.2 * m2s)
 		spawnWoodChips(popPos, 5)
-		spawnDustBurst(popPos, 3, 2.2)
+		spawnDustBurst(popPos, 3, 2.2, nil)
+		local acorns = tonumber(data.acorns) or 0
+		if acorns > 0 then
+			spawnFloatingBadge(popPos + Vector3.new(0, 1.8, 0), "+" .. Format.compact(acorns) .. " 🌰", Color3.fromRGB(255, 206, 98))
+			playSound(Config.sounds.acorn, 0.9, true)
+		end
 		playSound(Config.sounds.crack, 0.85, true)
 		triggerCameraShake(0.09, 0.08)
 
-	elseif kind == "stage" then
-		local stage = tonumber(data.stage) or 1
-		if stage >= 4 then
-			spawnDustBurst(Vector3.new(0, 1.4 * m2s, 2.2 * m2s), 6, 4.0)
-			playSound(Config.sounds.crack, 1.2, false)
-			triggerCameraShake(0.14, 0.12)
+	elseif kind == "ring_clear" then
+		local ring = tonumber(data.ring) or 1
+		local acorns = tonumber(data.acorns) or 0
+		local origin = Vector3.new(0, 1.8 * m2s, 2.4 * m2s)
+		spawnDustBurst(origin, 6, 4.2, nil)
+		if acorns > 0 then
+			spawnFloatingBadge(origin + Vector3.new(0, 3.2, 0), string.format("360° +%s 🌰", Format.compact(acorns)), Color3.fromRGB(255, 228, 120))
 		end
-		if stage >= Config.maxStage then
+		playSound(Config.sounds.crack, 1.2, false)
+		if ring >= 5 then
 			playSound(Config.sounds.creak, 1.0, false)
 		end
+		triggerCameraShake(0.14, 0.12)
+
+	elseif kind == "saw_overheat" then
+		local pos: Vector3 = if typeof(data.hitPos) == "Vector3"
+			then data.hitPos
+			else Vector3.new(0, 1.8 * m2s, 2.4 * m2s)
+		spawnDustBurst(pos, 5, 2.2, Color3.fromRGB(235, 238, 244))
+		spawnFloatingBadge(pos + Vector3.new(0, 2.0, 0), "🔥 ПЕРЕГРЕВ!", Color3.fromRGB(255, 108, 84))
+		playSound(Config.sounds.overheat, 1.0, false)
+		triggerCameraShake(0.12, 0.10)
+
+	elseif kind == "evolution" then
+		local char = player.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local origin = if root then root.Position + Vector3.new(0, 2.0, 0) else Vector3.new(0, 2.5 * m2s, 4 * m2s)
+		local isAxe = data.tool == "axe"
+		local col = if isAxe then Color3.fromRGB(112, 232, 255) else Color3.fromRGB(255, 206, 78)
+		spawnDustBurst(origin, 7, 3.2, col)
+		spawnFloatingBadge(origin + Vector3.new(0, 2.4, 0), "✨ " .. tostring(data.name or "Эволюция!"), col)
+		playSound(Config.sounds.sparkle, 1.2, false)
 
 	elseif kind == "fell" then
 		playSound(Config.sounds.crack, 1.4, false)
-		-- Камера начинает дрожать в начале падения гиганта и прекращает сразу после приземления
 		triggerCameraShake(Config.treeVisual.fallDurationSec, 0.16)
 
 	elseif kind == "fell_impact" then
 		playSound(Config.sounds.fall, 1.4, false)
 		triggerCameraShake(0.45, 0.28)
-		spawnDustBurst(Vector3.new(0, 1.5, -18), 10, 12.0)
+		spawnDustBurst(Vector3.new(0, 1.5, -18), 10, 12.0, nil)
 
 	elseif kind == "sold" or kind == "bought" then
 		playSound(Config.sounds.coin, 0.9, true)
-		if kind == "bought" and data.item == "beaver" then
+		if kind == "bought" and (data.item == "beaver_1" or data.item == "beaver_2") then
 			playSound(Config.sounds.sparkle, 1.0, false)
 		end
 

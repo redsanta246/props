@@ -125,7 +125,7 @@ def build_rbxlx() -> str:
     ]
     remotes_children = [
         item_simple(ref, "RemoteEvent", rname, indent="      ")
-        for rname in ("ChopRequest", "BuyRequest", "SellRequest", "RestartRequest", "StateUpdate", "Feedback")
+        for rname in ("ChopRequest", "SwapToolRequest", "BuyRequest", "SellRequest", "RestartRequest", "StateUpdate", "Feedback")
     ]
     assets_children = [
         item_simple(ref, "Folder", fname, indent="      ")

@@ -1,12 +1,12 @@
 --!strict
 --[[
-	SaveService.lua — Сохранение и загрузка прогресса игрока в DataStoreService.
-	Правила архитектуры:
-	  • схема данных с полем version = 1 (чтобы будущие поля не ломали старые сейвы);
-	  • pcall вокруг каждого обращения, до 3 повторов с паузой;
-	  • автосейв каждые 60 секунд + сохранение при выходе + BindToClose;
-	  • если DataStore недоступен (например, локальный тест в Studio без API Services),
-	    игра продолжает работать в памяти и лишь пишет warn в консоль.
+	SaveService.lua — Сохранение и загрузка прогресса игрока v2 в DataStoreService.
+	Схема v2 хранит:
+	  • две валюты: sawdustBag (рюкзак), sawdustBank (опилки в банке), acorns (жёлуди);
+	  • инструменты + уровни прокачки: hasAxe (axeDmgLv, axeSpdLv), hasSaw (sawDmgLv, sawHeatLv, sawCoolLv), activeTool;
+	  • персонажа: carryLv, moveLv, yieldLv;
+	  • бобров: beavers (0..2), beaverSpdLv, beaverYldLv;
+	  • состояние дерева: sectorLayers[1..24] (0..6), sectorHp[1..24], spindleHp, ringsCleared, notchesBroken.
 ]]
 
 local DataStoreService = game:GetService("DataStoreService")
@@ -17,21 +17,33 @@ local Config = require(ReplicatedStorage:WaitForChild("Config"))
 
 export type PlayerData = {
 	version: number,
-	money: number,
-	wood: number,
-	toolIndex: number,
-	stage: number,              -- Текущая стадия одного гигантского дерева (1..Config.maxStage)
-	treeHp: number,             -- Остаток прочности текущей стадии
-	sectorProgress: { number }, -- Прогресс рубки каждого из 12 секторов по кругу (0..1)
+	sawdustBag: number,
+	sawdustBank: number,
+	acorns: number,
+	hasAxe: boolean,
+	axeDmgLv: number,
+	axeSpdLv: number,
+	hasSaw: boolean,
+	sawDmgLv: number,
+	sawHeatLv: number,
+	sawCoolLv: number,
+	carryLv: number,
+	moveLv: number,
+	yieldLv: number,
 	beavers: number,
-	hasCart: boolean,
-	speedLvl: number,
-	invLvl: number,
-	totalFelled: number,        -- Сколько раз полностью срублено гигантское дерево
-	finished: boolean,          -- Дерево уже повалено в текущем забеге (показаны титры)
+	beaverSpdLv: number,
+	beaverYldLv: number,
+	activeTool: string, -- "hands" | "axe" | "chainsaw"
+	sectorLayers: { number }, -- 1..24: сколько слоёв уже пробито (0..6)
+	sectorHp: { number },     -- 1..24: остаток скрытого HP текущего слоя
+	spindleHp: number,        -- остаток скрытого HP центральной шпильки
+	ringsCleared: number,     -- сколько полных колец 360° снято (0..6)
+	notchesBroken: number,    -- сколько индивидуальных выемок пробито (0..144)
+	totalFelled: number,
+	finished: boolean,
 }
 
-local STORE_NAME = "GiantTree_PlayerData_v1"
+local STORE_NAME = "GiantTree_PlayerData_v2"
 local AUTOSAVE_INTERVAL = 60
 local MAX_RETRIES = 3
 
@@ -42,69 +54,121 @@ local storeAvailable = false
 local cache: { [number]: PlayerData } = {}
 local dirty: { [number]: boolean } = {}
 
-local function makeEmptySectors(): { number }
-	local arr: { number } = {}
-	for i = 1, Config.treeVisual.radialSectors do
-		arr[i] = 0
+local function makeInitialTreeArrays(): ({ number }, { number })
+	local layers: { number } = {}
+	local hps: { number } = {}
+	local l0Hp = Config.tree.layerNotchHp[1]
+	for i = 1, Config.tree.sectors do
+		layers[i] = 0
+		hps[i] = l0Hp
 	end
-	return arr
+	return layers, hps
 end
 
--- Создаёт чистый профиль нового игрока
 function SaveService.createDefault(): PlayerData
+	local layers, hps = makeInitialTreeArrays()
 	return {
-		version = 1,
-		money = 0,
-		wood = 0,
-		toolIndex = 0,
-		stage = 1,
-		treeHp = Config.getStageMaxHp(1),
-		sectorProgress = makeEmptySectors(),
+		version = 2,
+		sawdustBag = 0,
+		sawdustBank = 0,
+		acorns = 0,
+		hasAxe = false,
+		axeDmgLv = 0,
+		axeSpdLv = 0,
+		hasSaw = false,
+		sawDmgLv = 0,
+		sawHeatLv = 0,
+		sawCoolLv = 0,
+		carryLv = 0,
+		moveLv = 0,
+		yieldLv = 0,
 		beavers = 0,
-		hasCart = false,
-		speedLvl = 0,
-		invLvl = 0,
+		beaverSpdLv = 0,
+		beaverYldLv = 0,
+		activeTool = "hands",
+		sectorLayers = layers,
+		sectorHp = hps,
+		spindleHp = Config.tree.spindleHp,
+		ringsCleared = 0,
+		notchesBroken = 0,
 		totalFelled = 0,
 		finished = false,
 	}
 end
 
--- Мигрирует и валидирует загруженные данные (защита от битых/старых полей)
 local function sanitize(raw: any): PlayerData
 	local def = SaveService.createDefault()
-	if type(raw) ~= "table" then
+	if type(raw) ~= "table" or tonumber(raw.version) ~= 2 then
 		return def
 	end
 
-	local stage = math.clamp(math.floor(tonumber(raw.stage or raw.tier) or 1), 1, Config.maxStage)
-	local maxHp = Config.getStageMaxHp(stage)
-	local hp = tonumber(raw.treeHp)
-	if not hp or hp <= 0 or hp > maxHp then
-		hp = maxHp
+	local hasAxe = raw.hasAxe == true
+	local hasSaw = raw.hasSaw == true
+	local activeTool = tostring(raw.activeTool or "hands")
+	if activeTool == "chainsaw" and not hasSaw then
+		activeTool = if hasAxe then "axe" else "hands"
+	elseif activeTool == "axe" and not hasAxe then
+		activeTool = "hands"
+	elseif activeTool ~= "hands" and activeTool ~= "axe" and activeTool ~= "chainsaw" then
+		activeTool = if hasSaw then "chainsaw" elseif hasAxe then "axe" else "hands"
 	end
 
-	local sectors = makeEmptySectors()
-	if type(raw.sectorProgress) == "table" then
-		for i = 1, Config.treeVisual.radialSectors do
-			local v = tonumber(raw.sectorProgress[i])
-			if v then
-				sectors[i] = math.clamp(v, 0, 1)
+	local layers, hps = makeInitialTreeArrays()
+	local broken = 0
+	local minLayer = Config.tree.layers
+	if type(raw.sectorLayers) == "table" then
+		for i = 1, Config.tree.sectors do
+			local lv = math.clamp(math.floor(tonumber(raw.sectorLayers[i]) or 0), 0, Config.tree.layers)
+			layers[i] = lv
+			broken += lv
+			if lv < minLayer then
+				minLayer = lv
+			end
+			if lv < Config.tree.layers then
+				local maxLayerHp = Config.tree.layerNotchHp[lv + 1] or Config.tree.layerNotchHp[1]
+				local savedHp = type(raw.sectorHp) == "table" and tonumber(raw.sectorHp[i]) or nil
+				if savedHp and savedHp > 0 and savedHp <= maxLayerHp then
+					hps[i] = savedHp
+				else
+					hps[i] = maxLayerHp
+				end
+			else
+				hps[i] = 0
 			end
 		end
+	else
+		minLayer = 0
+	end
+
+	local spindleHp = tonumber(raw.spindleHp)
+	if not spindleHp or spindleHp < 0 or spindleHp > Config.tree.spindleHp then
+		spindleHp = Config.tree.spindleHp
 	end
 
 	return {
-		version = 1,
-		money = math.max(0, math.floor(tonumber(raw.money) or 0)),
-		wood = math.max(0, math.floor(tonumber(raw.wood) or 0)),
-		toolIndex = math.clamp(math.floor(tonumber(raw.toolIndex) or 0), 0, Config.maxToolIndex),
-		stage = stage,
-		treeHp = hp,
-		sectorProgress = sectors,
+		version = 2,
+		sawdustBag = math.max(0, math.floor(tonumber(raw.sawdustBag) or 0)),
+		sawdustBank = math.max(0, math.floor(tonumber(raw.sawdustBank) or 0)),
+		acorns = math.max(0, math.floor(tonumber(raw.acorns) or 0)),
+		hasAxe = hasAxe,
+		axeDmgLv = math.clamp(math.floor(tonumber(raw.axeDmgLv) or 0), 0, Config.axe.maxDmgLv),
+		axeSpdLv = math.clamp(math.floor(tonumber(raw.axeSpdLv) or 0), 0, Config.axe.maxSpdLv),
+		hasSaw = hasSaw,
+		sawDmgLv = math.clamp(math.floor(tonumber(raw.sawDmgLv) or 0), 0, Config.saw.maxDmgLv),
+		sawHeatLv = math.clamp(math.floor(tonumber(raw.sawHeatLv) or 0), 0, Config.saw.maxHeatLv),
+		sawCoolLv = math.clamp(math.floor(tonumber(raw.sawCoolLv) or 0), 0, Config.saw.maxCoolLv),
+		carryLv = math.clamp(math.floor(tonumber(raw.carryLv) or 0), 0, Config.char.maxCarryLv),
+		moveLv = math.clamp(math.floor(tonumber(raw.moveLv) or 0), 0, Config.char.maxMoveLv),
+		yieldLv = math.clamp(math.floor(tonumber(raw.yieldLv) or 0), 0, Config.char.maxYieldLv),
 		beavers = math.clamp(math.floor(tonumber(raw.beavers) or 0), 0, Config.beaver.max),
-		hasCart = raw.hasCart == true,
-		speedLvl = math.clamp(math.floor(tonumber(raw.speedLvl) or 0), 0, Config.speed.max),
-		invLvl = math.clamp(math.floor(tonumber(raw.invLvl) or 0), 0, Config.inv.max),
+		beaverSpdLv = math.clamp(math.floor(tonumber(raw.beaverSpdLv) or 0), 0, Config.beaver.maxSpdLv),
+		beaverYldLv = math.clamp(math.floor(tonumber(raw.beaverYldLv) or 0), 0, Config.beaver.maxYldLv),
+		activeTool = activeTool,
+		sectorLayers = layers,
+		sectorHp = hps,
+		spindleHp = spindleHp,
+		ringsCleared = math.clamp(math.max(minLayer, math.floor(tonumber(raw.ringsCleared) or 0)), 0, Config.tree.layers),
+		notchesBroken = broken,
 		totalFelled = math.max(0, math.floor(tonumber(raw.totalFelled) or 0)),
 		finished = raw.finished == true,
 	}
@@ -114,7 +178,6 @@ local function keyFor(userId: number): string
 	return "player_" .. tostring(userId)
 end
 
--- Вызов с 3 повторами и паузой (экспоненциальная задержка 0.5, 1.0, 1.5 с)
 local function callWithRetries(fn: () -> any): (boolean, any)
 	local lastErr: any = nil
 	for attempt = 1, MAX_RETRIES do
@@ -142,7 +205,6 @@ function SaveService.init()
 		warn("[SaveService] DataStore недоступен, прогресс будет храниться в памяти: " .. tostring(ds))
 	end
 
-	-- Фоновый автосейв каждые 60 секунд
 	task.spawn(function()
 		while true do
 			task.wait(AUTOSAVE_INTERVAL)
@@ -154,7 +216,6 @@ function SaveService.init()
 		end
 	end)
 
-	-- Сохраняем всех при остановке сервера
 	game:BindToClose(function()
 		for _, player in ipairs(Players:GetPlayers()) do
 			SaveService.save(player)
@@ -210,6 +271,8 @@ function SaveService.save(player: Player): boolean
 
 	local ds = store :: DataStore
 	local snapshot = table.clone(data)
+	snapshot.sectorLayers = table.clone(data.sectorLayers)
+	snapshot.sectorHp = table.clone(data.sectorHp)
 	local ok, err = callWithRetries(function()
 		ds:SetAsync(keyFor(uid), snapshot)
 		return true

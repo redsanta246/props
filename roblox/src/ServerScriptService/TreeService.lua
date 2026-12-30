@@ -1,17 +1,12 @@
 --!strict
 --[[
-	TreeService.lua — 360° круговая рубка гигантского дерева в стиле The Forest!
-	Как работает:
-	  • Зона рубки (Y = 1.25..2.35 м) разбита на 12 секторов по 30° × 4 концентрических
-	    V-слоя глубины (48 кусков) вокруг тонкой центральной шпильки (trunk_spindle).
-	  • Сервер отслеживает точную позицию удара (hitPos) игрока и каждого бобра:
-	    углубление появляется ИМЕННО с той стороны ствола, куда бьёшь!
-	  • Когда сектор прорублен до шпильки (4/4 слоя), удары плавно перетекают на
-	    ближайшие соседние невырубленные сектора (чтобы игрок на телефоне не застрял).
-	  • Только когда дерево обрезано по кругу до тоненькой деревянной шпильки (стадия 10 -> 0 HP),
-	    шпилька ломается, и гигантское дерево эффектно падает в сторону от последнего удара!
-	  • Даже до импорта .glb в Studio (режим заглушки) создаёт полноценное 12×4 радиальное
-	    кольцо + тонкую шпильку из Parts — можно тестировать круговую рубку сразу по Play (F5)!
+	TreeService.lua — Скрытая послойная 360° рубка гигантского дерева (v2).
+	  • 24 сектора × 6 слоёв глубины (144 выемки) + тонкая центральная шпилька (spindle).
+	  • НИКАКИХ цифр HP или урона клиенту! Прогресс виден только по вырубленным выемкам,
+	    треску, вылетающим жёлудям и лёгкому крену ствола перед финалом.
+	  • Направленный трекинг: удар игрока или бобра бьёт именно в тот сектор, куда направлен.
+	    Когда сектор вырублен до шпильки (layer == 6), урон мягко перетекает на ближайший целый.
+	  • При пробитии выемки падают Жёлуди (1..12), а за полное 360° кольцо — бонус (+6..+80)!
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -28,16 +23,13 @@ local remotes: Folder = nil :: any
 local onGnomeEvent: ((Player, string) -> ())? = nil
 local onRestartReset: ((Player) -> ())? = nil
 
-local NUM_SECTORS = Config.treeVisual.radialSectors
-local NUM_LAYERS = Config.treeVisual.radialLayers
+local NUM_SECTORS = Config.tree.sectors
+local NUM_LAYERS = Config.tree.layers
 
--- Ссылки на визуальные узлы дерева в Workspace/TreeRoot
 local treeRoot: Model = nil :: any
 local fallingAssembly: Model? = nil
 local spindlePart: BasePart? = nil
--- radialChunks[sectorIdx 1..12][layerIdx 1..4] = BasePart
 local radialChunks: { [number]: { [number]: BasePart } } = {}
--- Центры секторов в XZ (берутся напрямую из реальных 3D-позиций наружных кусков!)
 local sectorCentersXZ: { [number]: Vector2 } = {}
 local lastFallDirXZ = Vector2.new(0, -1)
 local isFalling = false
@@ -51,7 +43,6 @@ local function setPartVisible(part: BasePart?, visible: boolean, collide: boolea
 	part.CanCollide = if collide == nil then visible else collide
 end
 
--- Привязывает 49-узловой trunk_chop_ring (48 кусков sec_00_0..sec_11_3 + trunk_spindle)
 local function indexRadialRing(ringContainer: Instance): boolean
 	table.clear(radialChunks)
 	table.clear(sectorCentersXZ)
@@ -66,8 +57,8 @@ local function indexRadialRing(ringContainer: Instance): boolean
 			else
 				local sStr, lStr = string.match(desc.Name, "^sec_(%d+)_(%d+)$")
 				if sStr and lStr then
-					local sIdx = (tonumber(sStr) or 0) + 1 -- 1..12
-					local lIdx = (tonumber(lStr) or 0) + 1 -- 1..4
+					local sIdx = (tonumber(sStr) or 0) + 1 -- 1..24
+					local lIdx = (tonumber(lStr) or 0) + 1 -- 1..6
 					if sIdx >= 1 and sIdx <= NUM_SECTORS and lIdx >= 1 and lIdx <= NUM_LAYERS then
 						radialChunks[sIdx] = radialChunks[sIdx] or {}
 						radialChunks[sIdx][lIdx] = desc
@@ -81,7 +72,6 @@ local function indexRadialRing(ringContainer: Instance): boolean
 		end
 	end
 
-	-- На случай если у какого-то сектора не было layer 1, берём любой доступный слой
 	for s = 1, NUM_SECTORS do
 		if not sectorCentersXZ[s] and radialChunks[s] then
 			for l = 1, NUM_LAYERS do
@@ -97,8 +87,7 @@ local function indexRadialRing(ringContainer: Instance): boolean
 	return foundChunks >= NUM_SECTORS
 end
 
--- Создаёт полноценную 360° радиальную заглушку (12 секторов × 4 слоя + тонкая шпилька),
--- чтобы игра сразу работала по Play в Studio даже до импорта .glb!
+-- Полноценная 24×6 радиальная заглушка (работает в Studio сразу по F5 до импорта .glb!)
 local function buildRadialPlaceholder()
 	local m2s = Config.METERS_TO_STUDS
 	local yBot = Config.treeVisual.chopYBotMeters * m2s
@@ -106,7 +95,6 @@ local function buildRadialPlaceholder()
 	local yTop = Config.treeVisual.chopYTopMeters * m2s
 	local chopH = yTop - yBot
 
-	-- 1. Нижний пень (0..1.25 м)
 	local stump = Instance.new("Part")
 	stump.Name = "PlaceholderStump"
 	stump.Shape = Enum.PartType.Cylinder
@@ -117,7 +105,6 @@ local function buildRadialPlaceholder()
 	stump.Anchored = true
 	stump.Parent = treeRoot
 
-	-- 2. 49-узловое кольцо рубки (12 секторов × 4 слоя + центральная тонкая шпилька)
 	local ringFolder = Instance.new("Model")
 	ringFolder.Name = "trunk_chop_ring"
 	ringFolder.Parent = treeRoot
@@ -132,20 +119,23 @@ local function buildRadialPlaceholder()
 	sp.Anchored = true
 	sp.Parent = ringFolder
 
-	local layerRadii = { 2.08, 1.54, 1.02, 0.54 } -- от наружной коры к шпильке (метры)
-	local layerDepths = { 0.58, 0.54, 0.50, 0.44 }
+	-- 6 тонких концентрических слоёв (от внешней коры 2.16 м до шпильки 0.38 м)
+	local layerRadii = { 2.16, 1.82, 1.48, 1.14, 0.80, 0.48 }
+	local layerDepths = { 0.36, 0.36, 0.36, 0.35, 0.34, 0.30 }
 	local layerColors = {
-		Color3.fromRGB(96, 66, 42),   -- слой 0: кора
-		Color3.fromRGB(210, 174, 122), -- слой 1: свежая заболонь
-		Color3.fromRGB(186, 146, 94),  -- слой 2: средняя древесина
-		Color3.fromRGB(154, 112, 68),  -- слой 3: сердцевина у шпильки
+		Color3.fromRGB(96, 66, 42),   -- L0: внешняя кора
+		Color3.fromRGB(214, 180, 128), -- L1: подкорье
+		Color3.fromRGB(198, 162, 108), -- L2: светлая древесина
+		Color3.fromRGB(180, 140, 88),  -- L3: плотная середина
+		Color3.fromRGB(158, 116, 70),  -- L4: ядровая древесина
+		Color3.fromRGB(132, 92, 54),   -- L5: железная сердцевина
 	}
 
 	for s = 0, NUM_SECTORS - 1 do
 		local ang = (s / NUM_SECTORS) * math.pi * 2
 		for l = 0, NUM_LAYERS - 1 do
 			local rM = layerRadii[l + 1]
-			local chordW = math.max(0.32, (2 * math.pi * rM / NUM_SECTORS) * 1.04) * m2s
+			local chordW = math.max(0.18, (2 * math.pi * rM / NUM_SECTORS) * 1.05) * m2s
 			local depthS = layerDepths[l + 1] * m2s
 			local px = math.cos(ang) * rM * m2s
 			local pz = math.sin(ang) * rM * m2s
@@ -163,7 +153,6 @@ local function buildRadialPlaceholder()
 
 	indexRadialRing(ringFolder)
 
-	-- 3. Падающая верхняя часть (2.35..23 м + 4 кроны) с пивотом ровно на высоте талии шпильки 1.80 м
 	local fallModel = Instance.new("Model")
 	fallModel.Name = "FallingAssembly"
 	fallModel.Parent = treeRoot
@@ -209,10 +198,9 @@ local function buildRadialPlaceholder()
 	end
 
 	fallingAssembly = fallModel
-	visualMode = "placeholder_radial"
+	visualMode = "placeholder_radial_24x6"
 end
 
--- Находит или собирает визуальную структуру Workspace/TreeRoot
 local function bindTreeVisuals()
 	local existing = Workspace:FindFirstChild("TreeRoot")
 	if existing and existing:IsA("Model") then
@@ -223,7 +211,6 @@ local function bindTreeVisuals()
 		treeRoot.Parent = Workspace
 	end
 
-	-- Вариант 1: StudioSetup уже собрал реальный trunk_chop_ring в Workspace/TreeRoot
 	local existingRing = treeRoot:FindFirstChild("trunk_chop_ring")
 	if existingRing and indexRadialRing(existingRing) then
 		fallingAssembly = treeRoot:FindFirstChild("FallingAssembly") :: Model?
@@ -231,7 +218,6 @@ local function bindTreeVisuals()
 		return
 	end
 
-	-- Вариант 2: trunk_chop_ring лежит в ReplicatedStorage/Assets/Trees
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
 	local treesFolder = assets and assets:FindFirstChild("Trees")
 	local ringTpl = treesFolder and treesFolder:FindFirstChild("trunk_chop_ring")
@@ -246,11 +232,9 @@ local function bindTreeVisuals()
 		end
 	end
 
-	-- Вариант 3: Встроенная 360° радиальная заглушка (работает сразу по Play!)
 	buildRadialPlaceholder()
 end
 
--- Находит индекс сектора (1..12), физически ближайшего к точке удара hitPos в XZ
 local function pickSectorForHitPos(hitPos: Vector3?): number
 	if not hitPos then
 		return 1
@@ -277,77 +261,76 @@ local function pickSectorForHitPos(hitPos: Vector3?): number
 	return bestIdx
 end
 
--- Выбирает ближайший НЕДОРУБЛЕННЫЙ сектор (если целевой уже прорублен до шпильки -> расширяем вырез!)
-local function findTargetSector(sectors: { number }, preferred: number): number?
-	if (sectors[preferred] or 0) < 0.999 then
+-- Находит ближайший ещё не прорубленный до шпильки сектор (layer < 6)
+local function findTargetSector(sectorLayers: { number }, preferred: number): number?
+	if (sectorLayers[preferred] or 0) < NUM_LAYERS then
 		return preferred
 	end
 	for offset = 1, math.floor(NUM_SECTORS / 2) do
 		local cw = ((preferred - 1 + offset) % NUM_SECTORS) + 1
-		if (sectors[cw] or 0) < 0.999 then
+		if (sectorLayers[cw] or 0) < NUM_LAYERS then
 			return cw
 		end
 		local ccw = ((preferred - 1 - offset + NUM_SECTORS) % NUM_SECTORS) + 1
-		if (sectors[ccw] or 0) < 0.999 then
+		if (sectorLayers[ccw] or 0) < NUM_LAYERS then
 			return ccw
 		end
 	end
 	return nil
 end
 
--- Применяет видимость всех 48 кусков + центральной шпильки по массиву sectorProgress
-function TreeService.syncVisual(stage: number, treeHp: number, finished: boolean, sectors: { number }?)
+function TreeService.syncVisual(sectorLayers: { number }?, ringsCleared: number, finished: boolean)
 	if not treeRoot then
 		return
 	end
 	local m2s = Config.METERS_TO_STUDS
 
 	for s = 1, NUM_SECTORS do
-		local pVal = if finished then 1.0 else (if sectors then (sectors[s] or 0) else 0)
+		local clearedLv = if finished then NUM_LAYERS else (if sectorLayers then (sectorLayers[s] or 0) else 0)
 		local layers = radialChunks[s]
 		if layers then
 			for l = 1, NUM_LAYERS do
-				local threshold = l / NUM_LAYERS -- 0.25, 0.50, 0.75, 1.00
-				local carved = finished or (pVal >= threshold - 0.001)
+				local carved = finished or (clearedLv >= l)
 				setPartVisible(layers[l], not carved, not carved)
 			end
 		end
 	end
 
-	-- Шпилька видна до самого момента финального падения (ломается при finished/isFalling)
 	setPartVisible(spindlePart, not finished and not isFalling, not finished and not isFalling)
 
-	-- Накопленный лёгкий крен ствола на стадиях 7..9 (+1° за стадию)
+	-- Плавный крен ствола, когда сняты 4+ полных кольца (подсказывает близость финала без цифр!)
 	if fallingAssembly and not isFalling and not finished then
-		local leanDeg = if stage >= 7 then math.min(stage - 6, Config.treeVisual.maxStageLeanDeg) else 0
+		local leanDeg = if ringsCleared >= 4 then math.min((ringsCleared - 3) * 1.0, Config.treeVisual.maxStageLeanDeg) else 0
 		local basePivot = CFrame.new(0, Config.treeVisual.chopYMidMeters * m2s, 0)
 		fallingAssembly:PivotTo(basePivot * CFrame.Angles(math.rad(leanDeg), 0, 0))
 	end
 end
 
--- Запускает финальное падение после того, как все 12 секторов срублены до шпильки и шпилька сломалась
 local function triggerFinaleFall(player: Player, data: any)
 	if isFalling then
 		return
 	end
 	isFalling = true
 	data.finished = true
-	data.treeHp = 0
+	data.spindleHp = 0
 	for s = 1, NUM_SECTORS do
-		data.sectorProgress[s] = 1.0
+		data.sectorLayers[s] = NUM_LAYERS
+		data.sectorHp[s] = 0
 	end
+	data.ringsCleared = NUM_LAYERS
+	data.notchesBroken = NUM_SECTORS * NUM_LAYERS
 	data.totalFelled += 1
 
-	local bonusCoins = economyService.sellWood(player, true)
+	local bonusSawdust = economyService.sellSawdust(player, true)
 	saveService.markDirty(player)
 	economyService.pushState(player)
-	TreeService.syncVisual(data.stage, 0, true, data.sectorProgress)
+	TreeService.syncVisual(data.sectorLayers, data.ringsCleared, true)
 
 	local feedbackRemote = remotes:FindFirstChild("Feedback") :: RemoteEvent?
 	if feedbackRemote then
 		feedbackRemote:FireClient(player, "fell", {
 			totalFelled = data.totalFelled,
-			bonusCoins = bonusCoins,
+			bonusSawdust = bonusSawdust,
 			duration = Config.treeVisual.fallDurationSec,
 		})
 	end
@@ -355,7 +338,6 @@ local function triggerFinaleFall(player: Player, data: any)
 		onGnomeEvent(player, "finale")
 	end
 
-	-- Падаем в направлении последнего удара (или от игрока), вращая вокруг талии шпильки
 	local fallYaw = math.atan2(lastFallDirXZ.X, lastFallDirXZ.Y)
 	task.delay(0.3, function()
 		if fallingAssembly then
@@ -364,7 +346,7 @@ local function triggerFinaleFall(player: Player, data: any)
 			fallingAssembly:PivotTo(orientedBase)
 			Anim.fallTree(
 				fallingAssembly,
-				Config.treeVisual.fallDurationSec - 1.5,
+				Config.treeVisual.fallDurationSec - 1.2,
 				Config.treeVisual.fallAngleDeg,
 				function()
 					if feedbackRemote then
@@ -376,103 +358,127 @@ local function triggerFinaleFall(player: Player, data: any)
 	end)
 end
 
--- Наносит урон дереву от игрока или бобра с 360° трекингом стороны удара!
+-- Наносит скрытый урон в целевой сектор; при пробитии выемки — удаляет меш и выдаёт жёлуди!
 function TreeService.applyDamage(
 	player: Player,
 	damage: number,
 	source: "player" | "beaver",
-	hitPos: Vector3?
+	hitPos: Vector3?,
+	sawdustGained: number?
 )
 	local data = saveService.get(player)
 	if not data or data.finished or isFalling or damage <= 0 then
 		return
 	end
 
-	local stageMaxBefore = Config.getStageMaxHp(data.stage)
-	-- Нормированный прогресс (10 стадий = 12 секторов -> каждый сектор = 10/12 стадии)
-	local normDelta = (damage / math.max(stageMaxBefore, 1)) * (NUM_SECTORS / Config.maxStage)
-
-	-- 1. Записываем направление удара и углубляем именно тот сектор, куда пришёл удар!
-	local sectors = data.sectorProgress
+	local layers = data.sectorLayers
+	local hps = data.sectorHp
 	local hitSector = pickSectorForHitPos(hitPos)
 	if hitPos and (hitPos.X * hitPos.X + hitPos.Z * hitPos.Z) > 0.1 then
-		-- Дерево валится в сторону от последнего удара (вглубь ствола)
 		lastFallDirXZ = Vector2.new(-hitPos.X, -hitPos.Z).Unit
 	end
 
-	local poppedPositions: { Vector3 } = {}
-	local remainingNorm = normDelta
-	while remainingNorm > 1e-6 do
-		local tgt = findTargetSector(sectors, hitSector)
+	local poppedEvents: { { pos: Vector3, acorns: number, layer: number } } = {}
+	local ringBonuses: { { ring: number, acorns: number } } = {}
+	local felled = false
+	local rem = damage
+
+	while rem > 1e-6 do
+		local tgt = findTargetSector(layers, hitSector)
 		if not tgt then
+			-- Все 144 выемки сняты — бьём тонкую центральную шпильку!
+			data.spindleHp -= rem
+			rem = 0
+			if data.spindleHp <= 0 then
+				data.spindleHp = 0
+				felled = true
+			end
 			break
 		end
-		local beforeVal = sectors[tgt] or 0
-		local beforeLayers = math.floor(beforeVal * NUM_LAYERS + 1e-5)
-		local room = 1.0 - beforeVal
-		local add = math.min(remainingNorm, room)
-		local afterVal = math.min(1.0, beforeVal + add)
-		sectors[tgt] = afterVal
-		remainingNorm -= add
 
-		local afterLayers = math.floor(afterVal * NUM_LAYERS + 1e-5)
-		if afterLayers > beforeLayers and radialChunks[tgt] then
-			for l = beforeLayers + 1, math.min(afterLayers, NUM_LAYERS) do
-				local chunkPart = radialChunks[tgt][l]
-				if chunkPart then
-					table.insert(poppedPositions, chunkPart.Position)
+		local curLayer = layers[tgt] or 0 -- 0..5
+		local curHp = hps[tgt] or Config.tree.layerNotchHp[curLayer + 1] or 18
+		local take = math.min(rem, curHp)
+		curHp -= take
+		rem -= take
+
+		if curHp <= 1e-6 then
+			local brokeLayer = curLayer + 1 -- 1..6
+			layers[tgt] = brokeLayer
+			data.notchesBroken += 1
+
+			local acornDrop = Config.tree.layerAcornDrop[brokeLayer] or 1
+			economyService.addAcorns(player, acornDrop)
+
+			local popPos = Vector3.new(0, Config.treeVisual.chopYMidMeters * Config.METERS_TO_STUDS, 2.2 * Config.METERS_TO_STUDS)
+			if radialChunks[tgt] and radialChunks[tgt][brokeLayer] then
+				popPos = radialChunks[tgt][brokeLayer].Position
+			end
+			table.insert(poppedEvents, {
+				pos = popPos,
+				acorns = acornDrop,
+				layer = brokeLayer,
+			})
+
+			if brokeLayer < NUM_LAYERS then
+				hps[tgt] = Config.tree.layerNotchHp[brokeLayer + 1]
+			else
+				hps[tgt] = 0
+			end
+
+			-- Проверяем, завершено ли очередное полное 360° кольцо!
+			local minLv = NUM_LAYERS
+			for s = 1, NUM_SECTORS do
+				if (layers[s] or 0) < minLv then
+					minLv = layers[s] or 0
 				end
 			end
-		end
-	end
-
-	-- 2. Обновляем экономические 10 стадий HP (баланс sim_final.py сохранён 1-в-1!)
-	data.treeHp -= damage
-	local stageChanged = false
-	local felled = false
-
-	while data.treeHp <= 0 do
-		if data.stage >= Config.maxStage then
-			felled = true
-			data.treeHp = 0
-			break
+			if minLv > data.ringsCleared then
+				for r = data.ringsCleared + 1, minLv do
+					local bonus = Config.tree.layerRingBonus[r] or 10
+					economyService.addAcorns(player, bonus)
+					table.insert(ringBonuses, { ring = r, acorns = bonus })
+				end
+				data.ringsCleared = minLv
+			end
 		else
-			local overflow = -data.treeHp
-			data.stage += 1
-			stageChanged = true
-			data.treeHp = Config.getStageMaxHp(data.stage) - overflow
+			hps[tgt] = curHp
 		end
 	end
 
 	saveService.markDirty(player)
-	TreeService.syncVisual(data.stage, data.treeHp, data.finished, sectors)
+	TreeService.syncVisual(layers, data.ringsCleared, data.finished)
 
+	-- ВАЖНО: клиенту НИКОГДА не отправляется damage или treeHp! Только визуальные эффекты и жёлуди!
 	local feedbackRemote = remotes:FindFirstChild("Feedback") :: RemoteEvent?
 	if feedbackRemote then
-		local maxHp = Config.getStageMaxHp(data.stage)
 		feedbackRemote:FireClient(player, "hit", {
-			damage = math.floor(damage + 0.5),
 			source = source,
+			tool = data.activeTool,
 			hitPos = hitPos,
-			sector = hitSector,
-			stage = data.stage,
-			stageHpRatio = math.clamp(data.treeHp / math.max(maxHp, 1), 0, 1),
+			sawdust = sawdustGained or 0,
 		})
-		for _, popPos in ipairs(poppedPositions) do
-			feedbackRemote:FireClient(player, "chunk_pop", { pos = popPos })
+		for _, pop in ipairs(poppedEvents) do
+			feedbackRemote:FireClient(player, "chunk_pop", {
+				pos = pop.pos,
+				acorns = pop.acorns,
+				layer = pop.layer,
+			})
 		end
-		if stageChanged then
-			feedbackRemote:FireClient(player, "stage", { stage = data.stage })
-		end
-	end
-
-	if stageChanged and onGnomeEvent then
-		if data.stage == 2 then
-			onGnomeEvent(player, "stage_1")
-		elseif data.stage == 4 then
-			onGnomeEvent(player, "stage_3")
-		elseif data.stage == 8 then
-			onGnomeEvent(player, "stage_7")
+		for _, rb in ipairs(ringBonuses) do
+			feedbackRemote:FireClient(player, "ring_clear", {
+				ring = rb.ring,
+				acorns = rb.acorns,
+			})
+			if onGnomeEvent then
+				if rb.ring == 1 then
+					onGnomeEvent(player, "ring_1")
+				elseif rb.ring == 3 then
+					onGnomeEvent(player, "ring_3")
+				elseif rb.ring == 6 then
+					onGnomeEvent(player, "ring_5")
+				end
+			end
 		end
 	end
 
@@ -483,7 +489,6 @@ function TreeService.applyDamage(
 	end
 end
 
--- Полный перезапуск после титров («Начать заново»)
 function TreeService.restartForPlayer(player: Player)
 	local data = saveService.get(player)
 	if not data then
@@ -504,11 +509,12 @@ function TreeService.restartForPlayer(player: Player)
 	if fallingAssembly then
 		fallingAssembly:PivotTo(CFrame.new(0, Config.treeVisual.chopYMidMeters * m2s, 0))
 	end
-	TreeService.syncVisual(data.stage, data.treeHp, false, data.sectorProgress)
+	TreeService.syncVisual(data.sectorLayers, data.ringsCleared, false)
 
 	if onRestartReset then
 		onRestartReset(player)
 	end
+	economyService.applyWalkSpeed(player)
 	economyService.pushState(player)
 
 	local feedbackRemote = remotes:FindFirstChild("Feedback") :: RemoteEvent?
@@ -534,8 +540,8 @@ function TreeService.init(deps: {
 	onRestartReset = deps.onRestartReset
 
 	bindTreeVisuals()
-	TreeService.syncVisual(1, Config.getStageMaxHp(1), false, nil)
-	print("[TreeService] Инициализирован 360° The Forest режим: " .. visualMode)
+	TreeService.syncVisual(nil, 0, false)
+	print("[TreeService] Инициализирован v2 24×6 The Forest режим (без цифр HP): " .. visualMode)
 end
 
 return TreeService

@@ -1,11 +1,9 @@
 --!strict
 --[[
-	BeaverService.lua — Пассивная добыча и физический спавн до 5 бобров вокруг ствола.
-	Правила из balans-i-chisla.md и oschuschenie-igry.md:
-	  • каждый бобёр снимает 0.25% прочности текущей стадии в секунду (никогда не обесценивается);
-	  • древесина бобров продаётся сразу в монеты (в инвентарь игрока не идёт);
-	  • при покупке бобёр физически появляется у ствола по кругу радиусом ~3.6 м, лицом к стволу;
-	  • анимацию частей бобра (голова/лапы/хвост) крутит клиент (FeedbackClient) для 60 FPS.
+	BeaverService.lua — Пассивная добыча и физический спавн до 2 бобров (нанимаются за Жёлуди!).
+	  • Каждый бобёр реально выгрызает визуальные выемки со своей стороны ствола (24×6).
+	  • Частота укусов и скрытый урон растут от прокачки `beaverSpdLv` (0.75 -> 2.60 укусов/с).
+	  • Опилки `beaverYldLv` (4 -> 155/укус) доставляются СРАЗУ в банк игрока, не забивая рюкзак!
 ]]
 
 local Players = game:GetService("Players")
@@ -23,21 +21,19 @@ local remotes: Folder = nil :: any
 
 local beaversFolder: Folder = nil :: any
 local spawnedSlots: { [number]: Model } = {}
+local biteAccum: { [number]: number } = {}
 
--- Вычисляет точку и CFrame для бобра №slotIndex (1..5) на кольце вокруг ствола, лицом к дереву (-Z)
 local function getSlotCFrame(slotIndex: number): CFrame
 	local m2s = Config.METERS_TO_STUDS
 	local radius = Config.beaver.ringRadiusMeters * m2s
-	-- Ставим бобров полукругом со стороны игрока (+Z), чтобы сразу было видно после покупки
-	local anglesDeg = { -42, 42, -88, 88, 145 }
-	local deg = anglesDeg[slotIndex] or ((slotIndex - 1) * 72)
+	-- Два бобра спереди-слева и спереди-справа, чтобы оба были хорошо видны во время рубки
+	local anglesDeg = { -38, 38 }
+	local deg = anglesDeg[slotIndex] or ((slotIndex - 1) * 76)
 	local rad = math.rad(deg)
 	local pos = Vector3.new(math.sin(rad) * radius, 0, math.cos(rad) * radius)
-	-- CFrame.lookAt разворачивает -Z модели точно к центру дерева (0, 0, 0)
 	return CFrame.lookAt(pos, Vector3.new(0, 0, 0))
 end
 
--- Создаёт милую заглушку бобра, если .glb ещё не импортированы в ReplicatedStorage/Assets/Characters
 local function createPlaceholderBeaver(slotIndex: number): Model
 	local m2s = Config.METERS_TO_STUDS
 	local model = Instance.new("Model")
@@ -84,7 +80,6 @@ local function createPlaceholderBeaver(slotIndex: number): Model
 	return model
 end
 
--- Клонирует модель бобра из ReplicatedStorage/Assets/Characters (или создаёт заглушку)
 local function buildBeaverModel(slotIndex: number): Model
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
 	local chars = assets and assets:FindFirstChild("Characters")
@@ -105,8 +100,7 @@ local function buildBeaverModel(slotIndex: number): Model
 	end
 
 	model.Name = "Beaver_" .. tostring(slotIndex)
-	-- Сохраняем уникальный сдвиг фазы (0..1.2 с), чтобы бобры не качались синхронно как роботы
-	model:SetAttribute("PhaseOffset", ((slotIndex - 1) * 0.27) % 1.2)
+	model:SetAttribute("PhaseOffset", ((slotIndex - 1) * 0.45) % 1.2)
 	model:SetAttribute("SlotIndex", slotIndex)
 
 	for _, desc in ipairs(model:GetDescendants()) do
@@ -116,7 +110,6 @@ local function buildBeaverModel(slotIndex: number): Model
 		end
 	end
 
-	-- Выравниваем модель точно на землю (minY = 0) в выбранной точке кольца
 	local targetCF = getSlotCFrame(slotIndex)
 	model:PivotTo(targetCF)
 	local bboxCF, bboxSize = model:GetBoundingBox()
@@ -129,11 +122,9 @@ local function buildBeaverModel(slotIndex: number): Model
 	return model
 end
 
--- Синхронизирует количество физических бобров у ствола (0..5)
 function BeaverService.syncCount(count: number)
 	local target = math.clamp(math.floor(count), 0, Config.beaver.max)
 
-	-- Удаляем лишних (например, после «Начать заново»)
 	for i = target + 1, Config.beaver.max do
 		if spawnedSlots[i] then
 			spawnedSlots[i]:Destroy()
@@ -141,12 +132,15 @@ function BeaverService.syncCount(count: number)
 		end
 	end
 
-	-- Добавляем новых
 	for i = 1, target do
 		if not spawnedSlots[i] or not spawnedSlots[i].Parent then
 			spawnedSlots[i] = buildBeaverModel(i)
 		end
 	end
+end
+
+function BeaverService.clearPlayer(player: Player)
+	biteAccum[player.UserId] = nil
 end
 
 function BeaverService.init(deps: {
@@ -169,39 +163,46 @@ function BeaverService.init(deps: {
 		beaversFolder.Parent = Workspace
 	end
 
-	-- Раз в секунду каждый купленный бобёр грызёт ствол СО СВОЕЙ СТОРОНЫ и приносит монеты
+	-- Тик 0.2 с с точным аккумулятором укусов по Config.getBeaverRate(beaverSpdLv)
 	task.spawn(function()
+		local step = 0.2
 		while true do
-			task.wait(1.0)
+			task.wait(step)
 			for _, player in ipairs(Players:GetPlayers()) do
 				local data = saveService.get(player)
 				if data and not data.finished and data.beavers > 0 then
-					local stageMaxHp = Config.getStageMaxHp(data.stage)
-					local perBeaver = math.max(1, math.floor(stageMaxHp * Config.beaver.pctPerSec + 0.5))
-					local totalDmg = perBeaver * data.beavers
+					local uid = player.UserId
+					local rate = Config.getBeaverRate(data.beaverSpdLv)
+					local acc = (biteAccum[uid] or 0) + rate * step
+					local bites = math.floor(acc)
+					biteAccum[uid] = acc - bites
 
-					-- Сразу зачисляем монеты (бобры не забивают инвентарь игрока)
-					economyService.addDirectMoney(player, totalDmg * Config.woodToMoney)
+					if bites >= 1 then
+						local biteDmg = Config.getBeaverDamage(data.beaverSpdLv) * bites
+						local biteSawdust = Config.getBeaverYield(data.beaverYldLv) * bites
+						local positions: { Vector3 } = {}
 
-					local positions: { Vector3 } = {}
-					for i = 1, data.beavers do
-						local mdl = spawnedSlots[i]
-						if mdl and mdl.Parent then
-							local bPos = mdl:GetPivot().Position + Vector3.new(0, 1.4, 0)
-							table.insert(positions, bPos)
-							-- Каждый бобёр буквально выгрызает углубление в том секторе, где стоит!
-							treeService.applyDamage(player, perBeaver, "beaver", bPos)
-						else
-							treeService.applyDamage(player, perBeaver, "beaver", nil)
+						for i = 1, data.beavers do
+							-- Опилки от бобров идут напрямую в банк (не занимают рюкзак!)
+							economyService.addDirectSawdust(player, biteSawdust)
+							local mdl = spawnedSlots[i]
+							if mdl and mdl.Parent then
+								local bPos = mdl:GetPivot().Position + Vector3.new(0, 1.4, 0)
+								table.insert(positions, bPos)
+								treeService.applyDamage(player, biteDmg, "beaver", bPos, biteSawdust)
+							else
+								treeService.applyDamage(player, biteDmg, "beaver", nil, biteSawdust)
+							end
 						end
-					end
 
-					local feedbackRemote = remotes:FindFirstChild("Feedback") :: RemoteEvent?
-					if feedbackRemote and #positions > 0 then
-						feedbackRemote:FireClient(player, "beaver_tick", {
-							perBeaver = perBeaver,
-							positions = positions,
-						})
+						local feedbackRemote = remotes:FindFirstChild("Feedback") :: RemoteEvent?
+						if feedbackRemote and #positions > 0 then
+							-- Отправляем только визуальные позиции и опилки (НИКАКОГО урона!)
+							feedbackRemote:FireClient(player, "beaver_tick", {
+								sawdust = biteSawdust,
+								positions = positions,
+							})
+						end
 					end
 				end
 			end

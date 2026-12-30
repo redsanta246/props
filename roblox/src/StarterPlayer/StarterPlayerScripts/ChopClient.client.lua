@@ -1,12 +1,9 @@
 --!strict
 --[[
-	ChopClient.client.lua — Ввод игрока: работают ОБА режима — и удержание, и тап!
-	  • Держишь палец (или ЛКМ) на дереве (или рядом с деревом) — удары идут автоматически
-	    с частотой текущего топора + прокачки скорости.
-	  • Короткий тап тоже мгновенно отправляет удар (без задержки).
-	  • Пока держишь — у дерева пульсирует круг-прицел (понятно без текстового обучения).
-	  • Когда подходишь к торговцу с древесиной — автоматическая продажа (или по кнопке в HUD).
-	  • Первые 10 секунд для новичка показывает ненавязчивую стрелку-указатель над стволом.
+	ChopClient.client.lua — Ввод игрока v2:
+	  • Удержание и тап по дереву (с частотой активного инструмента: Руки / Топор / Бензопила).
+	  • Клавиши 1 (Топор/Руки) и 2 (Бензопила) для мгновенного свитча на ПК (на телефоне — кнопки в HUD).
+	  • Автосдача опилок из рюкзака при подходе к прилавку Торговца!
 ]]
 
 local Players = game:GetService("Players")
@@ -18,19 +15,22 @@ local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local ChopRequest = Remotes:WaitForChild("ChopRequest") :: RemoteEvent
+local SwapToolRequest = Remotes:WaitForChild("SwapToolRequest") :: RemoteEvent
 local SellRequest = Remotes:WaitForChild("SellRequest") :: RemoteEvent
 local StateUpdate = Remotes:WaitForChild("StateUpdate") :: RemoteEvent
+local FeedbackRemote = Remotes:WaitForChild("Feedback") :: RemoteEvent
 
 local player = Players.LocalPlayer
 local camera = Workspace.CurrentCamera
 local m2s = Config.METERS_TO_STUDS
 
--- Клиентское состояние (приходит с сервера)
 local state = {
-	toolIndex = 0,
-	speedLvl = 0,
-	wood = 0,
-	hasCart = false,
+	activeTool = "hands",
+	hasAxe = false,
+	axeSpdLv = 0,
+	hasSaw = false,
+	sawdustBag = 0,
+	overheated = false,
 	finished = false,
 }
 
@@ -38,14 +38,28 @@ StateUpdate.OnClientEvent:Connect(function(payload: any)
 	if type(payload) ~= "table" then
 		return
 	end
-	if payload.toolIndex ~= nil then state.toolIndex = payload.toolIndex end
-	if payload.speedLvl ~= nil then state.speedLvl = payload.speedLvl end
-	if payload.wood ~= nil then state.wood = payload.wood end
-	if payload.hasCart ~= nil then state.hasCart = payload.hasCart end
+	if payload.activeTool ~= nil then state.activeTool = payload.activeTool end
+	if payload.hasAxe ~= nil then state.hasAxe = payload.hasAxe end
+	if payload.axeSpdLv ~= nil then state.axeSpdLv = payload.axeSpdLv end
+	if payload.hasSaw ~= nil then state.hasSaw = payload.hasSaw end
+	if payload.sawdustBag ~= nil then state.sawdustBag = payload.sawdustBag end
+	if payload.overheated ~= nil then state.overheated = payload.overheated end
 	if payload.finished ~= nil then state.finished = payload.finished end
 end)
 
--- Пульсирующий круг-прицел у дерева (показывается, пока игрок держит палец / ЛКМ)
+FeedbackRemote.OnClientEvent:Connect(function(kind: string, data: any)
+	if kind == "heat_update" and type(data) == "table" then
+		if data.overheated ~= nil then
+			state.overheated = data.overheated == true
+		end
+	elseif kind == "saw_overheat" then
+		state.overheated = true
+	elseif kind == "saw_cooled" then
+		state.overheated = false
+	end
+end)
+
+-- Пульсирующий круг-прицел у дерева
 local ringPart = Instance.new("Part")
 ringPart.Name = "ChopTargetRing"
 ringPart.Shape = Enum.PartType.Cylinder
@@ -56,10 +70,9 @@ ringPart.Material = Enum.Material.Neon
 ringPart.Color = Color3.fromRGB(127, 214, 160)
 ringPart.Transparency = 1
 ringPart.Size = Vector3.new(0.18, 2.2 * m2s, 2.2 * m2s)
-ringPart.CFrame = CFrame.new(0, 1.35 * m2s, 2.45 * m2s) * CFrame.Angles(0, math.rad(90), 0)
+ringPart.CFrame = CFrame.new(0, 1.75 * m2s, 2.45 * m2s) * CFrame.Angles(0, math.rad(90), 0)
 ringPart.Parent = Workspace
 
--- Короткая стрелка-подсказка первые 10 секунд игры (исчезает сразу после первого удара)
 local tutorialGui = Instance.new("BillboardGui")
 tutorialGui.Name = "FirstChopArrow"
 tutorialGui.Size = UDim2.fromOffset(180, 70)
@@ -88,7 +101,7 @@ end)
 
 local isHolding = false
 local lastSentAt = 0
-local lastHitPos = Vector3.new(0, 1.35 * m2s, 2.45 * m2s)
+local lastHitPos = Vector3.new(0, 1.75 * m2s, 2.45 * m2s)
 local lastAutoSellAt = 0
 
 local function isPartOfTree(inst: Instance?): boolean
@@ -153,7 +166,7 @@ local function tryFireChop(hitPos: Vector3?)
 	if state.finished then
 		return
 	end
-	local effRate = Config.getEffectiveRate(state.toolIndex, state.speedLvl)
+	local effRate = Config.getActiveToolRate(state.activeTool, state.hasAxe, state.axeSpdLv, state.hasSaw)
 	local interval = 1 / math.max(effRate, 0.5)
 	local now = os.clock()
 	if (now - lastSentAt) < interval * 0.96 then
@@ -173,11 +186,25 @@ local function tryFireChop(hitPos: Vector3?)
 	ChopRequest:FireServer(lastHitPos)
 end
 
--- Нажатие (тап + начало удержания) на телефоне и ПК
 UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
 	if gameProcessed then
 		return
 	end
+	-- Быстрый свитч на ПК: 1 = Топор (или Руки), 2 = Бензопила
+	if input.KeyCode == Enum.KeyCode.One then
+		if state.hasAxe then
+			SwapToolRequest:FireServer("axe")
+		else
+			SwapToolRequest:FireServer("hands")
+		end
+		return
+	elseif input.KeyCode == Enum.KeyCode.Two then
+		if state.hasSaw then
+			SwapToolRequest:FireServer("chainsaw")
+		end
+		return
+	end
+
 	if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
 		local hit = raycastTreeAtScreen(Vector2.new(input.Position.X, input.Position.Y))
 		if hit or isNearTree() then
@@ -205,11 +232,9 @@ UserInputService.InputEnded:Connect(function(input: InputObject)
 	end
 end)
 
--- Основной цикл: авто-удары при удержании, пульсация прицела, автопродажа при подходе к торговцу
 RunService.Heartbeat:Connect(function()
 	local now = os.clock()
 
-	-- 1. Цикл ударов при удержании + индикатор-прицел с любой стороны ствола (360°)
 	if isHolding and not state.finished and isNearTree() then
 		tryFireChop(lastHitPos)
 		local pulse = 1 + 0.14 * math.sin(now * 10)
@@ -225,13 +250,21 @@ RunService.Heartbeat:Connect(function()
 		local ringPos = Vector3.new(lastHitPos.X, hitY, lastHitPos.Z) + radialDir * 0.25
 		ringPart.Size = Vector3.new(0.14, ringDiam, ringDiam)
 		ringPart.CFrame = CFrame.lookAt(ringPos, ringPos + radialDir) * CFrame.Angles(0, math.rad(90), 0)
+		-- Цвет прицела: красный при перегретой пиле, оранжевый при пилении, зелёный при топоре/руках
+		if state.activeTool == "chainsaw" and state.overheated then
+			ringPart.Color = Color3.fromRGB(235, 72, 62)
+		elseif state.activeTool == "chainsaw" then
+			ringPart.Color = Color3.fromRGB(255, 166, 72)
+		else
+			ringPart.Color = Color3.fromRGB(127, 214, 160)
+		end
 		ringPart.Transparency = 0.35
 	else
 		ringPart.Transparency = 1
 	end
 
-	-- 2. Автопродажа при подходе к прилавку торговца (если нет тележки и в инвентаре есть древесина)
-	if not state.hasCart and state.wood > 0 and (now - lastAutoSellAt) > 1.2 then
+	-- Автосдача опилок при подходе к прилавку Торговца
+	if state.sawdustBag > 0 and (now - lastAutoSellAt) > 1.1 then
 		local char = player.Character
 		local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if root then
