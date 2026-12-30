@@ -147,6 +147,7 @@ var TOTAL_CHUNKS = NUM_SECTORS * NUM_LAYERS;
 
 // ---------- 3D сцена и состояние ----------
 var renderer, scene, camera, clock, canvas;
+var hemiLight, sunLight, fillLight, deckLights = [], nightMode = false, firstPersonMode = false;
 var treeGroup, upperGroup, trunkVariants = {};
 var trunkStumpBase = null, trunkChopRing = null, trunkUpperTall = null, spindleNode = null;
 var sectorNodes = [], sectorBasePos = [], sectorCenters = [], crackScars = [], notchLips = [];
@@ -361,13 +362,23 @@ function init() {
   camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, 0.1, 600);
   clock = new THREE.Clock();
 
-  scene.add(new THREE.HemisphereLight(0xc8e0ff, 0x44583c, 1.2));
-  var sun = new THREE.DirectionalLight(0xfff2d8, 0.9);
-  sun.position.set(24, 38, 18);
-  scene.add(sun);
-  var fill = new THREE.DirectionalLight(0x6a8ab0, 0.35);
-  fill.position.set(-20, 14, -16);
-  scene.add(fill);
+  hemiLight = new THREE.HemisphereLight(0xc8e0ff, 0x44583c, 1.2);
+  scene.add(hemiLight);
+  sunLight = new THREE.DirectionalLight(0xfff2d8, 0.9);
+  sunLight.position.set(24, 38, 18);
+  scene.add(sunLight);
+  fillLight = new THREE.DirectionalLight(0x6a8ab0, 0.35);
+  fillLight.position.set(-20, 14, -16);
+  scene.add(fillLight);
+
+  // 2 тёплых фонарных пула (спереди и сзади ствола) — покрывают 360° помоста и выруба при 60 FPS!
+  [0, 180].forEach(function (deg) {
+    var rad = deg * Math.PI / 180;
+    var ld = new THREE.PointLight(0xffc66e, 0.14, 18, 1.35);
+    ld.position.set(Math.sin(rad) * 3.9, 2.65, Math.cos(rad) * 3.9);
+    scene.add(ld);
+    deckLights.push(ld);
+  });
 
   var ground = new THREE.Mesh(
     new THREE.CircleGeometry(95, 48),
@@ -555,13 +566,18 @@ function buildScene() {
   fire.position.set(-12.5, 0, 5.5);
   scene.add(fire);
 
-  // Два бобра (появляются у корней дерева, когда нанимаются за жёлуди!)
+  // Круговой деревянный помост лесоруба с 4 сходнями и 6 фонарями (Y = 0.98 м — грудь игрока ровно на 1.75 м!)
+  if (trunkVariants['chop_deck_ring']) {
+    scene.add(trunkVariants['chop_deck_ring']);
+  }
+
+  // Два бобра (появляются прямо на деревянном помосте у зоны рубки, когда нанимаются за жёлуди!)
   var bAngles = [-20 * Math.PI / 180, 20 * Math.PI / 180];
   ['beaver_01', 'beaver_02'].forEach(function (bk, idx) {
     var b = trunkVariants[bk];
-    var r = 3.55;
-    b.position.set(Math.sin(bAngles[idx]) * r, 0, Math.cos(bAngles[idx]) * r);
-    b.rotation.y = faceTo(b.position, new THREE.Vector3(0, 0, 0));
+    var r = 3.22;
+    b.position.set(Math.sin(bAngles[idx]) * r, 0.98, Math.cos(bAngles[idx]) * r);
+    b.rotation.y = faceTo(b.position, new THREE.Vector3(0, 0.98, 0));
     b.visible = false;
     b.traverse(function (o) { if (o.name && o.name.indexOf('beaver_') === 0) beaverPartMaps[idx][o.name] = o; });
     scene.add(b);
@@ -1332,16 +1348,71 @@ function bindUI() {
   document.getElementById('btnPanel').addEventListener('click', function () {
     document.getElementById('panel').classList.toggle('open');
   });
-  document.getElementById('camTree').addEventListener('click', function () { setView(0, 2.2, 0, 14, camYaw, 0.16, true); });
-  document.getElementById('camChars').addEventListener('click', function () { setView(-9.6, 0.55, 1.2, 4.3, 1.05, 0.15, true); });
-  document.getElementById('camBeaver').addEventListener('click', function () {
-    if (G.beavers === 1) {
-      setView(-1.15, 0.48, 3.25, 3.1, -0.35, 0.16, true);
-    } else {
-      setView(0, 0.65, 3.15, 6.2, 0.04, 0.22, true);
+  function applyNightMode(on) {
+    nightMode = !!on;
+    var btnN = document.getElementById('btnNight');
+    if (btnN) {
+      btnN.textContent = nightMode ? '☀️ День' : '🌙 Ночь';
+      btnN.classList.toggle('hi', nightMode);
     }
-    if (G.beavers === 0) setStatus('Купи Бобра #1 в Магазине за 15 🌰 — он поселится у корней!');
-    else setStatus('милые бобры (' + G.beavers + '/2) грызут свою сторону');
+    if (scene) {
+      scene.background.setHex(nightMode ? 0x0b1222 : 0x162026);
+      if (scene.fog) scene.fog.color.setHex(nightMode ? 0x0b1222 : 0x162026);
+    }
+    if (hemiLight) {
+      hemiLight.color.setHex(nightMode ? 0x4a66a8 : 0xc8e0ff);
+      hemiLight.groundColor.setHex(nightMode ? 0x141d2e : 0x44583c);
+      hemiLight.intensity = nightMode ? 0.32 : 1.2;
+    }
+    if (sunLight) {
+      sunLight.color.setHex(nightMode ? 0x7a9ad6 : 0xfff2d8);
+      sunLight.intensity = nightMode ? 0.28 : 0.9;
+    }
+    if (fillLight) fillLight.intensity = nightMode ? 0.14 : 0.35;
+    for (var li = 0; li < deckLights.length; li++) {
+      deckLights[li].intensity = nightMode ? 1.85 : 0.12;
+    }
+  }
+  window.__setNight = applyNightMode;
+
+  var btnFirst = document.getElementById('camFirst');
+  if (btnFirst) {
+    btnFirst.addEventListener('click', function () {
+      firstPersonMode = !firstPersonMode;
+      btnFirst.classList.toggle('hi', firstPersonMode);
+      btnFirst.textContent = firstPersonMode ? '🌲 Обзор' : '👁 1-е лицо';
+      if (firstPersonMode) {
+        // Стоим на помосте (Y=0.98м), глаза на Y=2.35м, смотрим прямо в V-сруб (Y=1.78м) — видны и бобры, и фонари!
+        setView(0, 1.85, 0, 5.55, camYaw, 0.14, true);
+        setStatus('1-е лицо на помосте (Y=0.98м) — крути палец вокруг ствола и руби!');
+      } else {
+        setView(0, 2.4, 0, 14.5, camYaw, 0.18, true);
+        setStatus('готово — руби 360° (HP скрыто, смотри по выемкам!)');
+      }
+    });
+  }
+  var btnNight = document.getElementById('btnNight');
+  if (btnNight) {
+    btnNight.addEventListener('click', function () { applyNightMode(!nightMode); });
+  }
+  var btnChars = document.getElementById('camChars');
+  if (btnChars) {
+    btnChars.addEventListener('click', function () {
+      firstPersonMode = false;
+      if (btnFirst) { btnFirst.classList.remove('hi'); btnFirst.textContent = '👁 1-е лицо'; }
+      setView(-9.6, 0.55, 1.2, 4.3, 1.05, 0.15, true);
+    });
+  }
+  document.getElementById('camBeaver').addEventListener('click', function () {
+    firstPersonMode = false;
+    if (btnFirst) { btnFirst.classList.remove('hi'); btnFirst.textContent = '👁 1-е лицо'; }
+    if (G.beavers === 1) {
+      setView(-1.05, 1.42, 3.02, 3.0, -0.35, 0.14, true);
+    } else {
+      setView(0, 1.52, 2.95, 5.9, 0.04, 0.20, true);
+    }
+    if (G.beavers === 0) setStatus('Купи Бобра #1 в Магазине за 15 🌰 — он поселится на помосте!');
+    else setStatus('милые бобры (' + G.beavers + '/2) грызут прямо с помоста!');
   });
 }
 
@@ -1618,7 +1689,7 @@ function animate() {
   }
 
   placeBubble();
-  if (elHud) elHud.textContent = 'FPS ' + Math.round(1 / Math.max(raw, 0.0001)) + ' · v2.3';
+  if (elHud) elHud.textContent = 'FPS ' + Math.round(1 / Math.max(raw, 0.0001)) + ' · v2.4';
 
   var nums = document.getElementsByClassName('floatnum');
   for (var ni = 0; ni < nums.length; ni++) {

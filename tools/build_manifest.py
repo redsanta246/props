@@ -146,6 +146,7 @@ PROP_NAMES: Dict[str, str] = {
     "stump_seat": "Колода-стул",
     "workbench": "Верстак",
     "chopping_block_axe": "Колода с топором и дровами",
+    "chop_deck_ring": "Помост лесоруба с фонарями (360°)",
     # elf
     "elf_platform": "Круглый настил-балкон",
     "rope_ladder": "Верёвочная лестница",

@@ -195,7 +195,8 @@
   <div class="cam-strip" id="camStrip">
     <button class="cam-btn active" data-cam="overview">🌲 Обзор</button>
     <button class="cam-btn" data-cam="spawn">👁 От игрока</button>
-    <button class="cam-btn" data-cam="tree">🪓 Дерево</button>
+    <button class="cam-btn" data-cam="deck">🪓 Помост 1-е</button>
+    <button class="cam-btn" data-cam="tree">🌲 Дерево</button>
     <button class="cam-btn" data-cam="camp">⛺ Лагерь</button>
     <button class="cam-btn" data-cam="shop">🪙 Магазин</button>
     <button class="cam-btn" data-cam="elf">🧝 Деревня</button>
@@ -296,7 +297,7 @@
 (function () {
 'use strict';
 
-var STORAGE_KEY = 'giant_tree_place_layout_v5';
+var STORAGE_KEY = 'giant_tree_place_layout_v6';
 var REMOTE_BASE = 'https://redsanta246.github.io/props/';
 var IS_HTTP = (location.protocol === 'http:' || location.protocol === 'https:');
 var ASSET_BASE = IS_HTTP ? './' : REMOTE_BASE;
@@ -339,7 +340,7 @@ var GLOW_WARM_STEMS = {
   campfire: true, elf_wrap_balcony: true, elf_house_tree: true, elf_watchtower_pod: true,
   elf_rope_bridge: true, elf_lantern_bracket: true, elf_arch_gate: true,
   elf_lamp_post: true, elf_signpost: true, firefly_jar_post: true, hanging_lantern: true,
-  elf_shrine_acorn: true
+  elf_shrine_acorn: true, chop_deck_ring: true
 };
 var GLOW_MAGIC_STEMS = {
   glow_crystal_cluster: true, glow_flora_01: true, glow_flora_02: true, glow_flora_03: true,
@@ -349,9 +350,10 @@ var GLOW_MAGIC_STEMS = {
 
 function buildDefaultHeroLayout() {
   var list = [
-    // Гигантское дерево в центре (0, 0, 0) — 360° рубка + 4 кроны
+    // Гигантское дерево в центре (0, 0, 0) — 360° рубка + помост лесоруба с фонарями + 4 кроны
     { stem: 'trunk_stump_base', x: 0,    y: 0,    z: 0,    yaw: 0,   scale: 1,    locked: true, label: 'Пень гиганта' },
     { stem: 'trunk_chop_ring',  x: 0,    y: 0,    z: 0,    yaw: 0,   scale: 1,    locked: true, label: 'Зона рубки 360°', rawOrigin: true },
+    { stem: 'chop_deck_ring',   x: 0,    y: 0,    z: 0,    yaw: 0,   scale: 1,    locked: true, rawOrigin: true, label: 'Помост лесоруба с фонарями' },
     { stem: 'trunk_upper_tall', x: 0,    y: 2.20, z: 0,    yaw: 0,   scale: 1,    locked: true, label: 'Верх основания' },
     { stem: 'trunk_mid',        x: 0,    y: 8.0,  z: 0,    yaw: 0,   scale: 1,    locked: true, label: 'Середина ствола' },
     { stem: 'trunk_top',        x: 0,    y: 16.0, z: 0,    yaw: 0,   scale: 1,    locked: true, label: 'Верхушка ствола' },
@@ -383,10 +385,10 @@ function buildDefaultHeroLayout() {
     { stem: 'upgrade_pedestal', x: -9.8,  y: 0,   z: 3.6,  yaw: 18,  scale: 1, label: 'Пьедестал улучшений' },
     { stem: 'log_cart_loaded',  x: -13.2, y: 0,   z: 10.6, yaw: 145, scale: 1.0, label: 'Телега с опилками' },
 
-    // 3 милых бобра-помощника вокруг ствола (стоят строго на Y=0)
-    { stem: 'beaver_01',        x: -3.3, y: 0,    z: 2.4,  yaw: 0,   scale: 1, faceTree: true },
-    { stem: 'beaver_02',        x: 3.6,  y: 0,    z: 1.8,  yaw: 0,   scale: 1, faceTree: true },
-    { stem: 'beaver_03',        x: 0.4,  y: 0,    z: -4.0, yaw: 0,   scale: 1, faceTree: true },
+    // 3 милых бобра-помощника стоят прямо на помосте лесоруба (Y = 0.98 м) на уровне зоны рубки!
+    { stem: 'beaver_01',        x: -1.85, y: 0.98, z: 2.72, yaw: 0,   scale: 1, faceTree: true },
+    { stem: 'beaver_02',        x:  2.20, y: 0.98, z: 2.45, yaw: 0,   scale: 1, faceTree: true },
+    { stem: 'beaver_03',        x:  0.48, y: 0.98, z: -3.26, yaw: 0,  scale: 1, faceTree: true },
 
     // Алтарь Золотого Жёлудя (святыня бобров и редкой валюты Жёлудей!)
     { stem: 'elf_shrine_acorn', x: -5.2, y: 0,    z: -7.2, yaw: 36,  scale: 1.05, label: 'Алтарь Золотого Жёлудя' },
@@ -396,8 +398,8 @@ function buildDefaultHeroLayout() {
     { stem: 'elf_arch_gate',    x: 0.0,  y: 0,    z:  21.5, yaw: 0,  scale: 1.05, label: 'Южная арка тропы' },
 
     // Уютные детали живой поляны: фонарные столбы вдоль троп, указатель, банки светлячков, скамьи, прудики и кристаллы!
-    { stem: 'elf_lamp_post',    x:  5.9, y: 0, z:   6.3, yaw: -125, scale: 1.0, label: 'Фонарь тропы (лагерь)' },
-    { stem: 'elf_lamp_post',    x: -5.9, y: 0, z:   6.1, yaw:  125, scale: 1.0, label: 'Фонарь тропы (магазин)' },
+    { stem: 'elf_lamp_post',    x:  6.4, y: 0, z:   6.8, yaw: -125, scale: 1.0, label: 'Фонарь тропы (лагерь)' },
+    { stem: 'elf_lamp_post',    x: -6.4, y: 0, z:   6.6, yaw:  125, scale: 1.0, label: 'Фонарь тропы (магазин)' },
     { stem: 'elf_lamp_post',    x:  9.2, y: 0, z:  10.2, yaw:  -55, scale: 0.95, label: 'Фонарь у лагеря' },
     { stem: 'elf_lamp_post',    x: -9.2, y: 0, z:   9.6, yaw:   60, scale: 0.95, label: 'Фонарь у магазина' },
     { stem: 'elf_lamp_post',    x:  3.2, y: 0, z: -18.2, yaw: -105, scale: 1.0, label: 'Фонарь северной арки' },
@@ -437,12 +439,12 @@ function buildDefaultHeroLayout() {
     { stem: 'glow_crystal_cluster', x: -16.8, y: 0, z:  12.2, yaw:  65, scale: 0.95 },
     { stem: 'glow_crystal_cluster', x:  16.8, y: 0, z:  13.2, yaw: -65, scale: 0.95 },
 
-    // Ровные каменные дорожки-ступеньки строго по центру каждой тропинки
-    { stem: 'stepping_stones_01',   x:   0.0, y: 0, z:  -9.2, yaw:   0, scale: 1.00 },
-    { stem: 'stepping_stones_01',   x:   0.0, y: 0, z: -13.8, yaw: 180, scale: 1.00 },
-    { stem: 'stepping_stones_01',   x:   0.0, y: 0, z: -18.2, yaw:   0, scale: 1.00 },
-    { stem: 'stepping_stones_01',   x:   7.2, y: 0, z:   4.2, yaw:  60, scale: 0.95 },
-    { stem: 'stepping_stones_01',   x:  -7.2, y: 0, z:   3.6, yaw: -63, scale: 0.95 },
+    // Ровные каменные дорожки-ступеньки строго по центру каждой тропинки (свободны от сходней помоста!)
+    { stem: 'stepping_stones_01',   x:   0.0, y: 0, z:  -9.8, yaw:   0, scale: 1.00 },
+    { stem: 'stepping_stones_01',   x:   0.0, y: 0, z: -14.2, yaw: 180, scale: 1.00 },
+    { stem: 'stepping_stones_01',   x:   0.0, y: 0, z: -18.4, yaw:   0, scale: 1.00 },
+    { stem: 'stepping_stones_01',   x:   8.2, y: 0, z:   4.75, yaw: 60, scale: 0.90 },
+    { stem: 'stepping_stones_01',   x:  -8.2, y: 0, z:   4.10, yaw:-63, scale: 0.90 },
     { stem: 'stepping_stones_01',   x:   0.0, y: 0, z:  10.8, yaw:   0, scale: 1.00 },
     { stem: 'stepping_stones_01',   x:   0.0, y: 0, z:  15.8, yaw: 180, scale: 1.00 }
   ];
@@ -546,7 +548,8 @@ var EXCLUSION_ZONES = [
 var CAM_PRESETS = {
   overview: { tx: 0,    ty: 7.2,  tz: -4,    dist: 26,   yaw: 0.14,  pitch: 0.25 },
   spawn:    { tx: -0.6, ty: 6.8,  tz: -4,    dist: 20.5, yaw: 0.16,  pitch: -0.22, eyeAt: [2.8, 2.2, 16.5] },
-  tree:     { tx: 0,    ty: 6.5,  tz: 0,     dist: 17,   yaw: 0.38,  pitch: 0.16 },
+  deck:     { tx: 0,    ty: 2.15, tz: 0.2,   dist: 8.5,  yaw: 0.12,  pitch: 0.04,  eyeAt: [0.95, 2.32, 8.55] },
+  tree:     { tx: 0,    ty: 4.5,  tz: 0,     dist: 16,   yaw: 0.38,  pitch: 0.22 },
   camp:     { tx: 12.2, ty: 1.4,  tz: 6.4,   dist: 11,   yaw: -0.55, pitch: 0.24 },
   shop:     { tx: -12,  ty: 1.4,  tz: 5.6,   dist: 11.5, yaw: 0.85,  pitch: 0.24 },
   elf:      { tx: -3.5, ty: 10.5, tz: -24.5, dist: 21,   yaw: 0.46,  pitch: 0.10 },
@@ -1058,6 +1061,16 @@ function init() {
   heroLanternLight = new THREE.PointLight(0xffcf6a, 0.7, 20, 2.0);
   heroLanternLight.position.set(0.0, 11.4, 2.6);
   scene.add(heroLanternLight);
+
+  // 2 тёплых фонарных пула (спереди и сзади ствола) — покрывают все 360° помоста и выруба без просадки FPS на телефоне!
+  [0, 180].forEach(function (deg) {
+    var rad = deg * Math.PI / 180;
+    var ld = new THREE.PointLight(0xffc66e, 0.85, 18, 1.35);
+    ld.position.set(Math.sin(rad) * 3.9, 2.65, Math.cos(rad) * 3.9);
+    ld.userData = { dawnI: 0.85, dayI: 0.10, nightI: 1.85 };
+    scene.add(ld);
+    villageLights.push(ld);
+  });
 
   // 2 стратегических пула света с мягким затуханием (decay=2.0) — земля остаётся глубокой лунной!
   var lVillage = new THREE.PointLight(0xffc866, 0.65, 28, 2.0);
@@ -1594,7 +1607,7 @@ function closeAllSheets() {
 function setCameraPreset(key) {
   var p = CAM_PRESETS[key];
   if (!p) return;
-  povMode = (key === 'spawn');
+  povMode = (key === 'spawn' || key === 'deck');
   if (povMode && p.eyeAt) {
     camTarget.set(p.tx, p.ty, p.tz);
     camGoal.tx = p.tx; camGoal.ty = p.ty; camGoal.tz = p.tz;

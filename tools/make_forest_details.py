@@ -698,6 +698,160 @@ def make_hollow_log_mushrooms() -> MeshBuilder:
     return m
 
 
+# ===========================================================================
+# 11) chop_deck_ring — Circular Lumberjack Felling Deck + 4 Ramps + 6 Lanterns
+# ===========================================================================
+
+def make_chop_deck_ring() -> MeshBuilder:
+    """360° circular timber chopping deck (top Y = 0.98 m, r = 2.66..4.62 m) bridging cleanly
+    over the giant tree's buttress roots for ergonomic first-person chopping (chest/axe height = 1.75 m),
+    complete with 4 gentle ramps aligned to the 4 clearing paths and 6 warm glowing work lanterns!"""
+    m = MeshBuilder("ChopDeckRing")
+    P = ELF_PALETTE
+
+    deck_top_y = 0.98
+    deck_bot_y = 0.84
+    r_in = 2.66
+    r_out = 4.62
+    n_seg = 16
+
+    # 1) 16-segment circular timber deck ring (watertight annular plank ring)
+    ring_out_bot: List[Vec3] = []
+    ring_out_top: List[Vec3] = []
+    ring_in_top: List[Vec3] = []
+    ring_in_bot: List[Vec3] = []
+    for k in range(n_seg):
+        ang = (2.0 * math.pi * k) / n_seg
+        sa, ca = math.sin(ang), math.cos(ang)
+        ring_out_bot.append((sa * r_out, deck_bot_y, ca * r_out))
+        ring_out_top.append((sa * r_out, deck_top_y, ca * r_out))
+        ring_in_top.append((sa * r_in, deck_top_y, ca * r_in))
+        ring_in_bot.append((sa * r_in, deck_bot_y, ca * r_in))
+
+    for k in range(n_seg):
+        kn = (k + 1) % n_seg
+        top_c = P["wood_gold"] if k % 2 == 0 else P["wood_gold_mid"]
+        rim_c = P["wood_dark"] if k % 2 == 0 else P["wood_warm"]
+        bot_c = P["wood_deep"]
+        # Top walkable deck surface (+Y outward)
+        m.add_quad(ring_in_top[k], ring_out_top[k], ring_out_top[kn], ring_in_top[kn], top_c)
+        # Bottom underside (-Y outward)
+        m.add_quad(ring_out_bot[k], ring_in_bot[k], ring_in_bot[kn], ring_out_bot[kn], bot_c)
+        # Outer rim wall (+R outward)
+        m.add_quad(ring_out_bot[k], ring_out_bot[kn], ring_out_top[kn], ring_out_top[k], rim_c)
+        # Inner rim wall (-R outward, facing trunk)
+        m.add_quad(ring_in_top[k], ring_in_top[kn], ring_in_bot[kn], ring_in_bot[k], P["wood_warm"])
+
+    # 2) 16 grounded outer timber support pillars + radial joist beams underneath
+    for k in range(n_seg):
+        ang = (2.0 * math.pi * k) / n_seg
+        sa, ca = math.sin(ang), math.cos(ang)
+        # Outer pillar grounded strictly at Y = 0.00
+        px, pz = sa * (r_out - 0.14), ca * (r_out - 0.14)
+        _add_tube(m, (px, 0.0, pz), (px, deck_bot_y + 0.04, pz), 0.11, 0.095, P["wood_deep"], sides=6)
+        # Radial support beam under deck (every 2nd segment to stay crisp & lightweight)
+        if k % 2 == 0:
+            _add_tube(
+                m,
+                (sa * (r_in + 0.12), deck_bot_y - 0.04, ca * (r_in + 0.12)),
+                (sa * (r_out - 0.10), deck_bot_y - 0.04, ca * (r_out - 0.10)),
+                0.075,
+                0.075,
+                P["wood_dark"],
+                sides=5,
+            )
+
+    # 3) 4 wide gentle wooden ramps aligned EXACTLY with the 4 clearing dirt paths:
+    #    South (0°), Camp (+60°), North (180°), Shop (-63°)
+    ramp_degs = (0.0, 60.0, 180.0, -63.0)
+    ramp_w = 1.85
+    r_ramp_start = r_out - 0.10
+    r_ramp_end = 6.85
+    n_treads = 7
+
+    for rdeg in ramp_degs:
+        rad = math.radians(rdeg)
+        sa, ca = math.sin(rad), math.cos(rad)
+        tx, tz = ca, -sa  # tangent vector perpendicular to radial direction
+
+        # 2 sturdy sloped side stringer beams running cleanly from deck rim down to ground Y = 0
+        for side_s in (-1.0, 1.0):
+            ox = tx * (side_s * (ramp_w * 0.48))
+            oz = tz * (side_s * (ramp_w * 0.48))
+            p_top = (sa * r_ramp_start + ox, deck_top_y - 0.05, ca * r_ramp_start + oz)
+            p_bot = (sa * r_ramp_end + ox, 0.06, ca * r_ramp_end + oz)
+            _add_tube(m, p_bot, p_top, 0.095, 0.095, P["wood_dark"], sides=6)
+            # Short entrance bollard post at foot of ramp (grounded at Y = 0)
+            bx = sa * (r_ramp_end - 0.08) + ox * 1.04
+            bz = ca * (r_ramp_end - 0.08) + oz * 1.04
+            _add_tube(m, (bx, 0.0, bz), (bx, 0.62, bz), 0.08, 0.068, P["wood_warm"], sides=6, cap_color=P["pale_main"])
+            # Matching top railing post where ramp meets deck + handrail connecting them
+            ux = sa * (r_ramp_start + 0.06) + ox * 1.04
+            uz = ca * (r_ramp_start + 0.06) + oz * 1.04
+            _add_tube(m, (ux, deck_top_y - 0.02, uz), (ux, deck_top_y + 0.68, uz), 0.075, 0.065, P["wood_warm"], sides=6, cap_color=P["pale_main"])
+            _add_tube(m, (bx, 0.54, bz), (ux, deck_top_y + 0.60, uz), 0.042, 0.042, P["pale_main"], sides=5)
+
+        # 7 wide overlapping sloped ramp planks (comfortable 23° slope, zero root overlap!)
+        for ti in range(n_treads):
+            u = (ti + 0.5) / n_treads
+            rr = (r_ramp_start + 0.08) + ((r_ramp_end - 0.06) - (r_ramp_start + 0.08)) * u
+            ry = (deck_top_y - 0.04) + (0.055 - (deck_top_y - 0.04)) * u
+            plank_c = P["wood_gold"] if ti % 2 == 0 else P["wood_gold_mid"]
+            _add_box_oriented(
+                m,
+                (sa * rr, ry, ca * rr),
+                (ramp_w * 0.94, 0.11, 0.36),
+                plank_c,
+                yaw=rad,
+                top_color=P["wood_gold_light"] if ti % 2 == 0 else P["wood_gold"],
+                bot_color=P["wood_deep"],
+            )
+
+    # 4) 6 Built-in Tall Carved Work Lantern Posts around the deck shining warm light ONTO the chop zone!
+    lantern_degs = (30.0, 102.0, 144.0, -144.0, -104.0, -31.0)
+    for ldeg in lantern_degs:
+        rad = math.radians(ldeg)
+        sa, ca = math.sin(rad), math.cos(rad)
+        r_post = r_out - 0.14
+        # Grounded timber lantern post rising through deck rim up to Y = 3.12 m, curving INWARD toward trunk!
+        pts: List[Vec3] = [
+            (sa * r_post, 0.0, ca * r_post),
+            (sa * r_post, deck_top_y, ca * r_post),
+            (sa * (r_post + 0.04), 2.15, ca * (r_post + 0.04)),
+            (sa * (r_post - 0.14), 2.95, ca * (r_post - 0.14)),
+            (sa * (r_post - 0.68), 3.08, ca * (r_post - 0.68)),
+            (sa * (r_post - 0.86), 2.94, ca * (r_post - 0.86)),
+        ]
+        rads = [0.115, 0.10, 0.088, 0.075, 0.058, 0.044]
+        _add_polyline_tube(
+            m,
+            pts,
+            rads,
+            [P["wood_deep"], P["wood_dark"], P["wood_warm"], P["wood_gold"], P["pale_main"]],
+            sides=6,
+        )
+        # Decorative diagonal elven brace under the overhanging lantern arm
+        _add_tube(
+            m,
+            (sa * (r_post - 0.02), 2.42, ca * (r_post - 0.02)),
+            (sa * (r_post - 0.56), 3.02, ca * (r_post - 0.56)),
+            0.036,
+            0.032,
+            P["pale_main"],
+            sides=5,
+        )
+        # Glowing warm amber work-lantern hanging directly over the chopping walkway & bark!
+        _add_glow_lantern(
+            m,
+            top_hook=(sa * (r_post - 0.84), 2.92, ca * (r_post - 0.84)),
+            rope_len=0.22,
+            scale=1.05,
+        )
+
+    m.ground_to_zero(center_xz=False)
+    return m
+
+
 GENERATORS: List[Tuple[str, Path, Callable[[], MeshBuilder]]] = [
     ("elf_lamp_post",        OUT_ELF / "elf_lamp_post.glb",           make_elf_lamp_post),
     ("elf_signpost",         OUT_ELF / "elf_signpost.glb",            make_elf_signpost),
@@ -709,6 +863,7 @@ GENERATORS: List[Tuple[str, Path, Callable[[], MeshBuilder]]] = [
     ("hollow_log_mushrooms", OUT_NATURE / "hollow_log_mushrooms.glb", make_hollow_log_mushrooms),
     ("log_cart_loaded",      OUT_SHOP / "log_cart_loaded.glb",        make_log_cart_loaded),
     ("chopping_block_axe",   OUT_CAMP / "chopping_block_axe.glb",     make_chopping_block_axe),
+    ("chop_deck_ring",       OUT_CAMP / "chop_deck_ring.glb",         make_chop_deck_ring),
 ]
 
 

@@ -201,7 +201,7 @@ local naturePrefixes = {
 	"berry_bush", "reeds_", "stepping_stones",
 	"mushroom_", "fern", "bush", "grass_tuft", "flower_patch", "vine", "dead_branch",
 	"leaves_pile", "sapling", "axe_", "chainsaw",
-	"chopping_block", "log_cart",
+	"chopping_block", "chop_deck", "log_cart",
 	"elf_wrap_balcony", "elf_house_tree", "elf_watchtower_pod",
 	"elf_rope_bridge", "elf_lantern_bracket", "elf_spiral_stair", "elf_arch_gate",
 	"elf_lamp_post", "elf_signpost", "firefly_jar_post", "elf_shrine_acorn",
@@ -356,6 +356,8 @@ end
 
 -- 3. Расставляем Лагерь, Магазин и 2 эльфийские арки-ворота на земле (Y = 0)
 local heroLayout = {
+	-- Круговой помост лесоруба с 4 сходнями и 6 фонарями (Y = 0.98 м — грудь игрока ровно на 1.75 м!)
+	{ stem = "chop_deck_ring",  name = "ChopDeckRing", pos = Vector3.new(0, 0, 0), yaw = 0, scale = 1.0 },
 	-- Лагерь лесоруба (+12, 0, +7)
 	{ stem = "tent",            pos = Vector3.new(12.0, 0, 9.5),    yaw = 20 },
 	{ stem = "campfire",        pos = Vector3.new(12.0, 0, 5.5),    yaw = 0 },
@@ -374,8 +376,8 @@ local heroLayout = {
 	{ stem = "elf_arch_gate", name = "NorthArchGate", pos = Vector3.new(0, 0, -21.5), yaw = 0, scale = 1.05 },
 	{ stem = "elf_arch_gate", name = "SouthArchGate", pos = Vector3.new(0, 0,  21.5), yaw = 0, scale = 1.05 },
 	-- 6 эльфийских фонарных столбов вдоль троп
-	{ stem = "elf_lamp_post", name = "LampPost_1", pos = Vector3.new( 5.9, 0,   6.3), yaw = -125, scale = 1.0 },
-	{ stem = "elf_lamp_post", name = "LampPost_2", pos = Vector3.new(-5.9, 0,   6.1), yaw =  125, scale = 1.0 },
+	{ stem = "elf_lamp_post", name = "LampPost_1", pos = Vector3.new( 6.4, 0,   6.8), yaw = -125, scale = 1.0 },
+	{ stem = "elf_lamp_post", name = "LampPost_2", pos = Vector3.new(-6.4, 0,   6.6), yaw =  125, scale = 1.0 },
 	{ stem = "elf_lamp_post", name = "LampPost_3", pos = Vector3.new( 9.2, 0,  10.2), yaw =  -55, scale = 0.95 },
 	{ stem = "elf_lamp_post", name = "LampPost_4", pos = Vector3.new(-9.2, 0,   9.6), yaw =   60, scale = 0.95 },
 	{ stem = "elf_lamp_post", name = "LampPost_5", pos = Vector3.new( 3.2, 0, -18.2), yaw = -105, scale = 1.0 },
@@ -396,12 +398,12 @@ local heroLayout = {
 	{ stem = "glow_crystal_cluster", name = "Crystals_NE",   pos = Vector3.new( 15.2, 0, -11.8), yaw = -48, scale = 1.05 },
 	{ stem = "glow_crystal_cluster", name = "Crystals_SW",   pos = Vector3.new(-16.8, 0,  12.2), yaw =  65, scale = 0.95 },
 	{ stem = "glow_crystal_cluster", name = "Crystals_SE",   pos = Vector3.new( 16.8, 0,  13.2), yaw = -65, scale = 0.95 },
-	-- Ровные каменные дорожки-ступеньки строго по центру тропинок
-	{ stem = "stepping_stones_01", name = "Stones_N1",   pos = Vector3.new( 0.0, 0,  -9.2), yaw =   0, scale = 1.00 },
-	{ stem = "stepping_stones_01", name = "Stones_N2",   pos = Vector3.new( 0.0, 0, -13.8), yaw = 180, scale = 1.00 },
-	{ stem = "stepping_stones_01", name = "Stones_N3",   pos = Vector3.new( 0.0, 0, -18.2), yaw =   0, scale = 1.00 },
-	{ stem = "stepping_stones_01", name = "Stones_Camp", pos = Vector3.new( 7.2, 0,   4.2), yaw =  60, scale = 0.95 },
-	{ stem = "stepping_stones_01", name = "Stones_Shop", pos = Vector3.new(-7.2, 0,   3.6), yaw = -63, scale = 0.95 },
+	-- Ровные каменные дорожки-ступеньки строго по центру тропинок (свободны от сходней помоста!)
+	{ stem = "stepping_stones_01", name = "Stones_N1",   pos = Vector3.new( 0.0, 0,  -9.8), yaw =   0, scale = 1.00 },
+	{ stem = "stepping_stones_01", name = "Stones_N2",   pos = Vector3.new( 0.0, 0, -14.2), yaw = 180, scale = 1.00 },
+	{ stem = "stepping_stones_01", name = "Stones_N3",   pos = Vector3.new( 0.0, 0, -18.4), yaw =   0, scale = 1.00 },
+	{ stem = "stepping_stones_01", name = "Stones_Camp", pos = Vector3.new( 8.2, 0,  4.75), yaw =  60, scale = 0.90 },
+	{ stem = "stepping_stones_01", name = "Stones_Shop", pos = Vector3.new(-8.2, 0,  4.10), yaw = -63, scale = 0.90 },
 	{ stem = "stepping_stones_01", name = "Stones_S1",   pos = Vector3.new( 0.0, 0,  10.8), yaw =   0, scale = 1.00 },
 	{ stem = "stepping_stones_01", name = "Stones_S2",   pos = Vector3.new( 0.0, 0,  15.8), yaw = 180, scale = 1.00 },
 	-- Сюжетные детали мира (алтарь жёлудя, телега с опилками, колода с топором, мшистые брёвна с грибами)
@@ -421,12 +423,84 @@ for _, spec in ipairs(heroLayout) do
 		if prev then
 			prev:Destroy()
 		end
-		placeHero(tpl, objName, spec.pos, spec.yaw, spec.scale or 1, heroFolder)
+		local inst = placeHero(tpl, objName, spec.pos, spec.yaw, spec.scale or 1, heroFolder)
+		-- Для помоста лесоруба отключаем грубый convex-hull самого MeshPart и ставим гладкую невидимую коллизию!
+		if spec.stem == "chop_deck_ring" and inst then
+			for _, d in ipairs(inst:GetDescendants()) do
+				if d:IsA("BasePart") then
+					d.CanCollide = false
+				end
+			end
+		end
 		movedOriginals[tpl] = spec.stem
 		table.insert(placedLog, objName)
 	else
 		table.insert(missingLog, spec.stem)
 	end
+end
+
+-- 3b. Гладкая физическая коллизия кругового помоста + 4 пологих пандуса + 6 тёплых ночных PointLight у ствола!
+do
+	local oldDeckCol = heroFolder:FindFirstChild("ChopDeckPhysicsAndLights")
+	if oldDeckCol then oldDeckCol:Destroy() end
+	local deckFolder = Instance.new("Folder")
+	deckFolder.Name = "ChopDeckPhysicsAndLights"
+	deckFolder.Parent = heroFolder
+
+	local m2s = SCALE
+	local deckY = 0.98 * m2s
+	local rMid = 3.64 * m2s
+	local segW = 1.98 * m2s
+	local segLen = 1.62 * m2s
+	for k = 0, 15 do
+		local ang = math.rad(k * 22.5)
+		local p = Instance.new("Part")
+		p.Name = "DeckWalk_" .. tostring(k)
+		p.Size = Vector3.new(segLen, 0.16 * m2s, segW)
+		p.CFrame = CFrame.new(math.sin(ang) * rMid, deckY - 0.08 * m2s, math.cos(ang) * rMid) * CFrame.Angles(0, ang, 0)
+		p.Transparency = 1
+		p.Anchored = true
+		p.CanCollide = true
+		p.Parent = deckFolder
+	end
+
+	-- 4 пологих пандуса (23°) точно по направлениям троп: Юг (0°), Лагерь (+60°), Север (180°), Магазин (-63°)
+	for idx, rdeg in ipairs({ 0, 60, 180, -63 }) do
+		local rad = math.rad(rdeg)
+		local rCenter = 5.70 * m2s
+		local rampRun = 2.30 * m2s
+		local w = Instance.new("WedgePart")
+		w.Name = "DeckRamp_" .. tostring(idx)
+		w.Size = Vector3.new(1.85 * m2s, deckY, rampRun)
+		-- У Roblox WedgePart тонкий спуск на -Z, а высокая стенка на +Z -> поворачиваем +Z к стволу (к помосту)!
+		local pos = Vector3.new(math.sin(rad) * rCenter, deckY * 0.5, math.cos(rad) * rCenter)
+		w.CFrame = CFrame.lookAt(pos, Vector3.new(0, deckY * 0.5, 0)) * CFrame.Angles(0, math.pi, 0)
+		w.Transparency = 1
+		w.Anchored = true
+		w.CanCollide = true
+		w.Parent = deckFolder
+	end
+
+	-- 6 тёплых ночных светильников прямо над помостом (освещают кору, V-выруб и бобров на 360°!)
+	for idx, ldeg in ipairs({ 30, 102, 144, -144, -104, -31 }) do
+		local rad = math.rad(ldeg)
+		local bulb = Instance.new("Part")
+		bulb.Name = "DeckLanternLight_" .. tostring(idx)
+		bulb.Size = Vector3.new(0.4, 0.4, 0.4)
+		bulb.Position = Vector3.new(math.sin(rad) * (3.65 * m2s), 2.60 * m2s, math.cos(rad) * (3.65 * m2s))
+		bulb.Transparency = 1
+		bulb.Anchored = true
+		bulb.CanCollide = false
+		bulb.Parent = deckFolder
+
+		local light = Instance.new("PointLight")
+		light.Color = Color3.fromRGB(255, 200, 114)
+		light.Brightness = 2.1
+		light.Range = 36
+		light.Shadows = false
+		light.Parent = bulb
+	end
+	table.insert(placedLog, "ChopDeckPhysicsAndLights (помост + 4 пандуса + 6 фонарей)")
 end
 
 -- Убираем исходники Hero-моделей из корня Workspace в Assets/Props, чтобы не дублировались

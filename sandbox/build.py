@@ -23,6 +23,7 @@ MODELS = [
     ("beaver_02", os.path.join(ROOT, "props", "characters", "beaver_02.glb")),
     ("stump_seat", os.path.join(ASSETS_DIR, "stump_seat.glb")),
     ("campfire", os.path.join(ASSETS_DIR, "campfire.glb")),
+    ("chop_deck_ring", os.path.join(ROOT, "props", "camp", "chop_deck_ring.glb")),
     ("axe_iron", os.path.join(ROOT, "props", "tools", "axe_iron.glb")),
     ("axe_rune", os.path.join(ROOT, "props", "tools", "axe_rune.glb")),
     ("chainsaw", os.path.join(ROOT, "props", "tools", "chainsaw.glb")),

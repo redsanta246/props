@@ -23,15 +23,18 @@ local beaversFolder: Folder = nil :: any
 local spawnedSlots: { [number]: Model } = {}
 local biteAccum: { [number]: number } = {}
 
+local DECK_Y_METERS = 0.98
+
 local function getSlotCFrame(slotIndex: number): CFrame
 	local m2s = Config.METERS_TO_STUDS
-	local radius = Config.beaver.ringRadiusMeters * m2s
-	-- Два бобра спереди-слева и спереди-справа, чтобы оба были хорошо видны во время рубки
-	local anglesDeg = { -38, 38 }
-	local deg = anglesDeg[slotIndex] or ((slotIndex - 1) * 76)
+	local radius = 3.22 * m2s
+	local deckY = DECK_Y_METERS * m2s
+	-- Два милых бобра стоят прямо на деревянном помосте лесоруба на уровне зоны рубки!
+	local anglesDeg = { -20, 20 }
+	local deg = anglesDeg[slotIndex] or ((slotIndex - 1) * 40)
 	local rad = math.rad(deg)
-	local pos = Vector3.new(math.sin(rad) * radius, 0, math.cos(rad) * radius)
-	return CFrame.lookAt(pos, Vector3.new(0, 0, 0))
+	local pos = Vector3.new(math.sin(rad) * radius, deckY, math.cos(rad) * radius)
+	return CFrame.lookAt(pos, Vector3.new(0, deckY, 0))
 end
 
 local function createPlaceholderBeaver(slotIndex: number): Model
@@ -44,7 +47,7 @@ local function createPlaceholderBeaver(slotIndex: number): Model
 	body.Shape = Enum.PartType.Ball
 	body.Size = Vector3.new(0.32 * m2s, 0.34 * m2s, 0.34 * m2s)
 	body.CFrame = CFrame.new(0, 0.20 * m2s, 0)
-	body.Color = Color3.fromRGB(134, 86, 52)
+	body.Color = Color3.fromRGB(182, 121, 76)
 	body.Material = Enum.Material.SmoothPlastic
 	body.Anchored = true
 	body.Parent = model
@@ -54,7 +57,7 @@ local function createPlaceholderBeaver(slotIndex: number): Model
 	head.Shape = Enum.PartType.Ball
 	head.Size = Vector3.new(0.34 * m2s, 0.34 * m2s, 0.34 * m2s)
 	head.CFrame = CFrame.new(0, 0.50 * m2s, -0.02 * m2s)
-	head.Color = Color3.fromRGB(148, 96, 58)
+	head.Color = Color3.fromRGB(194, 133, 87)
 	head.Material = Enum.Material.SmoothPlastic
 	head.Anchored = true
 	head.Parent = model
@@ -63,7 +66,7 @@ local function createPlaceholderBeaver(slotIndex: number): Model
 	tail.Name = "beaver_tail"
 	tail.Size = Vector3.new(0.22 * m2s, 0.05 * m2s, 0.22 * m2s)
 	tail.CFrame = CFrame.new(0, 0.04 * m2s, 0.22 * m2s)
-	tail.Color = Color3.fromRGB(82, 58, 40)
+	tail.Color = Color3.fromRGB(92, 61, 40)
 	tail.Material = Enum.Material.SmoothPlastic
 	tail.Anchored = true
 	tail.Parent = model
@@ -112,10 +115,11 @@ local function buildBeaverModel(slotIndex: number): Model
 
 	local targetCF = getSlotCFrame(slotIndex)
 	model:PivotTo(targetCF)
+	local deckY = DECK_Y_METERS * Config.METERS_TO_STUDS
 	local bboxCF, bboxSize = model:GetBoundingBox()
 	local lowestY = bboxCF.Position.Y - bboxSize.Y * 0.5
-	if math.abs(lowestY) > 0.01 then
-		model:PivotTo(model:GetPivot() + Vector3.new(0, -lowestY, 0))
+	if math.abs(lowestY - deckY) > 0.01 then
+		model:PivotTo(model:GetPivot() + Vector3.new(0, deckY - lowestY, 0))
 	end
 
 	model.Parent = beaversFolder

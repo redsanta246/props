@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-30T17:30:55+00:00",
+  "generated": "2026-12-30T18:00:23+00:00",
   "models": [
     {
       "name": "Основание ствола",
@@ -1949,6 +1949,21 @@
         1.51,
         1.26,
         1.17
+      ]
+    },
+    {
+      "name": "Помост лесоруба с фонарями (360°)",
+      "file": "props/camp/chop_deck_ring.glb",
+      "category": "camp",
+      "category_title": "Лагерь",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 2920,
+      "size_kb": 326.2,
+      "dims_m": [
+        12.98,
+        3.15,
+        13.76
       ]
     },
     {
