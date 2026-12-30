@@ -30,6 +30,8 @@ local treeRoot: Model = nil :: any
 local fallingAssembly: Model? = nil
 local spindlePart: BasePart? = nil
 local radialChunks: { [number]: { [number]: BasePart } } = {}
+local chunkBaseCFrames: { [number]: { [number]: CFrame } } = {}
+local chunkBaseColors: { [number]: { [number]: Color3 } } = {}
 local sectorCentersXZ: { [number]: Vector2 } = {}
 local lastFallDirXZ = Vector2.new(0, -1)
 local isFalling = false
@@ -45,6 +47,8 @@ end
 
 local function indexRadialRing(ringContainer: Instance): boolean
 	table.clear(radialChunks)
+	table.clear(chunkBaseCFrames)
+	table.clear(chunkBaseColors)
 	table.clear(sectorCentersXZ)
 	spindlePart = nil
 
@@ -61,7 +65,11 @@ local function indexRadialRing(ringContainer: Instance): boolean
 					local lIdx = (tonumber(lStr) or 0) + 1 -- 1..6
 					if sIdx >= 1 and sIdx <= NUM_SECTORS and lIdx >= 1 and lIdx <= NUM_LAYERS then
 						radialChunks[sIdx] = radialChunks[sIdx] or {}
+						chunkBaseCFrames[sIdx] = chunkBaseCFrames[sIdx] or {}
+						chunkBaseColors[sIdx] = chunkBaseColors[sIdx] or {}
 						radialChunks[sIdx][lIdx] = desc
+						chunkBaseCFrames[sIdx][lIdx] = desc.CFrame
+						chunkBaseColors[sIdx][lIdx] = desc.Color
 						foundChunks += 1
 						if lIdx == 1 then
 							sectorCentersXZ[sIdx] = Vector2.new(desc.Position.X, desc.Position.Z)
@@ -279,7 +287,7 @@ local function findTargetSector(sectorLayers: { number }, preferred: number): nu
 	return nil
 end
 
-function TreeService.syncVisual(sectorLayers: { number }?, ringsCleared: number, finished: boolean)
+function TreeService.syncVisual(sectorLayers: { number }?, ringsCleared: number, finished: boolean, sectorHp: { number }?)
 	if not treeRoot then
 		return
 	end
@@ -288,10 +296,43 @@ function TreeService.syncVisual(sectorLayers: { number }?, ringsCleared: number,
 	for s = 1, NUM_SECTORS do
 		local clearedLv = if finished then NUM_LAYERS else (if sectorLayers then (sectorLayers[s] or 0) else 0)
 		local layers = radialChunks[s]
+		local baseCFs = chunkBaseCFrames[s]
+		local baseCols = chunkBaseColors[s]
 		if layers then
 			for l = 1, NUM_LAYERS do
+				local part = layers[l]
 				local carved = finished or (clearedLv >= l)
-				setPartVisible(layers[l], not carved, not carved)
+				setPartVisible(part, not carved, not carved)
+				if part and not carved and baseCFs and baseCFs[l] then
+					local baseCF = baseCFs[l]
+					if l == clearedLv + 1 and sectorHp then
+						local maxHp = Config.tree.layerNotchHp[l] or 18
+						local curHp = sectorHp[s] or maxHp
+						local steps = Config.tree.layerCrackSteps[l] or 3
+						local wear = math.clamp(1 - (curHp / math.max(maxHp, 1)), 0, 0.999)
+						local crackStep = math.floor(wear * steps)
+						if crackStep > 0 then
+							local frac = crackStep / steps
+							local flat = Vector3.new(baseCF.Position.X, 0, baseCF.Position.Z)
+							local inward = if flat.Magnitude > 0.01 then -flat.Unit else Vector3.new(0, 0, -1)
+							local indentStuds = frac * 0.24 * m2s
+							part.CFrame = (baseCF + inward * indentStuds) * CFrame.Angles(math.rad(frac * 5.5), 0, 0)
+							if baseCols and baseCols[l] then
+								part.Color = baseCols[l]:Lerp(Color3.fromRGB(224, 188, 134), frac * 0.35)
+							end
+						else
+							part.CFrame = baseCF
+							if baseCols and baseCols[l] then
+								part.Color = baseCols[l]
+							end
+						end
+					else
+						part.CFrame = baseCF
+						if baseCols and baseCols[l] then
+							part.Color = baseCols[l]
+						end
+					end
+				end
 			end
 		end
 	end
@@ -324,7 +365,7 @@ local function triggerFinaleFall(player: Player, data: any)
 	local bonusSawdust = economyService.sellSawdust(player, true)
 	saveService.markDirty(player)
 	economyService.pushState(player)
-	TreeService.syncVisual(data.sectorLayers, data.ringsCleared, true)
+	TreeService.syncVisual(data.sectorLayers, data.ringsCleared, true, data.sectorHp)
 
 	local feedbackRemote = remotes:FindFirstChild("Feedback") :: RemoteEvent?
 	if feedbackRemote then
@@ -358,7 +399,7 @@ local function triggerFinaleFall(player: Player, data: any)
 	end)
 end
 
--- Наносит скрытый урон в целевой сектор; при пробитии выемки — удаляет меш и выдаёт жёлуди!
+-- Наносит скрытый урон в целевой сектор; каждые 3–5 ударов делает видимый надломчик, а при пробитии — выдаёт жёлуди!
 function TreeService.applyDamage(
 	player: Player,
 	damage: number,
@@ -379,6 +420,7 @@ function TreeService.applyDamage(
 	end
 
 	local poppedEvents: { { pos: Vector3, acorns: number, layer: number } } = {}
+	local crackEvents: { { pos: Vector3, step: number, steps: number } } = {}
 	local ringBonuses: { { ring: number, acorns: number } } = {}
 	local felled = false
 	local rem = damage
@@ -397,7 +439,10 @@ function TreeService.applyDamage(
 		end
 
 		local curLayer = layers[tgt] or 0 -- 0..5
-		local curHp = hps[tgt] or Config.tree.layerNotchHp[curLayer + 1] or 18
+		local maxLayerHp = Config.tree.layerNotchHp[curLayer + 1] or 5
+		local steps = Config.tree.layerCrackSteps[curLayer + 1] or 3
+		local curHp = hps[tgt] or maxLayerHp
+		local prevStep = math.floor(math.clamp(1 - curHp / math.max(maxLayerHp, 1), 0, 0.999) * steps)
 		local take = math.min(rem, curHp)
 		curHp -= take
 		rem -= take
@@ -443,11 +488,19 @@ function TreeService.applyDamage(
 			end
 		else
 			hps[tgt] = curHp
+			local nextStep = math.floor(math.clamp(1 - curHp / math.max(maxLayerHp, 1), 0, 0.999) * steps)
+			if nextStep > prevStep then
+				local cPos = Vector3.new(0, Config.treeVisual.chopYMidMeters * Config.METERS_TO_STUDS, 2.2 * Config.METERS_TO_STUDS)
+				if radialChunks[tgt] and radialChunks[tgt][curLayer + 1] then
+					cPos = radialChunks[tgt][curLayer + 1].Position
+				end
+				table.insert(crackEvents, { pos = cPos, step = nextStep, steps = steps })
+			end
 		end
 	end
 
 	saveService.markDirty(player)
-	TreeService.syncVisual(layers, data.ringsCleared, data.finished)
+	TreeService.syncVisual(layers, data.ringsCleared, data.finished, hps)
 
 	-- ВАЖНО: клиенту НИКОГДА не отправляется damage или treeHp! Только визуальные эффекты и жёлуди!
 	local feedbackRemote = remotes:FindFirstChild("Feedback") :: RemoteEvent?
@@ -458,6 +511,13 @@ function TreeService.applyDamage(
 			hitPos = hitPos,
 			sawdust = sawdustGained or 0,
 		})
+		for _, cr in ipairs(crackEvents) do
+			feedbackRemote:FireClient(player, "micro_crack", {
+				pos = cr.pos,
+				step = cr.step,
+				steps = cr.steps,
+			})
+		end
 		for _, pop in ipairs(poppedEvents) do
 			feedbackRemote:FireClient(player, "chunk_pop", {
 				pos = pop.pos,

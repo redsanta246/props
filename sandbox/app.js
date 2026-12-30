@@ -13,8 +13,9 @@ var ASSETS = window.__ASSETS || {};
 var CFG = {
   sectors: 24,
   layers: 6,
-  layerNotchHp: [18, 72, 240, 760, 2250, 5600],
-  spindleHp: 4500,
+  layerNotchHp: [5, 28, 160, 680, 2450, 7200],
+  layerCrackSteps: [2, 3, 4, 5, 6, 8],
+  spindleHp: 6000,
   layerAcornDrop: [1, 2, 3, 5, 8, 12],
   layerRingBonus: [6, 12, 20, 35, 55, 80],
   hands: { dmg: 1.0, rate: 1.4 },
@@ -148,16 +149,98 @@ var TOTAL_CHUNKS = NUM_SECTORS * NUM_LAYERS;
 var renderer, scene, camera, clock, canvas;
 var treeGroup, upperGroup, trunkVariants = {};
 var trunkStumpBase = null, trunkChopRing = null, trunkUpperTall = null, spindleNode = null;
-var sectorNodes = [], sectorCenters = [];
+var sectorNodes = [], sectorBasePos = [], sectorCenters = [], crackScars = [];
 var lastHitDir = new THREE.Vector3(0, 0, 1);
 var fallDir = new THREE.Vector3(1, 0, 0);
 var fallAxis = new THREE.Vector3(0, 0, -1);
 var targetMarker = null;
 
-// 3D инструмент рядом с точкой удара!
+// 3D инструмент и импакт-эффекты
 var toolPivot = null;
 var toolMeshes = {};
 var toolSwingT = 0;
+var hitStopUntil = 0;
+var impactRings = [];
+var flashTimers = []; // [{ mat, origHex, end }]
+
+// Процедурный WebAudio звук удара/треска дерева (без внешних файлов, 0 ошибок в headless)
+var audioCtx = null;
+var sfxMuted = false;
+function ensureAudio() {
+  if (sfxMuted) return null;
+  if (!audioCtx) {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    try { audioCtx = new AC(); } catch (e) { return null; }
+  }
+  if (audioCtx.state === 'suspended') {
+    try { audioCtx.resume(); } catch (e) {}
+  }
+  return audioCtx;
+}
+function playSfx(kind) {
+  var ctx = ensureAudio();
+  if (!ctx) return;
+  try {
+    var now = ctx.currentTime;
+    var jitter = 0.88 + Math.random() * 0.24;
+    if (kind === 'hit' || kind === 'saw') {
+      var osc = ctx.createOscillator();
+      var g = ctx.createGain();
+      osc.type = kind === 'saw' ? 'sawtooth' : 'triangle';
+      osc.frequency.setValueAtTime((kind === 'saw' ? 115 : 175) * jitter, now);
+      osc.frequency.exponentialRampToValueAtTime(52, now + (kind === 'saw' ? 0.05 : 0.075));
+      g.gain.setValueAtTime(kind === 'saw' ? 0.08 : 0.22, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + (kind === 'saw' ? 0.055 : 0.085));
+      osc.connect(g); g.connect(ctx.destination);
+      osc.start(now); osc.stop(now + 0.09);
+    } else if (kind === 'crack' || kind === 'pop') {
+      // Резкий хруст древесины (надломчик или вылет куска)
+      var dur = kind === 'pop' ? 0.14 : 0.085;
+      var buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
+      var ch = buf.getChannelData(0);
+      for (var i = 0; i < ch.length; i++) {
+        var env = Math.pow(1 - i / ch.length, 1.8);
+        ch[i] = (Math.random() * 2 - 1) * env;
+      }
+      var src = ctx.createBufferSource();
+      src.buffer = buf;
+      var flt = ctx.createBiquadFilter();
+      flt.type = 'bandpass';
+      flt.frequency.setValueAtTime((kind === 'pop' ? 880 : 1320) * jitter, now);
+      flt.Q.value = 1.6;
+      var gn = ctx.createGain();
+      gn.gain.setValueAtTime(kind === 'pop' ? 0.34 : 0.24, now);
+      src.connect(flt); flt.connect(gn); gn.connect(ctx.destination);
+      src.start(now);
+      if (kind === 'pop') {
+        // Тёплый звон выпавшего жёлудя
+        var bell = ctx.createOscillator();
+        var bg = ctx.createGain();
+        bell.type = 'sine';
+        bell.frequency.setValueAtTime(660 * jitter, now + 0.04);
+        bell.frequency.exponentialRampToValueAtTime(990 * jitter, now + 0.14);
+        bg.gain.setValueAtTime(0.11, now + 0.04);
+        bg.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+        bell.connect(bg); bg.connect(ctx.destination);
+        bell.start(now + 0.04); bell.stop(now + 0.21);
+      }
+    } else if (kind === 'overheat') {
+      var o2 = ctx.createOscillator();
+      var g2 = ctx.createGain();
+      o2.type = 'sawtooth';
+      o2.frequency.setValueAtTime(340, now);
+      o2.frequency.exponentialRampToValueAtTime(110, now + 0.28);
+      g2.gain.setValueAtTime(0.16, now);
+      g2.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+      o2.connect(g2); g2.connect(ctx.destination);
+      o2.start(now); o2.stop(now + 0.31);
+    }
+  } catch (e) {}
+}
+function buzz(pattern) {
+  try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) {}
+}
 
 // 2 бобра и гном
 var beaverNodes = [null, null];
@@ -202,10 +285,12 @@ function resetTreeArrays() {
 resetTreeArrays();
 
 for (var si = 0; si < NUM_SECTORS; si++) {
-  var row = [];
-  for (var li = 0; li < NUM_LAYERS; li++) row.push(null);
+  var row = [], bRow = [];
+  for (var li = 0; li < NUM_LAYERS; li++) { row.push(null); bRow.push(null); }
   sectorNodes.push(row);
+  sectorBasePos.push(bRow);
   sectorCenters.push({ x: 0, z: 1 });
+  crackScars.push(null);
 }
 
 // ---------- отладочный API ----------
@@ -368,11 +453,29 @@ function buildScene() {
       var s = parseInt(m[1], 10), l = parseInt(m[2], 10);
       if (s >= 0 && s < NUM_SECTORS && l >= 0 && l < NUM_LAYERS) {
         sectorNodes[s][l] = o;
+        sectorBasePos[s][l] = o.position.clone();
         if (l === 0) sectorCenters[s] = { x: o.position.x, z: o.position.z };
       }
     }
   });
   treeGroup.add(trunkChopRing);
+
+  // Создаём по 1 выразительному 3D «надломчику» (свежий скол + тёмная трещина) на каждый из 24 секторов
+  var crackDarkMat = new THREE.MeshBasicMaterial({ color: 0x1b120b, side: THREE.DoubleSide });
+  var crackWoodMat = new THREE.MeshStandardMaterial({ color: 0xe6c48a, roughness: 0.85, side: THREE.DoubleSide });
+  for (var cs = 0; cs < NUM_SECTORS; cs++) {
+    var scar = new THREE.Group();
+    var rim = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.22, 0.08), crackWoodMat);
+    var fissure = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.09, 0.11), crackDarkMat);
+    fissure.rotation.z = (cs % 2 === 0 ? 0.14 : -0.14);
+    var slash2 = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.05, 0.11), crackDarkMat);
+    slash2.position.set(0.05, 0.06, 0);
+    slash2.rotation.z = (cs % 2 === 0 ? -0.35 : 0.35);
+    scar.add(rim, fissure, slash2);
+    scar.visible = false;
+    treeGroup.add(scar);
+    crackScars[cs] = scar;
+  }
 
   trunkUpperTall = trunkVariants['trunk_upper_tall'];
   trunkUpperTall.position.set(0, CHOP_TOP_Y - BREAK_Y, 0);
@@ -500,13 +603,77 @@ function findBestSectorForPoint(px, pz) {
   return best;
 }
 
+function spawnImpactRing(pos, radialDir, hex, maxScale) {
+  var geo = new THREE.RingGeometry(0.14, 0.24, 18);
+  var mat = new THREE.MeshBasicMaterial({ color: hex || 0xffe49a, side: THREE.DoubleSide, transparent: true, opacity: 0.9, depthTest: false });
+  var m = new THREE.Mesh(geo, mat);
+  var dir = (radialDir && radialDir.lengthSq() > 0.001) ? radialDir.clone().normalize() : new THREE.Vector3(0, 0, 1);
+  m.position.copy(pos).addScaledVector(dir, 0.14);
+  m.lookAt(m.position.clone().add(dir));
+  m.userData.life = 0.20;
+  m.userData.maxLife = 0.20;
+  m.userData.maxScale = maxScale || 2.8;
+  scene.add(m);
+  impactRings.push(m);
+}
+
+function flashChunk(node) {
+  if (!node) return;
+  var now = performance.now();
+  node.traverse(function (o) {
+    if (!o.isMesh || !o.material || !o.material.emissive) return;
+    if (!o.userData._matCloned) {
+      o.material = o.material.clone();
+      o.userData._matCloned = true;
+    }
+    var orig = o.userData._origEmissive !== undefined ? o.userData._origEmissive : o.material.emissive.getHex();
+    o.userData._origEmissive = orig;
+    o.material.emissive.setHex(0x6b4a20);
+    flashTimers.push({ mat: o.material, origHex: orig, end: now + 75 });
+  });
+}
+
 function syncRadialVisuals() {
   for (var s = 0; s < NUM_SECTORS; s++) {
     var lv = G.sectorLayers[s];
+    var scar = crackScars[s];
+    var showScar = false;
     for (var l = 0; l < NUM_LAYERS; l++) {
       var node = sectorNodes[s][l];
-      if (node) node.visible = (l >= lv);
+      if (!node) continue;
+      var visible = (phase !== 'fall' && phase !== 'landed') ? (l >= lv) : false;
+      node.visible = visible;
+      var bp = sectorBasePos[s][l];
+      if (bp) {
+        if (visible && l === lv && phase === 'idle') {
+          var maxHp = CFG.layerNotchHp[l] || 5;
+          var steps = CFG.layerCrackSteps[l] || 2;
+          var wear = clamp01(1 - (G.sectorHp[s] / Math.max(maxHp, 1)));
+          var crackStep = Math.floor(wear * steps);
+          if (crackStep > 0) {
+            var frac = crackStep / steps;
+            var dirOut = new THREE.Vector3(bp.x, 0, bp.z);
+            if (dirOut.lengthSq() > 0.0001) dirOut.normalize();
+            // Вдавливаем надломленный кусок внутрь ствола — визуально сразу видно «надломчик»!
+            node.position.set(bp.x - dirOut.x * (frac * 0.22), bp.y, bp.z - dirOut.z * (frac * 0.22));
+            if (scar) {
+              var scarR = Math.hypot(bp.x, bp.z) + 0.14 - frac * 0.20;
+              scar.position.set(dirOut.x * scarR, BREAK_Y, dirOut.z * scarR);
+              scar.lookAt(scar.position.x + dirOut.x, BREAK_Y, scar.position.z + dirOut.z);
+              var sc = 0.65 + frac * 0.75;
+              scar.scale.set(sc, sc, 1);
+              scar.visible = true;
+              showScar = true;
+            }
+          } else {
+            node.position.copy(bp);
+          }
+        } else {
+          node.position.copy(bp);
+        }
+      }
     }
+    if (scar && !showScar) scar.visible = false;
   }
   if (spindleNode) spindleNode.visible = (phase !== 'fall' && phase !== 'landed');
 }
@@ -515,6 +682,8 @@ function applyHiddenDamage(dmg, worldPos, isBeaver) {
   if (phase !== 'idle' || dmg <= 0) return;
   var rem = dmg * G.testMult;
   var brokeAny = false;
+  var crackedAny = false;
+  var lastHitNode = null;
   while (rem > 1e-6) {
     var s = findBestSectorForPoint(worldPos.x, worldPos.z);
     if (s < 0) {
@@ -528,6 +697,11 @@ function applyHiddenDamage(dmg, worldPos, isBeaver) {
       break;
     }
     var curLv = G.sectorLayers[s];
+    var maxHp = CFG.layerNotchHp[curLv] || 5;
+    var steps = CFG.layerCrackSteps[curLv] || 2;
+    var prevStep = Math.floor(clamp01(1 - G.sectorHp[s] / Math.max(maxHp, 1)) * steps);
+    lastHitNode = sectorNodes[s][curLv];
+
     var take = Math.min(rem, G.sectorHp[s]);
     G.sectorHp[s] -= take;
     rem -= take;
@@ -540,10 +714,16 @@ function applyHiddenDamage(dmg, worldPos, isBeaver) {
       G.sectorHp[s] = (G.sectorLayers[s] < NUM_LAYERS) ? CFG.layerNotchHp[G.sectorLayers[s]] : 0;
 
       var c = sectorCenters[s];
-      var popP = new THREE.Vector3(c.x, BREAK_Y + 0.2, c.z);
+      var popP = new THREE.Vector3(c.x, BREAK_Y + 0.15, c.z);
       var out = new THREE.Vector3(c.x, 0, c.z).normalize();
-      for (var j = 0; j < 6; j++) spawnChip(popP, out);
-      for (var d = 0; d < 2; d++) spawnDust(popP);
+      for (var j = 0; j < 9; j++) spawnChip(popP, out);
+      for (var d = 0; d < 3; d++) spawnDust(popP);
+      if (!isBeaver) {
+        spawnImpactRing(popP, out, 0xffcf66, 3.6);
+        playSfx('pop');
+        buzz([28, 18, 40]);
+        hitStopUntil = performance.now() + 40;
+      }
       // Всплывают ТОЛЬКО жёлуди — НИКАКИХ цифр урона!
       floatBadge('+' + drop + ' 🌰', popP, '#ffcf66');
 
@@ -558,11 +738,28 @@ function applyHiddenDamage(dmg, worldPos, isBeaver) {
         else if (G.ringsCleared === 3) say('Половина ствола пройдена! Слышишь треск?');
         else if (G.ringsCleared === 6) say('Осталась тонкая шпилька — дожимай!');
       }
+    } else {
+      var nextStep = Math.floor(clamp01(1 - G.sectorHp[s] / Math.max(maxHp, 1)) * steps);
+      if (nextStep > prevStep) {
+        crackedAny = true;
+        var c2 = sectorCenters[s];
+        var crP = new THREE.Vector3(c2.x, BREAK_Y + 0.05, c2.z);
+        var out2 = new THREE.Vector3(c2.x, 0, c2.z).normalize();
+        for (var k = 0; k < 6; k++) spawnChip(crP, out2);
+        spawnDust(crP);
+        if (!isBeaver) {
+          spawnImpactRing(crP, out2, 0xf6d488, 2.9);
+          playSfx('crack');
+          buzz(24);
+          hitStopUntil = performance.now() + 28;
+        }
+      }
     }
   }
-  if (brokeAny) {
+  if (!isBeaver && lastHitNode) flashChunk(lastHitNode);
+  if (brokeAny || crackedAny) {
     syncRadialVisuals();
-    if (!isBeaver) shakeT = Math.min(1, shakeT + 0.65);
+    if (!isBeaver) shakeT = Math.min(1.25, shakeT + (brokeAny ? 0.85 : 0.62));
   }
   updateHud();
 }
@@ -582,6 +779,7 @@ function hit(point) {
     if (G.overheated) {
       if (now - lastHit > 500) {
         lastHit = now;
+        playSfx('overheat');
         floatBadge('🔥 ПЕРЕГРЕВ! Бери Топор!', p, '#ff6e54');
         say('Пила перегрета — переключись на Топор, пока остывает!');
       }
@@ -592,6 +790,8 @@ function hit(point) {
     G.heat = Math.min(100, G.heat + CFG.saw.heat[G.sawHeatLv] / CFG.saw.tickRate);
     if (G.heat >= 100) {
       G.overheated = true;
+      playSfx('overheat');
+      buzz([40, 30, 55]);
       for (var st = 0; st < 5; st++) spawnDust(p, 0xeef2f8);
       floatBadge('💥 ПЕРЕГРЕВ!', p, '#ff5c48');
       say('Перегрел пилу! Хватай Топор — пила остынет сама!');
@@ -600,8 +800,10 @@ function hit(point) {
     G.sawdustBag = Math.min(getCarryCap(), G.sawdustBag + sawGain);
     positionToolNear(p);
     toolSwingT = 1.0;
-    for (var sc = 0; sc < 2; sc++) spawnChip(p, lastHitDir);
-    shakeT = Math.min(1, shakeT + 0.25);
+    playSfx('saw');
+    for (var sc = 0; sc < 3; sc++) spawnChip(p, lastHitDir);
+    spawnImpactRing(p, lastHitDir, 0xffa648, 1.8);
+    shakeT = Math.min(1.1, shakeT + 0.32);
     applyHiddenDamage(getSawDmg(), p, false);
     updateHud();
     return;
@@ -612,8 +814,11 @@ function hit(point) {
   G.sawdustBag = Math.min(getCarryCap(), G.sawdustBag + gain);
   positionToolNear(p);
   toolSwingT = 1.0;
-  for (var i = 0; i < S.chipCount; i++) spawnChip(p, lastHitDir);
-  shakeT = Math.min(1, shakeT + 0.42);
+  playSfx('hit');
+  buzz(12);
+  for (var i = 0; i < S.chipCount + 1; i++) spawnChip(p, lastHitDir);
+  spawnImpactRing(p, lastHitDir, 0xffe49a, 2.2);
+  shakeT = Math.min(1.1, shakeT + 0.54);
   applyHiddenDamage(getAxeDmg(), p, false);
   updateHud();
 }
@@ -1178,14 +1383,40 @@ function animate() {
     }
   }
 
-  // 3. Анимация замаха 3D инструмента
+  // 3. Анимация замаха 3D инструмента (с коротким hit-stop на надломе для ощущения веса!)
+  var inHitStop = nowMs < hitStopUntil;
+  var animDt = inHitStop ? dt * 0.12 : dt;
   if (toolPivot && toolPivot.visible) {
-    toolSwingT = Math.max(0, toolSwingT - dt * (G.activeTool === 'chainsaw' ? 8.5 : 5.5));
+    toolSwingT = Math.max(0, toolSwingT - animDt * (G.activeTool === 'chainsaw' ? 8.5 : 5.8));
     if (G.activeTool === 'chainsaw') {
-      toolPivot.rotation.z = Math.sin(nowMs * 0.055) * (0.04 + toolSwingT * 0.08);
+      toolPivot.rotation.z = Math.sin(nowMs * 0.065) * (0.04 + toolSwingT * 0.11);
     } else {
-      var swing = Math.sin(toolSwingT * Math.PI) * 0.85;
+      // Резкий удар в ствол + упругий отскок
+      var swing = Math.sin(Math.pow(toolSwingT, 0.7) * Math.PI) * 1.05;
       toolPivot.rotation.x = -swing;
+    }
+  }
+
+  // Восстанавливаем вспышку удара на куске древесины
+  for (var fi = flashTimers.length - 1; fi >= 0; fi--) {
+    if (nowMs >= flashTimers[fi].end) {
+      flashTimers[fi].mat.emissive.setHex(flashTimers[fi].origHex);
+      flashTimers.splice(fi, 1);
+    }
+  }
+
+  // Ударные кольца в точке контакта
+  for (var ri = impactRings.length - 1; ri >= 0; ri--) {
+    var rMesh = impactRings[ri];
+    rMesh.userData.life -= dt;
+    var rk = 1 - clamp01(rMesh.userData.life / rMesh.userData.maxLife);
+    rMesh.scale.setScalar(1 + rk * (rMesh.userData.maxScale - 1));
+    rMesh.material.opacity = (1 - rk) * 0.85;
+    if (rMesh.userData.life <= 0) {
+      scene.remove(rMesh);
+      rMesh.geometry.dispose();
+      rMesh.material.dispose();
+      impactRings.splice(ri, 1);
     }
   }
 
@@ -1201,7 +1432,7 @@ function animate() {
   if (targetMarker && targetMarker.visible) {
     targetMarker.scale.setScalar(1 + 0.16 * Math.sin(nowMs * 0.012));
   }
-  shakeT = Math.max(0, shakeT - dt * 4.5);
+  shakeT = Math.max(0, shakeT - dt * 4.8);
 
   var slowK = S.slowmo ? 4 : 1;
   if (phase === 'lean') {
@@ -1226,7 +1457,7 @@ function animate() {
     fallShake = 0; shakeT = 0; landShake = ku < 1 ? Math.pow(1 - ku, 2) : 0;
   } else {
     fallShake = 0; landShake = 0;
-    var wobble = Math.sin(nowMs * 0.022) * shakeT * 0.42;
+    var wobble = Math.sin(nowMs * 0.028) * shakeT * 0.68;
     var tiltDeg = G.ringsCleared >= 4 ? Math.min((G.ringsCleared - 3) * 1.1, S.tilt) : 0;
     var tiltDir = new THREE.Vector3(-lastHitDir.x, 0, -lastHitDir.z);
     if (tiltDir.lengthSq() < 0.001) tiltDir.set(1, 0, 0);
@@ -1266,11 +1497,11 @@ function animate() {
     }
   }
 
-  updateChips(dt);
+  updateChips(animDt);
   updateDust(dt);
   updateCamera();
 
-  var shakeAmp = (shakeT * 0.18 + fallShake * 0.42 + landShake * 0.65) * S.shake;
+  var shakeAmp = (shakeT * 0.24 + fallShake * 0.42 + landShake * 0.65) * S.shake;
   if (shakeAmp > 0.001) {
     camera.position.x += (Math.random() - 0.5) * shakeAmp;
     camera.position.y += (Math.random() - 0.5) * shakeAmp;
@@ -1278,7 +1509,7 @@ function animate() {
   }
 
   placeBubble();
-  if (elHud) elHud.textContent = 'FPS ' + Math.round(1 / Math.max(raw, 0.0001)) + ' · v2';
+  if (elHud) elHud.textContent = 'FPS ' + Math.round(1 / Math.max(raw, 0.0001)) + ' · v2.1';
 
   var nums = document.getElementsByClassName('floatnum');
   for (var ni = 0; ni < nums.length; ni++) {

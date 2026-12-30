@@ -297,7 +297,7 @@ end)
 
 local function onPlayerAdded(player: Player)
 	local data = SaveService.load(player)
-	TreeService.syncVisual(data.sectorLayers, data.ringsCleared, data.finished)
+	TreeService.syncVisual(data.sectorLayers, data.ringsCleared, data.finished, data.sectorHp)
 	BeaverService.syncCount(data.beavers)
 	EconomyService.applyWalkSpeed(player)
 	EconomyService.pushState(player)

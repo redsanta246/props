@@ -27,8 +27,11 @@ SECTORS = 24
 LAYERS = 6
 
 # Hidden HP per individual notch chunk in each depth layer (L0 bark -> L5 iron heartwood)
-LAYER_NOTCH_HP = [18, 72, 240, 760, 2250, 5600]
-SPINDLE_HP = 4500
+# Calibrated so L0 breaks in 5 bare-hand hits (3 axe hits), and every layer produces a visible
+# micro-crack ("надломчик") every 3–5 hits while keeping total session at 22–25 min!
+LAYER_NOTCH_HP = [5, 28, 160, 680, 2450, 7200]
+LAYER_CRACK_STEPS = [2, 3, 4, 5, 6, 8]
+SPINDLE_HP = 6000
 
 # Acorns dropped per broken notch in each layer + full-ring clear bonus (24/24 sectors)
 LAYER_ACORN_DROP = [1, 2, 3, 5, 8, 12]

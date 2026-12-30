@@ -301,14 +301,25 @@ FeedbackRemote.OnClientEvent:Connect(function(kind: string, data: any)
 			local pos: Vector3 = if typeof(data.hitPos) == "Vector3"
 				then data.hitPos
 				else Vector3.new(0, 1.75 * m2s, 2.45 * m2s)
-			local chipCount = if data.tool == "chainsaw" then 2 else rng:NextInteger(Config.feel.chipCountMin, Config.feel.chipCountMax)
+			local isSaw = data.tool == "chainsaw"
+			local chipCount = if isSaw then 3 else rng:NextInteger(Config.feel.chipCountMin + 1, Config.feel.chipCountMax + 1)
 			spawnWoodChips(pos, chipCount)
 			triggerCameraShake(
-				if data.tool == "chainsaw" then 0.04 else Config.feel.cameraShakeDur,
-				if data.tool == "chainsaw" then 0.035 else Config.feel.cameraShakeAmp
+				if isSaw then 0.045 else 0.075,
+				if isSaw then 0.045 else 0.085
 			)
 			playChopSound(tostring(data.tool or "hands"))
 		end
+
+	elseif kind == "micro_crack" then
+		-- Видимый надломчик каждые 3–5 ударов: резкий хруст, выброс щепок и ощутимый импульс камеры!
+		local pos: Vector3 = if typeof(data.pos) == "Vector3"
+			then data.pos
+			else Vector3.new(0, 1.8 * m2s, 2.2 * m2s)
+		spawnWoodChips(pos, 5)
+		spawnDustBurst(pos, 2, 1.6, nil)
+		playSound(Config.sounds.crack, 0.55, true)
+		triggerCameraShake(0.09, 0.12)
 
 	elseif kind == "beaver_tick" then
 		local positions = data.positions
@@ -324,15 +335,15 @@ FeedbackRemote.OnClientEvent:Connect(function(kind: string, data: any)
 		local popPos: Vector3 = if typeof(data.pos) == "Vector3"
 			then data.pos
 			else Vector3.new(0, 1.8 * m2s, 2.2 * m2s)
-		spawnWoodChips(popPos, 5)
-		spawnDustBurst(popPos, 3, 2.2, nil)
+		spawnWoodChips(popPos, 7)
+		spawnDustBurst(popPos, 4, 2.6, nil)
 		local acorns = tonumber(data.acorns) or 0
 		if acorns > 0 then
 			spawnFloatingBadge(popPos + Vector3.new(0, 1.8, 0), "+" .. Format.compact(acorns) .. " 🌰", Color3.fromRGB(255, 206, 98))
 			playSound(Config.sounds.acorn, 0.9, true)
 		end
-		playSound(Config.sounds.crack, 0.85, true)
-		triggerCameraShake(0.09, 0.08)
+		playSound(Config.sounds.crack, 0.95, true)
+		triggerCameraShake(0.12, 0.16)
 
 	elseif kind == "ring_clear" then
 		local ring = tonumber(data.ring) or 1
