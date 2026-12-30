@@ -105,9 +105,50 @@ Config.sceneMeters = {
 	tree = Vector3.new(0, 0, 0),
 	camp = Vector3.new(12, 0, 7),
 	shop = Vector3.new(-12, 0, 6),
-	bridge = Vector3.new(9, 0, -8),
+	pondNW = Vector3.new(-11.5, 0, -12.2),
+	pondNE = Vector3.new(12.6, 0, -10.6),
 	gnomeSeat = Vector3.new(13.8, 0.0, 5.2), -- Точно совпадает с stump_seat (посох стоит на земле!)
 	spawn = Vector3.new(0, 1.5, 11),         -- Игрок появляется лицом к дереву
+}
+
+-- 3 настроенных пресета времени суток (Рассвет / День / Ночь) — синхронизированы с place-sandbox.html
+Config.atmospheres = {
+	dawn = {
+		clockTime = 6.3,
+		brightness = 2.1,
+		outdoorAmbient = Color3.fromRGB(122, 98, 92),
+		atmoDensity = 0.30,
+		atmoOffset = 0.14,
+		atmoColor = Color3.fromRGB(220, 150, 116),
+		atmoDecay = Color3.fromRGB(148, 92, 74),
+		atmoHaze = 1.5,
+		lanternLight = 1.2,
+		magicLight = 0.6,
+	},
+	day = {
+		clockTime = 13.5,
+		brightness = 2.6,
+		outdoorAmbient = Color3.fromRGB(118, 136, 128),
+		atmoDensity = 0.22,
+		atmoOffset = 0.20,
+		atmoColor = Color3.fromRGB(168, 208, 228),
+		atmoDecay = Color3.fromRGB(110, 156, 186),
+		atmoHaze = 0.8,
+		lanternLight = 0.2,
+		magicLight = 0.15,
+	},
+	night = {
+		clockTime = 22.8,
+		brightness = 0.85,
+		outdoorAmbient = Color3.fromRGB(36, 56, 92),
+		atmoDensity = 0.34,
+		atmoOffset = 0.10,
+		atmoColor = Color3.fromRGB(22, 38, 68),
+		atmoDecay = Color3.fromRGB(12, 22, 42),
+		atmoHaze = 1.8,
+		lanternLight = 2.6,
+		magicLight = 1.8,
+	},
 }
 
 -- Реплики гнома-колдуна по событиям (короткие, с лёгкой ворчливостью)

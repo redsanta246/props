@@ -27,25 +27,25 @@ git clone https://github.com/redsanta246/props.git
   `trunk_stump_base`, `trunk_chop_ring`, `trunk_upper_tall`, `trunk_mid`, `trunk_top`, `canopy_cluster`, `chip_debris`
 - **Бесконечный лес великанов (`props/tree/`):**
   `giant_bg_tree_01`, `giant_bg_tree_02`, `forest_backdrop_wall`
-- **Эльфийская деревня на деревьях (`props/elf/`):**
-  `elf_wrap_balcony`, `elf_house_tree`, `elf_watchtower_pod`, `elf_rope_bridge`, `elf_lantern_bracket`, `elf_spiral_stair`, `elf_arch_gate`
+- **Эльфийская деревня и детали поляны (`props/elf/`):**
+  `elf_wrap_balcony`, `elf_house_tree`, `elf_watchtower_pod`, `elf_rope_bridge`, `elf_lantern_bracket`, `elf_spiral_stair`, `elf_arch_gate`, `elf_lamp_post`, `elf_signpost`, `firefly_jar_post`
 - **Персонажи (`props/characters/` — уже разделены на 5 частей с пивотами!):**
   `wizard_sit`, `beaver_01`, `beaver_02`, `beaver_03`
 - **Лагерь (`props/camp/`):**
   `tent`, `campfire`, `stump_seat`, `workbench`, `woodpile`
 - **Магазин (`props/shop/`):**
   `merchant_stand`, `tool_stand`, `sign_board`, `log_pile_sale`, `upgrade_pedestal`, `coin_pile`
-- **Природа (`props/nature/` — для `ScatterDressing`):**
-  выдели нужные `.glb` (включая вариации `rock_small_02..05`, `grass_tuft_02..05`, `flower_patch_02..04` и т.д.)
+- **Природа и декор (`props/nature/` — для поляны и `ScatterDressing`):**
+  `forest_pond_lily`, `glow_crystal_cluster`, `mossy_stone_bench`, `stepping_stones_01`, `reeds_01`, `glow_flora_01..03`, `berry_bush_01..03`, `fern_02..03`, `flower_patch_02..04`, `grass_tuft_02..05`, `rock_small_02..05` и др.
 
 ## Шаг 4. Автосборка сцены одной командой (30 секунд!)
 1. В Roblox Studio открой **View → Command Bar** (строка в самом низу окна).
-2. Открой файл **`roblox/StudioSetup.lua`**, скопируй весь текст, вставь в Command Bar и нажми **Enter**.
+2. Открой файл **`roblox/StudioSetup.lua`** (вверху можно выбрать `TIME_OF_DAY = "dawn"`, `"day"` или `"night"` — пресеты также сохранены в `Config.atmospheres`), скопируй весь текст, вставь в Command Bar и нажми **Enter**.
 3. Скрипт сам:
    - разложит шаблоны по `ReplicatedStorage/Assets/{Trees,Characters,Props}`;
    - соберёт `Workspace/TreeRoot` (пень с корнями + кольцо рубки 360° на 144 мелких куска и тонкую шпильку + верх ствола 23 м + 4 кроны + обхватной балкон и 2 фонаря внутри `FallingAssembly`);
-   - расставит лагерь, магазин (с 3 пьедесталами), 2 эльфийские арки-ворота и ровно посадит гнома на пень с посохом на земле;
-   - соберёт 3-кольцевой **Бесконечный лес великанов** (`Workspace/EndlessForest`) с эльфийскими террасами, домиками, беседками, винтовыми лестницами, подвесными мостами без зазоров и стеной горизонта 360° в мягкой закатной дымке `Atmosphere`;
+   - расставит лагерь, магазин (с 3 пьедесталами), 2 эльфийские арки-ворота, 6 фонарных столбов, указатель, столбики со светлячками, 2 лесных прудика с кувшинками, кристаллы, скамьи, каменные дорожки и ровно посадит гнома на пень;
+   - соберёт 3-кольцевой **Бесконечный лес великанов** (`Workspace/EndlessForest`) с эльфийскими террасами, домиками, беседками, винтовыми лестницами, подвесными мостами без зазоров и стеной горизонта 360° в настроенной дымке `Atmosphere`;
    - пометит всё тегом `Hero` и уберёт заглушки.
 4. Нажми **Play (F5)** — `ScatterDressing` сам засадит подлесок вокруг поляны, а игра полностью оживёт!
 

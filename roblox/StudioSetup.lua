@@ -28,6 +28,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local M2S = 1 / 0.28 -- 1 метр = 3.57142857 студов (Scale Unit = Meter)
+local TIME_OF_DAY = "dawn" -- Варианты для теста в Studio: "dawn" (Рассвет), "day" (День), "night" (Ночь)
 
 -- Точные значения локального minY (в метрах) для моделей, чья точка крепления — не низ (Y=0 = настил/кронштейн)
 local RAW_ORIGIN_MIN_Y = {
@@ -196,11 +197,13 @@ end
 -- Переносим импортированную природу, эльфийские постройки и инструменты в ReplicatedStorage/Assets/Props
 local naturePrefixes = {
 	"boulder_", "rock_", "cliff_", "fallen_log", "stump_hollow", "tree_young",
-	"anthill_", "cave_burrow", "glow_flora", "berry_bush", "reeds_", "stepping_stones",
+	"anthill_", "cave_burrow", "glow_flora", "glow_crystal", "forest_pond", "mossy_stone_bench",
+	"berry_bush", "reeds_", "stepping_stones",
 	"mushroom_", "fern", "bush", "grass_tuft", "flower_patch", "vine", "dead_branch",
 	"leaves_pile", "sapling", "axe_", "chainsaw",
 	"elf_wrap_balcony", "elf_house_tree", "elf_watchtower_pod",
 	"elf_rope_bridge", "elf_lantern_bracket", "elf_spiral_stair", "elf_arch_gate",
+	"elf_lamp_post", "elf_signpost", "firefly_jar_post",
 }
 for _, ch in ipairs(Workspace:GetChildren()) do
 	if ch:IsA("Model") or ch:IsA("BasePart") then
@@ -371,6 +374,35 @@ local heroLayout = {
 	-- 2 эльфийские арки-ворота на северной и южной тропах
 	{ stem = "elf_arch_gate", name = "NorthArchGate", pos = Vector3.new(0, 0, -21.5), yaw = 0, scale = 1.05 },
 	{ stem = "elf_arch_gate", name = "SouthArchGate", pos = Vector3.new(0, 0,  21.5), yaw = 0, scale = 1.05 },
+	-- 6 эльфийских фонарных столбов вдоль троп
+	{ stem = "elf_lamp_post", name = "LampPost_1", pos = Vector3.new( 5.9, 0,   6.3), yaw = -125, scale = 1.0 },
+	{ stem = "elf_lamp_post", name = "LampPost_2", pos = Vector3.new(-5.9, 0,   6.1), yaw =  125, scale = 1.0 },
+	{ stem = "elf_lamp_post", name = "LampPost_3", pos = Vector3.new( 9.2, 0,  10.2), yaw =  -55, scale = 0.95 },
+	{ stem = "elf_lamp_post", name = "LampPost_4", pos = Vector3.new(-9.2, 0,   9.6), yaw =   60, scale = 0.95 },
+	{ stem = "elf_lamp_post", name = "LampPost_5", pos = Vector3.new( 3.2, 0, -18.2), yaw = -105, scale = 1.0 },
+	{ stem = "elf_lamp_post", name = "LampPost_6", pos = Vector3.new(-3.2, 0,  18.0), yaw =   75, scale = 1.0 },
+	-- Указатель у спавна, столбики со светлячками и мшистые скамьи
+	{ stem = "elf_signpost",      name = "SpawnSignpost",  pos = Vector3.new(  3.2, 0,   9.8), yaw =  -25, scale = 1.0 },
+	{ stem = "firefly_jar_post",  name = "FireflyJar_1",   pos = Vector3.new( -3.2, 0, -12.8), yaw =   80, scale = 1.0 },
+	{ stem = "firefly_jar_post",  name = "FireflyJar_2",   pos = Vector3.new(  3.3, 0, -10.4), yaw =  -80, scale = 1.0 },
+	{ stem = "firefly_jar_post",  name = "FireflyJar_3",   pos = Vector3.new( 15.0, 0,   2.0), yaw = -115, scale = 1.0 },
+	{ stem = "firefly_jar_post",  name = "FireflyJar_4",   pos = Vector3.new(-15.0, 0,  -1.4), yaw =  110, scale = 1.0 },
+	{ stem = "mossy_stone_bench", name = "ForestBench_1",  pos = Vector3.new(  7.0, 0,  11.4), yaw =  -32, scale = 1.0 },
+	{ stem = "mossy_stone_bench", name = "ForestBench_2",  pos = Vector3.new( -7.2, 0,  11.2), yaw =   34, scale = 1.0 },
+	{ stem = "mossy_stone_bench", name = "PondBench_NE",   pos = Vector3.new(  9.8, 0,  -8.4), yaw = -142, scale = 0.95 },
+	-- 2 лесных прудика с кувшинками и 4 кластера светящихся кристаллов
+	{ stem = "forest_pond_lily",     name = "ForestPond_NW", pos = Vector3.new(-11.5, 0, -12.2), yaw =  28, scale = 1.15 },
+	{ stem = "forest_pond_lily",     name = "ForestPond_NE", pos = Vector3.new( 12.6, 0, -10.6), yaw = -35, scale = 1.08 },
+	{ stem = "glow_crystal_cluster", name = "Crystals_NW",   pos = Vector3.new(-14.4, 0, -13.8), yaw =  42, scale = 1.10 },
+	{ stem = "glow_crystal_cluster", name = "Crystals_NE",   pos = Vector3.new( 15.2, 0, -11.8), yaw = -48, scale = 1.05 },
+	{ stem = "glow_crystal_cluster", name = "Crystals_SW",   pos = Vector3.new(-16.8, 0,  12.2), yaw =  65, scale = 0.95 },
+	{ stem = "glow_crystal_cluster", name = "Crystals_SE",   pos = Vector3.new( 16.8, 0,  13.2), yaw = -65, scale = 0.95 },
+	-- Каменные дорожки-ступеньки вдоль тропинок
+	{ stem = "stepping_stones_01", name = "Stones_N1",   pos = Vector3.new( 0.0, 0,  -9.8), yaw =   5, scale = 1.05 },
+	{ stem = "stepping_stones_01", name = "Stones_N2",   pos = Vector3.new( 0.0, 0, -15.6), yaw =  -8, scale = 1.05 },
+	{ stem = "stepping_stones_01", name = "Stones_Camp", pos = Vector3.new( 5.8, 0,   3.4), yaw =  58, scale = 0.95 },
+	{ stem = "stepping_stones_01", name = "Stones_Shop", pos = Vector3.new(-6.0, 0,   3.0), yaw = -62, scale = 0.95 },
+	{ stem = "stepping_stones_01", name = "Stones_S1",   pos = Vector3.new( 0.0, 0,  15.6), yaw =  12, scale = 1.00 },
 }
 
 local movedOriginals = {}
@@ -553,24 +585,40 @@ if forestCount > 0 then
 	table.insert(placedLog, string.format("EndlessForest + Эльфийская деревня (%d объектов)", forestCount))
 end
 
--- 6. Тёплый закатный свет + лесная дымка Atmosphere (бесшовно растворяет Кольцо 3 в бесконечности!)
-Lighting.ClockTime = 17.5
-Lighting.Brightness = 2.2
+-- 6. Атмосфера и освещение под выбранное время суток (TIME_OF_DAY = "dawn" | "day" | "night")
+local TOD_PRESETS = {
+	dawn = {
+		clockTime = 6.3, brightness = 2.1, outdoor = Color3.fromRGB(122, 98, 92),
+		density = 0.30, offset = 0.14, color = Color3.fromRGB(220, 150, 116), decay = Color3.fromRGB(148, 92, 74), haze = 1.5,
+	},
+	day = {
+		clockTime = 13.5, brightness = 2.6, outdoor = Color3.fromRGB(118, 136, 128),
+		density = 0.22, offset = 0.20, color = Color3.fromRGB(168, 208, 228), decay = Color3.fromRGB(110, 156, 186), haze = 0.8,
+	},
+	night = {
+		clockTime = 22.8, brightness = 0.85, outdoor = Color3.fromRGB(36, 56, 92),
+		density = 0.34, offset = 0.10, color = Color3.fromRGB(22, 38, 68), decay = Color3.fromRGB(12, 22, 42), haze = 1.8,
+	},
+}
+local preset = TOD_PRESETS[TIME_OF_DAY] or TOD_PRESETS.dawn
+Lighting.ClockTime = preset.clockTime
+Lighting.Brightness = preset.brightness
+Lighting.OutdoorAmbient = preset.outdoor
 Lighting.GlobalShadows = true
 local atmo = Lighting:FindFirstChildOfClass("Atmosphere")
 if not atmo then
 	atmo = Instance.new("Atmosphere")
 	atmo.Parent = Lighting
 end
-atmo.Density = 0.28
-atmo.Offset = 0.12
-atmo.Color = Color3.fromRGB(205, 146, 102)
-atmo.Decay = Color3.fromRGB(145, 96, 70)
-atmo.Glare = 0.15
-atmo.Haze = 1.4
+atmo.Density = preset.density
+atmo.Offset = preset.offset
+atmo.Color = preset.color
+atmo.Decay = preset.decay
+atmo.Glare = (TIME_OF_DAY == "night") and 0.05 or 0.15
+atmo.Haze = preset.haze
 
 print("====================================================================")
-print(string.format("[StudioSetup] Расставлено групп и объектов: %d", #placedLog))
+print(string.format("[StudioSetup] Режим освещения: %s | Расставлено групп и объектов: %d", TIME_OF_DAY, #placedLog))
 if #placedLog > 0 then
 	print("  ✅ " .. table.concat(placedLog, ", "))
 end
