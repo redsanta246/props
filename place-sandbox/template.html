@@ -290,13 +290,13 @@
 
 <script>/*__THREE__*/</script>
 <script>/*__LOADER__*/</script>
-<script>window.__MANIFEST = /*__MANIFEST__*/;</script>
-<script>window.__BUNDLED = /*__BUNDLED__*/;</script>
+<script>window.__MANIFEST = null/*__MANIFEST__*/;</script>
+<script>window.__BUNDLED = null/*__BUNDLED__*/;</script>
 <script>
 (function () {
 'use strict';
 
-var STORAGE_KEY = 'giant_tree_place_layout_v4';
+var STORAGE_KEY = 'giant_tree_place_layout_v5';
 var REMOTE_BASE = 'https://redsanta246.github.io/props/';
 var IS_HTTP = (location.protocol === 'http:' || location.protocol === 'https:');
 var ASSET_BASE = IS_HTTP ? './' : REMOTE_BASE;
@@ -380,9 +380,7 @@ function buildDefaultHeroLayout() {
     { stem: 'sign_board',       x: -9.6,  y: 0,   z: 8.6,  yaw: 70,  scale: 1 },
     { stem: 'log_pile_sale',    x: -15.0, y: 0,   z: 4.2,  yaw: 0,   scale: 1 },
     { stem: 'coin_pile',        x: -11.4, y: 0,   z: 4.9,  yaw: 0,   scale: 1 },
-    { stem: 'upgrade_pedestal', x: -13.2, y: 0,   z: 3.4,  yaw: 0,   scale: 1 },
-    { stem: 'upgrade_pedestal', x: -11.5, y: 0,   z: 2.8,  yaw: 0,   scale: 1 },
-    { stem: 'upgrade_pedestal', x: -9.8,  y: 0,   z: 3.2,  yaw: 0,   scale: 1 },
+    { stem: 'upgrade_pedestal', x: -9.8,  y: 0,   z: 3.6,  yaw: 18,  scale: 1, label: 'Пьедестал улучшений' },
     { stem: 'log_cart_loaded',  x: -13.2, y: 0,   z: 10.6, yaw: 145, scale: 1.0, label: 'Телега с опилками' },
 
     // 3 милых бобра-помощника вокруг ствола (стоят строго на Y=0)
@@ -439,12 +437,14 @@ function buildDefaultHeroLayout() {
     { stem: 'glow_crystal_cluster', x: -16.8, y: 0, z:  12.2, yaw:  65, scale: 0.95 },
     { stem: 'glow_crystal_cluster', x:  16.8, y: 0, z:  13.2, yaw: -65, scale: 0.95 },
 
-    // Каменные дорожки-ступеньки вдоль тропинок
-    { stem: 'stepping_stones_01',   x:   0.0, y: 0, z:  -9.8, yaw:   5, scale: 1.05 },
-    { stem: 'stepping_stones_01',   x:   0.0, y: 0, z: -15.6, yaw:  -8, scale: 1.05 },
-    { stem: 'stepping_stones_01',   x:   5.8, y: 0, z:   3.4, yaw:  58, scale: 0.95 },
-    { stem: 'stepping_stones_01',   x:  -6.0, y: 0, z:   3.0, yaw: -62, scale: 0.95 },
-    { stem: 'stepping_stones_01',   x:   0.0, y: 0, z:  15.6, yaw:  12, scale: 1.00 }
+    // Ровные каменные дорожки-ступеньки строго по центру каждой тропинки
+    { stem: 'stepping_stones_01',   x:   0.0, y: 0, z:  -9.2, yaw:   0, scale: 1.00 },
+    { stem: 'stepping_stones_01',   x:   0.0, y: 0, z: -13.8, yaw: 180, scale: 1.00 },
+    { stem: 'stepping_stones_01',   x:   0.0, y: 0, z: -18.2, yaw:   0, scale: 1.00 },
+    { stem: 'stepping_stones_01',   x:   7.2, y: 0, z:   4.2, yaw:  60, scale: 0.95 },
+    { stem: 'stepping_stones_01',   x:  -7.2, y: 0, z:   3.6, yaw: -63, scale: 0.95 },
+    { stem: 'stepping_stones_01',   x:   0.0, y: 0, z:  10.8, yaw:   0, scale: 1.00 },
+    { stem: 'stepping_stones_01',   x:   0.0, y: 0, z:  15.8, yaw: 180, scale: 1.00 }
   ];
 
   // Сборка Кольца 1: 10 великанов + обхватные балконы (Y=11.8) + домики/беседки + винтовые лестницы + фонари
@@ -589,7 +589,7 @@ var exportTab = 'lua';
 var includeForestInExport = false;
 var forestSeed = 42;
 
-var camTarget = new THREE.Vector3(0, 7.2, -4);
+var camTarget = null;
 var camDist = 26, camYaw = 0.14, camPitch = 0.25;
 var camGoal = { tx: 0, ty: 7.2, tz: -4, dist: 26, yaw: 0.14, pitch: 0.25 };
 var povMode = false;
@@ -1021,6 +1021,7 @@ function setTimeOfDay(mode) {
 }
 
 function init() {
+  camTarget = new THREE.Vector3(0, 7.2, -4);
   canvas = document.getElementById('c3d');
   elStats = document.getElementById('statsPill');
   elBanner = document.getElementById('banner');
@@ -1117,7 +1118,7 @@ function init() {
     var len = Math.hypot(x2 - x1, z2 - z1);
     var p = new THREE.Mesh(new THREE.PlaneGeometry(w, len), clearingMat);
     p.rotation.x = -Math.PI / 2;
-    p.rotation.z = -Math.atan2(x2 - x1, z2 - z1);
+    p.rotation.z = Math.atan2(x2 - x1, z2 - z1);
     p.position.set((x1 + x2) * 0.5, 0.015, (z1 + z2) * 0.5);
     scene.add(p);
   }
@@ -1978,15 +1979,50 @@ function animate() {
 }
 
 window.addEventListener('resize', function () {
+  if (!camera || !renderer) return;
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight, false);
 });
 
+function loadScriptAsync(url, ok, fail) {
+  var sc = document.createElement('script');
+  sc.src = url;
+  sc.onload = ok;
+  sc.onerror = fail;
+  document.head.appendChild(sc);
+}
+
+function boot() {
+  if (typeof THREE !== 'undefined' && THREE.GLTFLoader && window.__MANIFEST) {
+    init();
+    return;
+  }
+  // Если случайно открыли исходник place-sandbox/template.html (а не собранный place-sandbox.html),
+  // автоматически подгружаем движок и манифест с GitHub Pages, чтобы сцена всё равно запустилась!
+  var base = (location.protocol === 'http:' || location.protocol === 'https:') ? '../' : REMOTE_BASE;
+  ASSET_BASE = base;
+  var st = document.getElementById('statsPill');
+  if (st) st.textContent = 'Подгружаю 3D-движок...';
+  function showFallbackErr() {
+    if (st) {
+      st.innerHTML = 'Открой <a href="' + REMOTE_BASE + 'place-sandbox.html" style="color:#ffd27a;text-decoration:underline">place-sandbox.html</a>';
+    }
+  }
+  loadScriptAsync(base + 'sandbox/assets/three.min.js', function () {
+    loadScriptAsync(base + 'sandbox/assets/GLTFLoader.js', function () {
+      fetch(base + 'manifest.json').then(function (r) { return r.json(); }).then(function (mj) {
+        window.__MANIFEST = mj;
+        init();
+      }).catch(showFallbackErr);
+    }, showFallbackErr);
+  }, showFallbackErr);
+}
+
 if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', init);
+  document.addEventListener('DOMContentLoaded', boot);
 } else {
-  init();
+  boot();
 }
 })();
 </script>

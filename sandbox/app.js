@@ -470,51 +470,42 @@ function buildScene() {
   });
   treeGroup.add(trunkChopRing);
 
-  // 3D-пучок острых деревянных щепок-заноз на линии надлома (без плоских «наклеек»!)
-  var splinterWoodMat = new THREE.MeshStandardMaterial({ color: 0xdab67a, roughness: 0.88, flatShading: true });
-  var splinterBarkMat = new THREE.MeshStandardMaterial({ color: 0x4f3622, roughness: 0.95, flatShading: true });
-  var splinterGeo = new THREE.ConeGeometry(0.055, 0.28, 3);
+  // 3D-заруб топором в коре до первого откола (острые деревянные щепы-засечки, без коробок и рамок!)
+  var splinterWoodMat = new THREE.MeshStandardMaterial({ color: 0xe0ba7d, roughness: 0.85, flatShading: true });
+  var splinterShadeMat = new THREE.MeshStandardMaterial({ color: 0xb08652, roughness: 0.90, flatShading: true });
+  var splinterBarkMat = new THREE.MeshStandardMaterial({ color: 0x4b3320, roughness: 0.95, flatShading: true });
+  var splinterGeo = new THREE.ConeGeometry(0.044, 0.24, 4);
   for (var cs = 0; cs < NUM_SECTORS; cs++) {
+    var f = (cs % 2 === 0) ? 1 : -1;
     var scar = new THREE.Group();
-    var specs = [
-      [-0.16,  0.14, 0.02,  0.55,  0.25,  0.85, 1.0, false],
-      [ 0.14,  0.11, 0.02,  0.48, -0.32, -0.78, 0.9, false],
-      [-0.04, -0.13, 0.03, -0.62,  0.18,  2.45, 0.85, false],
-      [ 0.15, -0.10, 0.01, -0.50, -0.22, -2.25, 0.95, true],
-      [-0.18, -0.02, 0.01,  0.15,  0.40,  1.45, 0.8, true]
-    ];
-    specs.forEach(function (sp, idx) {
-      var sh = new THREE.Mesh(splinterGeo, sp[7] ? splinterBarkMat : splinterWoodMat);
-      var flip = (cs % 2 === 0) ? 1 : -1;
-      sh.position.set(sp[0] * flip, sp[1], sp[2]);
-      sh.rotation.set(sp[3], sp[4] * flip, sp[5] * flip);
-      sh.scale.set(0.65, sp[6], 0.35);
+    // Веер острых золотистых щепок, выбитых горизонтальным ударом топора по коре
+    [
+      [-0.16 * f,  0.04, 0.03,  0.35,  0.20 * f,  1.28 * f, 1.05, false],
+      [ 0.16 * f,  0.03, 0.03,  0.32, -0.22 * f, -1.24 * f, 1.00, false],
+      [-0.08 * f, -0.05, 0.03, -0.38,  0.18 * f,  1.88 * f, 0.95, true],
+      [ 0.10 * f, -0.04, 0.03, -0.35, -0.18 * f, -1.85 * f, 0.90, false],
+      [ 0.00,      0.01, 0.04,  0.22,  0.08 * f,  1.52 * f, 1.15, false]
+    ].forEach(function (sp) {
+      var sh = new THREE.Mesh(splinterGeo, sp[7] ? splinterShadeMat : splinterWoodMat);
+      sh.position.set(sp[0], sp[1], sp[2]);
+      sh.rotation.set(sp[3], sp[4], sp[5]);
+      sh.scale.set(0.68, sp[6], 0.36);
       scar.add(sh);
     });
     scar.visible = false;
     treeGroup.add(scar);
     crackScars[cs] = scar;
 
-    // Рваные зубцы-щепки по верхнему и нижнему краям вырубленного слома (убирают «ровный прямоугольник»)
+    // Небольшие органичные щепки-задиры по бокам V-выруба
     var lip = new THREE.Group();
-    var lipSpecs = [
-      // Верхний край (свисающие острия щепы и коры вниз)
-      [-0.22,  0.48,  0.02,  0.22,  0.10,  2.95, 1.05, true],
-      [-0.07,  0.50,  0.01,  0.18, -0.08,  3.22, 1.20, false],
-      [ 0.09,  0.49,  0.02,  0.25,  0.12,  3.02, 1.10, false],
-      [ 0.23,  0.47,  0.01,  0.15, -0.14,  3.28, 0.95, true],
-      // Нижний край (торчащие вверх острия щепы и коры)
-      [-0.20, -0.48,  0.02, -0.20,  0.12,  0.18, 1.00, true],
-      [-0.04, -0.50,  0.01, -0.24, -0.10, -0.12, 1.25, false],
-      [ 0.12, -0.49,  0.02, -0.18,  0.08,  0.22, 1.05, false],
-      [ 0.24, -0.47,  0.01, -0.14, -0.12, -0.20, 0.90, true]
-    ];
-    lipSpecs.forEach(function (sp) {
+    [
+      [-0.19 * f,  0.14, 0.02,  0.30,  0.14 * f,  2.80, 0.65, true],
+      [ 0.16 * f, -0.14, 0.02, -0.28, -0.14 * f, -0.30, 0.65, false]
+    ].forEach(function (sp) {
       var tooth = new THREE.Mesh(splinterGeo, sp[7] ? splinterBarkMat : splinterWoodMat);
-      var f = (cs % 2 === 0) ? 1 : -1;
-      tooth.position.set(sp[0] * f, sp[1], sp[2]);
-      tooth.rotation.set(sp[3], sp[4] * f, sp[5]);
-      tooth.scale.set(0.85, sp[6], 0.45);
+      tooth.position.set(sp[0], sp[1], sp[2]);
+      tooth.rotation.set(sp[3], sp[4], sp[5]);
+      tooth.scale.set(0.65, sp[6], 0.35);
       lip.add(tooth);
     });
     lip.visible = false;
@@ -712,49 +703,43 @@ function syncRadialVisuals() {
       node.visible = visible;
       var bp = sectorBasePos[s][l];
       if (bp) {
+        // Кора и слои остаются строго на своём месте без «вырезанного чёрного квадрата»!
+        node.position.copy(bp);
+        node.scale.set(1, 1, 1);
         if (visible && l === lv && phase === 'idle') {
           var maxHp = CFG.layerNotchHp[l] || 5;
           var steps = CFG.layerCrackSteps[l] || 2;
           var wear = clamp01(1 - (G.sectorHp[s] / Math.max(maxHp, 1)));
           var crackStep = Math.floor(wear * steps);
-          if (crackStep > 0) {
+          if (crackStep > 0 && scar && l === 0) {
             var frac = crackStep / steps;
             var dirOut = new THREE.Vector3(bp.x, 0, bp.z);
-            if (dirOut.lengthSq() > 0.0001) dirOut.normalize();
-            // Реальный 3D-надлом: кусок уходит вглубь ствола и чуть сжимается по высоте —
-            // открывая живую светлую древесину под корой + торчащие из щели острые занозы!
-            node.position.set(bp.x - dirOut.x * (frac * 0.24), bp.y, bp.z - dirOut.z * (frac * 0.24));
-            node.scale.set(1 - frac * 0.05, 1 - frac * 0.16, 1 - frac * 0.05);
-            if (scar) {
-              var scarR = Math.hypot(bp.x, bp.z) + 0.08 - frac * 0.18;
-              scar.position.set(dirOut.x * scarR, BREAK_Y, dirOut.z * scarR);
-              scar.lookAt(scar.position.x + dirOut.x, BREAK_Y, scar.position.z + dirOut.z);
-              var sc = 0.72 + frac * 0.55;
-              scar.scale.setScalar(sc);
-              scar.visible = true;
-              showScar = true;
-            }
-          } else {
-            node.position.copy(bp);
-            node.scale.set(1, 1, 1);
+            var rSurf = dirOut.length();
+            if (rSurf > 0.0001) dirOut.divideScalar(rSurf);
+            var gashR = Math.max(0.45, rSurf + 0.11);
+            scar.position.set(dirOut.x * gashR, BREAK_Y, dirOut.z * gashR);
+            scar.lookAt(scar.position.x + dirOut.x, BREAK_Y, scar.position.z + dirOut.z);
+            scar.scale.set(0.65 + frac * 0.45, 0.60 + frac * 0.55, 0.70 + frac * 0.40);
+            scar.visible = true;
+            showScar = true;
           }
-        } else {
-          node.position.copy(bp);
-          node.scale.set(1, 1, 1);
         }
       }
     }
     if (scar && !showScar) scar.visible = false;
     var lip = notchLips[s];
     if (lip) {
-      var bp0 = sectorBasePos[s][0];
-      if (lv > 0 && lv < NUM_LAYERS && phase === 'idle' && bp0) {
-        var outDir = new THREE.Vector3(bp0.x, 0, bp0.z);
-        var r0 = outDir.length();
-        if (r0 > 0.001) outDir.divideScalar(r0);
-        var lipR = Math.max(0.55, r0 - 0.12 - (lv - 1) * 0.24);
+      var bpCur = (lv < NUM_LAYERS) ? sectorBasePos[s][lv] : null;
+      if (lv > 0 && lv < NUM_LAYERS && phase === 'idle' && bpCur) {
+        var outDir = new THREE.Vector3(bpCur.x, 0, bpCur.z);
+        var rCur = outDir.length();
+        if (rCur > 0.001) outDir.divideScalar(rCur);
+        var lipR = Math.max(0.45, rCur + 0.06);
         lip.position.set(outDir.x * lipR, BREAK_Y, outDir.z * lipR);
         lip.lookAt(lip.position.x + outDir.x, BREAK_Y, lip.position.z + outDir.z);
+        // Высота угловых щепок растёт вместе с раскрытием V-выруба!
+        var ySpread = 0.85 + lv * 0.28;
+        lip.scale.set(0.85, ySpread, 0.85);
         lip.visible = true;
       } else {
         lip.visible = false;
@@ -1633,7 +1618,7 @@ function animate() {
   }
 
   placeBubble();
-  if (elHud) elHud.textContent = 'FPS ' + Math.round(1 / Math.max(raw, 0.0001)) + ' · v2.2';
+  if (elHud) elHud.textContent = 'FPS ' + Math.round(1 / Math.max(raw, 0.0001)) + ' · v2.3';
 
   var nums = document.getElementsByClassName('floatnum');
   for (var ni = 0; ni < nums.length; ni++) {

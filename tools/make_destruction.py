@@ -1838,15 +1838,17 @@ RADIAL_Y_TOP = 2.20
 RADIAL_SECTORS = 24  # 1 exact trunk segment (15°, ~0.58 m wide!) per sector -> 0.000000 m seam!
 RADIAL_LAYERS = 6    # 6 fine nested V-notched depth shells per sector -> 144 removable chunks!
 
-# Non-uniform radial fractions (bot, mid, top) defining 6 fine V-notched shells down to the thin spindle
-_RADIAL_BOUNDS: List[Tuple[float, float, float]] = [
-    (1.000, 1.000, 1.000),  # Outer bark (100% flush with trunk_stump_base & trunk_upper_tall)
-    (0.925, 0.855, 0.925),  # Layer 0: shallow bark chip (~0.17..0.32 m deep)
-    (0.820, 0.700, 0.820),  # Layer 1: outer sapwood
-    (0.685, 0.530, 0.685),  # Layer 2: mid sapwood
-    (0.525, 0.360, 0.525),  # Layer 3: outer heartwood
-    (0.355, 0.205, 0.355),  # Layer 4: deep heartwood
-    (0.185, 0.078, 0.185),  # Layer 5: exposes thin hourglass pencil spindle (waist Ø~0.35 m!)
+# 5-ring progressive V-wedge radial fractions (y_bot, y_lo, y_mid, y_hi, y_top):
+# Outer shells keep bark flush at top & bottom and carve a true horizontal V-notch in the middle
+# (The Forest style — never punching out a tall rectangular window in the bark!).
+_RADIAL_BOUNDS: List[Tuple[float, float, float, float, float]] = [
+    (1.000, 1.000, 1.000, 1.000, 1.000),  # Shell 0: intact outer bark (0.0000 m seam)
+    (0.992, 0.975, 0.825, 0.975, 0.992),  # Shell 1: shallow crisp V-bite in center, bark unbroken above/below
+    (0.982, 0.895, 0.675, 0.895, 0.982),  # Shell 2: wider golden V-wedge with bark rim framing top & bottom
+    (0.958, 0.775, 0.515, 0.775, 0.958),  # Shell 3: deep 45° V-cut into mid sapwood
+    (0.840, 0.605, 0.355, 0.605, 0.840),  # Shell 4: deep amber heartwood V-trough
+    (0.560, 0.385, 0.205, 0.385, 0.560),  # Shell 5: narrow core waist
+    (0.185, 0.115, 0.078, 0.115, 0.185),  # Shell 6: exposes thin hourglass pencil spindle (Ø~0.35 m)
 ]
 
 
@@ -2065,12 +2067,7 @@ def build_radial_chop_ring() -> List[Tuple[str, MeshBuilder, Vec3]]:
     )
     parts.append(("trunk_spindle", spindle, (0.0, RADIAL_Y_MID, 0.0)))
 
-    # 2) 24 sectors (15° each) × 6 concentric sculpted V-notched shells = 144 chunks
-    # Expand 3-tuple (bot, mid, top) bounds into 5-ring sculpted axe-cut profile
-    def five_fracs(b3: Tuple[float, float, float]) -> Tuple[float, float, float, float, float]:
-        fb, fm, ft = b3
-        return (fb, _lerp(fb, fm, 0.62), fm, _lerp(fm, ft, 0.38), ft)
-
+    # 2) 24 sectors (15° each) × 6 concentric progressive V-wedge shells = 144 chunks
     def sample_shell_pt(lvl_i: int, j_idx: int, frac: float, shell_idx: int, is_mid_col: bool) -> Vec3:
         """Compute organic sculpted vertex on radial shell (strictly shared across adjacent chunks!)."""
         j0 = j_idx % TRUNK_SEGMENTS
@@ -2088,21 +2085,26 @@ def build_radial_chop_ring() -> List[Tuple[str, MeshBuilder, Vec3]]:
         if shell_idx == 0 or lvl_i in (0, 4):
             return (bx * frac, by, bz * frac)
 
-        # Inner wood shells get organic axe-split V-jag in both radius and waist height!
+        # Organic wavy height & radial axe-split relief on V-cut lips (lvl 1, 3) and valley (lvl 2)
         seed_col = j0 * 2 + (1 if is_mid_col else 0)
         h_r = _hash(seed_col * 7.3 + shell_idx * 13.7 + lvl_i * 5.1, 2.9)
         h_y = _hash(seed_col * 11.1 + shell_idx * 6.3 + lvl_i * 3.7, 8.4)
-        # Mid-column slightly sharper V-groove + subtle splinter ridge
-        r_jag = 1.0 + (0.048 if lvl_i == 2 else 0.026) * h_r - (0.024 if (is_mid_col and lvl_i == 2) else 0.0)
-        y_off = (0.055 if lvl_i == 2 else 0.032) * h_y
+        # Keep bark skirt lips (shell 1 at lvl 1/3) close to bark radius so no gap appears,
+        # while giving the V-valley (lvl 2) a crisp tapered deeper bite in the middle of each sector!
+        if shell_idx == 1 and lvl_i in (1, 3):
+            y_lip = (0.045 * h_y) + (0.025 if (is_mid_col and lvl_i == 3) else (-0.025 if (is_mid_col and lvl_i == 1) else 0.0))
+            return (bx * frac, by + y_lip, bz * frac)
+
+        r_jag = 1.0 + (0.036 if lvl_i == 2 else 0.020) * h_r - (0.032 if (is_mid_col and lvl_i == 2) else 0.0)
+        y_off = (0.042 if lvl_i == 2 else 0.035) * h_y
         return (bx * frac * r_jag, by + y_off, bz * frac * r_jag)
 
     for s in range(RADIAL_SECTORS):
         j0 = s
         j1 = (s + 1) % TRUNK_SEGMENTS
         for layer in range(RADIAL_LAYERS):
-            f_out5 = five_fracs(_RADIAL_BOUNDS[layer])
-            f_in5 = five_fracs(_RADIAL_BOUNDS[layer + 1])
+            f_out5 = _RADIAL_BOUNDS[layer]
+            f_in5 = _RADIAL_BOUNDS[layer + 1]
             node_name = f"sec_{s:02d}_{layer}"
             cm = MeshBuilder(node_name)
 
@@ -2133,15 +2135,30 @@ def build_radial_chop_ring() -> List[Tuple[str, MeshBuilder, Vec3]]:
             wood_side = TREE_PALETTE["wood_cut_alt"] if layer < 3 else TREE_PALETTE["wood_ring"]
             wood_cap = TREE_PALETTE["wood_cut"] if layer % 2 == 0 else TREE_PALETTE["wood_cut_alt"]
 
-            # Outer face (layer 0 = ribbed bark; layers 1..5 = sculpted multi-tone split wood!)
+            # Outer face:
+            # - layer 0: 100% dark ribbed bark
+            # - layer 1: bands 0 & 3 stay DARK BARK (unbroken trunk above & below!) while bands 1 & 2
+            #   form a clean, unmistakable golden V-shaped axe notch right in the center!
+            # - layer 2: bands 0 & 3 keep thin shaded bark collar at extreme edge, bands 1 & 2 bright V-wood
+            # - layers 3..5: full multi-ring sculpted V-cut sapwood -> warm amber heartwood
             for l in range(4):
                 for c_idx in range(2):
                     if layer == 0:
                         col = bark_cols_lo[j0] if l < 2 else bark_cols_hi[j0]
+                    elif layer == 1 and l in (0, 3):
+                        col = bark_cols_lo[j0] if l == 0 else bark_cols_hi[j0]
+                    elif layer == 2 and l in (0, 3):
+                        col = TREE_PALETTE["bark_deep"] if c_idx == 0 else bark_cols_lo[j0]
                     else:
-                        # Rich warm sapwood near outside -> deeper amber heartwood near spindle
-                        tone = (layer // 2 + (1 if l in (1, 2) else 0) + (s + c_idx) % 2) % len(wood_pal)
-                        col = wood_pal[tone]
+                        # Keep BOTH angled V-slopes clearly readable as warm freshly split wood
+                        # (upper slope faces slightly downward, so give it bright sapwood!)
+                        if l == 1:
+                            col = TREE_PALETTE["wood_cut"] if (s + c_idx) % 2 == 0 else TREE_PALETTE["wood_cut_alt"]
+                        elif l == 2:
+                            col = TREE_PALETTE["wood_cut"] if (s + c_idx) % 2 == 1 else TREE_PALETTE["wood_splinter"]
+                        else:
+                            tone = (layer // 2 + (s + c_idx) % 2) % len(wood_pal)
+                            col = wood_pal[tone]
                     cm.add_quad(O[l][c_idx], O[l][c_idx + 1], O[l + 1][c_idx + 1], O[l + 1][c_idx], col)
 
             # Inner face (facing toward trunk center)
@@ -2151,14 +2168,18 @@ def build_radial_chop_ring() -> List[Tuple[str, MeshBuilder, Vec3]]:
 
             # Left & Right radial side walls (4 vertical bands)
             for l in range(4):
-                side_col = TREE_PALETTE["wood_splinter"] if (l in (1, 2) and layer < 3) else wood_side
+                if layer <= 1 and l in (0, 3):
+                    side_col = bark_cols_lo[j0]
+                else:
+                    side_col = TREE_PALETTE["wood_splinter"] if (l in (1, 2) and layer < 3) else wood_side
                 cm.add_quad(I[l][0], O[l][0], O[l + 1][0], I[l + 1][0], side_col)
                 cm.add_quad(O[l][2], I[l][2], I[l + 1][2], O[l + 1][2], side_col)
 
             # Top cap (l = 4, +Y) and Bottom cap (l = 0, -Y), split across the 2 columns cleanly
             for c_idx in range(2):
-                cm.add_quad(I[4][c_idx], O[4][c_idx], O[4][c_idx + 1], I[4][c_idx + 1], wood_cap)
-                cm.add_quad(O[0][c_idx], I[0][c_idx], I[0][c_idx + 1], O[0][c_idx + 1], wood_cap)
+                cap_col = TREE_PALETTE["bark_dark"] if layer <= 1 else wood_cap
+                cm.add_quad(I[4][c_idx], O[4][c_idx], O[4][c_idx + 1], I[4][c_idx + 1], cap_col)
+                cm.add_quad(O[0][c_idx], I[0][c_idx], I[0][c_idx + 1], O[0][c_idx + 1], cap_col)
 
             bmin, bmax = cm.bounds()
             piv = (

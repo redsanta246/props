@@ -69,8 +69,8 @@ def main() -> None:
     out = tpl
     out = out.replace("/*__THREE__*/", three)
     out = out.replace("/*__LOADER__*/", loader)
-    out = out.replace("/*__MANIFEST__*/", json.dumps(manifest, separators=(",", ":"), ensure_ascii=False))
-    out = out.replace("/*__BUNDLED__*/", json.dumps(bundled, separators=(",", ":")))
+    out = out.replace("null/*__MANIFEST__*/", json.dumps(manifest, separators=(",", ":"), ensure_ascii=False))
+    out = out.replace("null/*__BUNDLED__*/", json.dumps(bundled, separators=(",", ":")))
 
     OUT.write_text(out, encoding="utf-8")
     size_mb = len(out.encode("utf-8")) / (1024 * 1024)

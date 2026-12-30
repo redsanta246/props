@@ -368,10 +368,8 @@ local heroLayout = {
 	{ stem = "sign_board",      pos = Vector3.new(-9.6, 0, 8.6),    yaw = 70 },
 	{ stem = "log_pile_sale",   pos = Vector3.new(-15.0, 0, 4.2),   yaw = 0 },
 	{ stem = "coin_pile",       pos = Vector3.new(-11.4, 0, 4.9),   yaw = 0 },
-	-- Три пьедестала апгрейдов
-	{ stem = "upgrade_pedestal", name = "upgrade_pedestal_1", pos = Vector3.new(-13.2, 0, 3.4), yaw = 0 },
-	{ stem = "upgrade_pedestal", name = "upgrade_pedestal_2", pos = Vector3.new(-11.5, 0, 2.8), yaw = 0 },
-	{ stem = "upgrade_pedestal", name = "upgrade_pedestal_3", pos = Vector3.new(-9.8,  0, 3.2), yaw = 0 },
+	-- Один рунный пьедестал улучшений у магазина (без дублей!)
+	{ stem = "upgrade_pedestal", name = "UpgradePedestal", pos = Vector3.new(-9.8, 0, 3.6), yaw = 18 },
 	-- 2 эльфийские арки-ворота на северной и южной тропах
 	{ stem = "elf_arch_gate", name = "NorthArchGate", pos = Vector3.new(0, 0, -21.5), yaw = 0, scale = 1.05 },
 	{ stem = "elf_arch_gate", name = "SouthArchGate", pos = Vector3.new(0, 0,  21.5), yaw = 0, scale = 1.05 },
@@ -398,12 +396,14 @@ local heroLayout = {
 	{ stem = "glow_crystal_cluster", name = "Crystals_NE",   pos = Vector3.new( 15.2, 0, -11.8), yaw = -48, scale = 1.05 },
 	{ stem = "glow_crystal_cluster", name = "Crystals_SW",   pos = Vector3.new(-16.8, 0,  12.2), yaw =  65, scale = 0.95 },
 	{ stem = "glow_crystal_cluster", name = "Crystals_SE",   pos = Vector3.new( 16.8, 0,  13.2), yaw = -65, scale = 0.95 },
-	-- Каменные дорожки-ступеньки вдоль тропинок
-	{ stem = "stepping_stones_01", name = "Stones_N1",   pos = Vector3.new( 0.0, 0,  -9.8), yaw =   5, scale = 1.05 },
-	{ stem = "stepping_stones_01", name = "Stones_N2",   pos = Vector3.new( 0.0, 0, -15.6), yaw =  -8, scale = 1.05 },
-	{ stem = "stepping_stones_01", name = "Stones_Camp", pos = Vector3.new( 5.8, 0,   3.4), yaw =  58, scale = 0.95 },
-	{ stem = "stepping_stones_01", name = "Stones_Shop", pos = Vector3.new(-6.0, 0,   3.0), yaw = -62, scale = 0.95 },
-	{ stem = "stepping_stones_01", name = "Stones_S1",   pos = Vector3.new( 0.0, 0,  15.6), yaw =  12, scale = 1.00 },
+	-- Ровные каменные дорожки-ступеньки строго по центру тропинок
+	{ stem = "stepping_stones_01", name = "Stones_N1",   pos = Vector3.new( 0.0, 0,  -9.2), yaw =   0, scale = 1.00 },
+	{ stem = "stepping_stones_01", name = "Stones_N2",   pos = Vector3.new( 0.0, 0, -13.8), yaw = 180, scale = 1.00 },
+	{ stem = "stepping_stones_01", name = "Stones_N3",   pos = Vector3.new( 0.0, 0, -18.2), yaw =   0, scale = 1.00 },
+	{ stem = "stepping_stones_01", name = "Stones_Camp", pos = Vector3.new( 7.2, 0,   4.2), yaw =  60, scale = 0.95 },
+	{ stem = "stepping_stones_01", name = "Stones_Shop", pos = Vector3.new(-7.2, 0,   3.6), yaw = -63, scale = 0.95 },
+	{ stem = "stepping_stones_01", name = "Stones_S1",   pos = Vector3.new( 0.0, 0,  10.8), yaw =   0, scale = 1.00 },
+	{ stem = "stepping_stones_01", name = "Stones_S2",   pos = Vector3.new( 0.0, 0,  15.8), yaw = 180, scale = 1.00 },
 	-- Сюжетные детали мира (алтарь жёлудя, телега с опилками, колода с топором, мшистые брёвна с грибами)
 	{ stem = "elf_shrine_acorn",     name = "AcornShrine",      pos = Vector3.new( -5.2, 0,  -7.2), yaw =  36, scale = 1.05 },
 	{ stem = "log_cart_loaded",      name = "ShopLogCart",      pos = Vector3.new(-13.2, 0,  10.6), yaw = 145, scale = 1.00 },

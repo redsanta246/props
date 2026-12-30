@@ -1490,16 +1490,17 @@ def make_stepping_stones(
     )
 
     if variant == 1:
-        target_dims = (2.62, 0.16, 2.48)
+        # Neat straight-meandering flagstone path segment aligned cleanly along local Z!
+        target_dims = (1.18, 0.12, 3.60)
         n_stones_def = 6
-        arc_r = 1.55
-        ang_start, ang_end = math.radians(-115.0), math.radians(15.0)
-        size_pairs = [(0.34, 0.27), (0.28, 0.24), (0.37, 0.29), (0.30, 0.25), (0.35, 0.28), (0.29, 0.24)]
-        slab_h = 0.095
+        arc_r = 0.0
+        ang_start, ang_end = 0.0, 0.0
+        size_pairs = [(0.34, 0.25), (0.29, 0.23), (0.36, 0.26), (0.31, 0.24), (0.35, 0.25), (0.30, 0.23)]
+        slab_h = 0.075
         slab_segs = 10
         tuft_gap_indices = [1, 3, 4]
         blades_per_tuft = 6
-        grass_h = 0.165
+        grass_h = 0.125
     elif variant == 2:
         target_dims = (2.28, 0.19, 2.26)
         n_stones_def = 5
@@ -1526,14 +1527,20 @@ def make_stepping_stones(
     n_stones = n_stones_def if count is None else int(_clamp(count, 4, 9))
     yaw_seed = rng.uniform(0.0, 2.0 * math.pi) if seed != 0 else 0.0
 
-    # Place stones along the arc with natural jitter & gaps
+    # Place stones along the trail with natural stagger & gaps
     stone_centers: List[Tuple[float, float]] = []
     for i in range(n_stones):
         t = i / max(1, n_stones - 1)
-        ang = _lerp(ang_start, ang_end, t) + (0.04 * n_clamped * _hash(i, seed + variant * 3.0))
-        r_here = arc_r + 0.08 * _hash(i * 2.1, seed + variant * 5.0)
-        px = r_here * math.cos(ang)
-        pz = r_here * math.sin(ang)
+        if variant == 1:
+            pz = _lerp(-1.52, 1.52, t) + 0.06 * _hash(i * 2.3, seed + 1.0)
+            px = (0.17 if i % 2 == 0 else -0.17) + 0.04 * _hash(i * 4.1, seed + 3.0)
+            tang_yaw = 0.16 * _hash(i * 3.7, seed + variant)
+        else:
+            ang = _lerp(ang_start, ang_end, t) + (0.04 * n_clamped * _hash(i, seed + variant * 3.0))
+            r_here = arc_r + 0.08 * _hash(i * 2.1, seed + variant * 5.0)
+            px = r_here * math.cos(ang)
+            pz = r_here * math.sin(ang)
+            tang_yaw = ang + math.pi * 0.5 + yaw_seed + 0.28 * _hash(i * 3.7, seed + variant)
         if seed != 0:
             p_rot = rot_y((px, 0.0, pz), yaw_seed)
             px, pz = p_rot[0], p_rot[2]
@@ -1543,7 +1550,6 @@ def make_stepping_stones(
         if seed != 0:
             rx *= rng.uniform(0.90, 1.12)
             rz *= rng.uniform(0.90, 1.12)
-        tang_yaw = ang + math.pi * 0.5 + yaw_seed + 0.28 * _hash(i * 3.7, seed + variant)
         h_i = slab_h * (0.88 + 0.24 * abs(_hash(i * 1.9, seed + variant * 7.0)))
         _add_flat_stepping_slab(
             m,

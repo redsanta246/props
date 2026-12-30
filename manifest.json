@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-30T16:36:47+00:00",
+  "generated": "2026-12-30T17:30:55+00:00",
   "models": [
     {
       "name": "Основание ствола",
@@ -1436,9 +1436,9 @@
       "tris": 756,
       "size_kb": 85.3,
       "dims_m": [
-        2.62,
-        0.16,
-        2.48
+        1.18,
+        0.12,
+        3.6
       ]
     },
     {
@@ -2213,12 +2213,12 @@
       "category_title": "Персонажи",
       "author": "redsanta246",
       "author_title": "redsanta246",
-      "tris": 4786,
-      "size_kb": 537.2,
+      "tris": 5460,
+      "size_kb": 612.3,
       "dims_m": [
-        0.35,
+        0.38,
         0.68,
-        0.46
+        0.56
       ]
     },
     {
@@ -2228,12 +2228,12 @@
       "category_title": "Персонажи",
       "author": "redsanta246",
       "author_title": "redsanta246",
-      "tris": 4588,
-      "size_kb": 515.2,
+      "tris": 5460,
+      "size_kb": 612.3,
       "dims_m": [
-        0.35,
+        0.37,
         0.68,
-        0.43
+        0.58
       ]
     },
     {
@@ -2243,12 +2243,12 @@
       "category_title": "Персонажи",
       "author": "redsanta246",
       "author_title": "redsanta246",
-      "tris": 4640,
-      "size_kb": 521.0,
+      "tris": 5472,
+      "size_kb": 613.6,
       "dims_m": [
-        0.37,
-        0.76,
-        0.5
+        0.38,
+        0.72,
+        0.56
       ]
     }
   ]
