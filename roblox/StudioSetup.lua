@@ -9,13 +9,16 @@ StudioSetup.lua — Автосборщик всей сцены в Roblox Studio 
 3. Открой View -> Command Bar внизу Roblox Studio.
 4. Скопируй ВЕСЬ этот скрипт целиком, вставь в Command Bar и нажми Enter.
 5. Скрипт сам:
-   • разложит шаблоны дерева, персонажей и природы по ReplicatedStorage/Assets/;
-   • соберёт гигантское дерево (trunk_base_vplug + trunk_lower/upper + trunk_mid
-     + trunk_top + 4 кроны canopy_cluster) в Workspace/TreeRoot с точным пивотом 1.8 м;
-   • расставит весь лагерь, магазин (с 3 пьедесталами), эльфийские постройки и
-     гнома на пне строго по координатам sborka-sceny-roblox.md (метры -> студы);
-   • пометит все главные объекты тегом Hero и уберёт временные заглушки!
-6. Нажми Play — игра полностью собрана и работает!
+   • разложит шаблоны дерева, персонажей, эльфийской деревни и леса по ReplicatedStorage/Assets/;
+   • соберёт главное гигантское дерево (круговая рубка 360° из 144 кусков + шпилька
+     + ствол 23 м + 4 кроны + обхватной балкон + 2 фонаря на кронштейнах в FallingAssembly);
+   • расставит лагерь, магазин (с 3 пьедесталами), 2 эльфийские арки-ворота на тропах
+     и ровно посадит гнома на пень с посохом на земле;
+   • построит 3-кольцевой Бесконечный Лес Великанов с эльфийской деревней на деревьях
+     (Кольцо 1: 10 великанов, 7 террас, 4 домика, 3 беседки, 2 винтовые лестницы, 6 подвесных
+     мостов без единого зазора; Кольцо 2: 20 дальних великанов; Кольцо 3: 12 стен горизонта 360°);
+   • настроит тёплую закатную дымку Atmosphere, чтобы лес уходил в бесконечность!
+6. Нажми Play (F5) — игра полностью собрана и работает!
 ================================================================================
 ]]
 
@@ -25,6 +28,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local M2S = 1 / 0.28 -- 1 метр = 3.57142857 студов (Scale Unit = Meter)
+
+-- Точные значения локального minY (в метрах) для моделей, чья точка крепления — не низ (Y=0 = настил/кронштейн)
+local RAW_ORIGIN_MIN_Y = {
+	elf_wrap_balcony = -1.74,
+	elf_rope_bridge = -0.83,
+	elf_lantern_bracket = -0.52,
+}
 
 local function ensureFolder(parent, name)
 	local f = parent:FindFirstChild(name)
@@ -43,6 +53,15 @@ local charsFolder = ensureFolder(assets, "Characters")
 local propsFolder = ensureFolder(assets, "Props")
 local heroFolder = ensureFolder(Workspace, "Hero")
 CollectionService:AddTag(heroFolder, "Hero")
+
+local forestFolder = Workspace:FindFirstChild("EndlessForest")
+if forestFolder then
+	forestFolder:Destroy()
+end
+forestFolder = Instance.new("Folder")
+forestFolder.Name = "EndlessForest"
+forestFolder.Parent = Workspace
+CollectionService:AddTag(forestFolder, "Hero")
 
 -- Ищет импортированную модель по имени (без учёта регистра и суффикса .glb) в Workspace и ReplicatedStorage
 local function findImported(stem)
@@ -82,8 +101,26 @@ local function anchorAll(inst, canCollide)
 	end
 end
 
--- Ставит клон модели так, чтобы его нижняя граница оказалась на yMeters (или точный пивот для подвесных моделей)
-local function placeHero(template, name, posMeters, yawDeg, scaleFactor, parent, pinTopOrigin)
+-- Растягивает клон вдоль локальной оси Z (для точной стыковки подвесных мостов elf_rope_bridge между террасами)
+local function stretchModelZ(mdl, factorZ)
+	if not factorZ or math.abs(factorZ - 1) <= 0.005 then
+		return
+	end
+	local piv = mdl:GetPivot()
+	for _, d in ipairs(mdl:GetDescendants()) do
+		if d:IsA("BasePart") then
+			local rel = piv:ToObjectSpace(d.CFrame)
+			local pos = rel.Position
+			local rot = rel - rel.Position
+			d.Size = Vector3.new(d.Size.X, d.Size.Y, d.Size.Z * factorZ)
+			d.CFrame = piv * CFrame.new(pos.X, pos.Y, pos.Z * factorZ) * rot
+		end
+	end
+end
+
+-- Ставит клон модели с точным выравниванием по земле (minY), верху (pinTop) или рабочему уровню (rawOriginMinY)
+local function placeHero(template, name, posMeters, yawDeg, scaleFactor, parent, opts)
+	opts = opts or {}
 	local raw = template:Clone()
 	local mdl
 	if raw:IsA("Model") then
@@ -94,18 +131,26 @@ local function placeHero(template, name, posMeters, yawDeg, scaleFactor, parent,
 		mdl.PrimaryPart = raw
 	end
 	mdl.Name = name
-	if scaleFactor and math.abs(scaleFactor - 1) > 0.001 then
-		mdl:ScaleTo(mdl:GetScale() * scaleFactor)
+	local sc = scaleFactor or 1
+	if math.abs(sc - 1) > 0.001 then
+		mdl:ScaleTo(mdl:GetScale() * sc)
 	end
-	anchorAll(mdl, true)
+	if opts.scaleZ then
+		stretchModelZ(mdl, opts.scaleZ / sc)
+	end
+	anchorAll(mdl, opts.canCollide ~= false)
 
 	local targetPos = posMeters * M2S
 	local cf = CFrame.new(targetPos) * CFrame.Angles(0, math.rad(yawDeg or 0), 0)
 	mdl:PivotTo(cf)
 
-	-- Выравниваем по низу (или по верху для подвесных лестницы/фонаря)
 	local bboxCF, bboxSize = mdl:GetBoundingBox()
-	if pinTopOrigin then
+	if opts.rawMinY then
+		-- Выравниваем нижнюю точку ровно на targetY + rawMinY * sc (чтобы локальный Y=0 настила/кронштейна попал в targetY!)
+		local botY = bboxCF.Position.Y - bboxSize.Y * 0.5
+		local wantBotY = targetPos.Y + (opts.rawMinY * sc * M2S)
+		mdl:PivotTo(mdl:GetPivot() + Vector3.new(0, wantBotY - botY, 0))
+	elseif opts.pinTop then
 		local topY = bboxCF.Position.Y + bboxSize.Y * 0.5
 		mdl:PivotTo(mdl:GetPivot() + Vector3.new(0, targetPos.Y - topY, 0))
 	else
@@ -121,12 +166,13 @@ end
 local placedLog = {}
 local missingLog = {}
 
--- 1. Переносим шаблоны дерева, персонажей и природы в ReplicatedStorage/Assets/
+-- 1. Переносим шаблоны дерева, персонажей, бесконечного леса и природы в ReplicatedStorage/Assets/
 local treeTemplates = {
 	"trunk_stump_base", "trunk_chop_ring", "trunk_upper_tall",
 	"trunk_base", "trunk_base_vplug", "trunk_base_socket", "trunk_wedge_plug",
 	"trunk_lower", "trunk_upper", "trunk_mid", "trunk_top", "canopy_cluster",
 	"chip_debris", "debris_chips",
+	"giant_bg_tree_01", "giant_bg_tree_02", "forest_backdrop_wall",
 	"trunk_base_cut01", "trunk_base_cut02", "trunk_base_cut03", "trunk_base_cut04", "trunk_base_cut05",
 	"trunk_base_cut06", "trunk_base_cut07", "trunk_base_cut08", "trunk_base_cut09", "trunk_base_cut10",
 }
@@ -147,12 +193,14 @@ for _, cname in ipairs(charTemplates) do
 	end
 end
 
--- Переносим импортированную природу и инструменты в ReplicatedStorage/Assets/Props
+-- Переносим импортированную природу, эльфийские постройки и инструменты в ReplicatedStorage/Assets/Props
 local naturePrefixes = {
 	"boulder_", "rock_", "cliff_", "fallen_log", "stump_hollow", "tree_young",
 	"anthill_", "cave_burrow", "glow_flora", "berry_bush", "reeds_", "stepping_stones",
 	"mushroom_", "fern", "bush", "grass_tuft", "flower_patch", "vine", "dead_branch",
 	"leaves_pile", "sapling", "axe_", "chainsaw",
+	"elf_wrap_balcony", "elf_house_tree", "elf_watchtower_pod",
+	"elf_rope_bridge", "elf_lantern_bracket", "elf_spiral_stair", "elf_arch_gate",
 }
 for _, ch in ipairs(Workspace:GetChildren()) do
 	if ch:IsA("Model") or ch:IsA("BasePart") then
@@ -167,7 +215,7 @@ for _, ch in ipairs(Workspace:GetChildren()) do
 	end
 end
 
--- 2. Собираем Workspace/TreeRoot (главное гигантское дерево 23 м + круговая рубка 360° как в The Forest)
+-- 2. Собираем Workspace/TreeRoot (главное гигантское дерево 23 м + круговая рубка 360° + балкон и фонари в FallingAssembly)
 local hasRadialTrunk = treesFolder:FindFirstChild("trunk_chop_ring")
 	or treesFolder:FindFirstChild("trunk_stump_base")
 local hasAnyTrunk = hasRadialTrunk
@@ -201,10 +249,9 @@ if hasAnyTrunk then
 	falling.PrimaryPart = fallPivot
 
 	if hasRadialTrunk then
-		-- Новый режим 360° (The Forest): пень 0..1.30 м + кольцо рубки 1.30..2.20 м (24×6 = 144 куска + шпилька) + верх 2.20..8 м
 		local tplStump = treesFolder:FindFirstChild("trunk_stump_base")
 		if tplStump then
-			placeHero(tplStump, "trunk_stump_base", Vector3.new(0, 0, 0), 0, 1, treeRoot, false)
+			placeHero(tplStump, "trunk_stump_base", Vector3.new(0, 0, 0), 0, 1, treeRoot)
 			table.insert(placedLog, "trunk_stump_base (0..1.30 м)")
 		else
 			table.insert(missingLog, "trunk_stump_base")
@@ -212,7 +259,7 @@ if hasAnyTrunk then
 
 		local tplRing = treesFolder:FindFirstChild("trunk_chop_ring")
 		if tplRing then
-			placeHero(tplRing, "trunk_chop_ring", Vector3.new(0, 1.30, 0), 0, 1, treeRoot, false)
+			placeHero(tplRing, "trunk_chop_ring", Vector3.new(0, 1.30, 0), 0, 1, treeRoot)
 			table.insert(placedLog, "trunk_chop_ring (24×6 + шпилька)")
 		else
 			table.insert(missingLog, "trunk_chop_ring")
@@ -220,16 +267,15 @@ if hasAnyTrunk then
 
 		local tplUpperTall = treesFolder:FindFirstChild("trunk_upper_tall")
 		if tplUpperTall then
-			placeHero(tplUpperTall, "trunk_upper_tall", Vector3.new(0, 2.20, 0), 0, 1, falling, false)
-			table.insert(placedLog, "trunk_upper_tall (2.20..8 м в FallingAssembly)")
+			placeHero(tplUpperTall, "trunk_upper_tall", Vector3.new(0, 2.20, 0), 0, 1, falling)
+			table.insert(placedLog, "trunk_upper_tall (2.20..8 м)")
 		else
 			table.insert(missingLog, "trunk_upper_tall")
 		end
 	else
-		-- Запасной режим (старые V-plug модели)
 		local tplUpper = treesFolder:FindFirstChild("trunk_upper")
 		if tplUpper then
-			local up = placeHero(tplUpper, "trunk_upper", Vector3.new(0, 1.80, 0), 0, 1, falling, false)
+			local up = placeHero(tplUpper, "trunk_upper", Vector3.new(0, 1.80, 0), 0, 1, falling)
 			for _, d in ipairs(up:GetDescendants()) do
 				if d:IsA("BasePart") then
 					d.Transparency = 1
@@ -242,7 +288,7 @@ if hasAnyTrunk then
 		for _, bname in ipairs({ "trunk_base_vplug", "trunk_base", "trunk_lower" }) do
 			local tpl = treesFolder:FindFirstChild(bname)
 			if tpl then
-				placeHero(tpl, bname, Vector3.new(0, 0, 0), 0, 1, treeRoot, false)
+				placeHero(tpl, bname, Vector3.new(0, 0, 0), 0, 1, treeRoot)
 				table.insert(placedLog, bname)
 			end
 		end
@@ -250,7 +296,7 @@ if hasAnyTrunk then
 
 	local tplMid = treesFolder:FindFirstChild("trunk_mid")
 	if tplMid then
-		placeHero(tplMid, "trunk_mid", Vector3.new(0, 8.0, 0), 0, 1, falling, false)
+		placeHero(tplMid, "trunk_mid", Vector3.new(0, 8.0, 0), 0, 1, falling)
 		table.insert(placedLog, "trunk_mid (Y=8 м)")
 	else
 		table.insert(missingLog, "trunk_mid")
@@ -258,13 +304,12 @@ if hasAnyTrunk then
 
 	local tplTop = treesFolder:FindFirstChild("trunk_top")
 	if tplTop then
-		placeHero(tplTop, "trunk_top", Vector3.new(0, 16.0, 0), 0, 1, falling, false)
+		placeHero(tplTop, "trunk_top", Vector3.new(0, 16.0, 0), 0, 1, falling)
 		table.insert(placedLog, "trunk_top (Y=16 м)")
 	else
 		table.insert(missingLog, "trunk_top")
 	end
 
-	-- 4 перекрывающиеся кроны canopy_cluster по таблице sborka-sceny-roblox.md
 	local tplCanopy = treesFolder:FindFirstChild("canopy_cluster")
 	if tplCanopy then
 		local canopySpecs = {
@@ -274,40 +319,58 @@ if hasAnyTrunk then
 			{ pos = Vector3.new(-0.5, 22.0, 2.0), yaw = 200, sc = 0.90 },
 		}
 		for i, c in ipairs(canopySpecs) do
-			local cl = placeHero(tplCanopy, "canopy_cluster_" .. i, c.pos, c.yaw, c.sc, falling, false)
-			anchorAll(cl, false)
+			placeHero(tplCanopy, "canopy_cluster_" .. i, c.pos, c.yaw, c.sc, falling, { canCollide = false })
 		end
 		table.insert(placedLog, "canopy_cluster ×4")
 	else
 		table.insert(missingLog, "canopy_cluster")
 	end
+
+	-- Обхватной эльфийский балкон (Y=13.8) и 2 фонаря на кронштейнах (Y=9.8) падают вместе со стволом!
+	local tplWrap = findImported("elf_wrap_balcony")
+	if tplWrap then
+		placeHero(tplWrap, "HeroElfBalcony", Vector3.new(0, 13.8, 0), 0, 1.30, falling, {
+			rawMinY = RAW_ORIGIN_MIN_Y.elf_wrap_balcony,
+		})
+		table.insert(placedLog, "HeroElfBalcony (Y=13.8 в FallingAssembly)")
+	end
+	local tplBrk = findImported("elf_lantern_bracket")
+	if tplBrk then
+		placeHero(tplBrk, "HeroLantern_Camp", Vector3.new(1.40, 9.8, 1.40), 45, 1.15, falling, {
+			rawMinY = RAW_ORIGIN_MIN_Y.elf_lantern_bracket,
+			canCollide = false,
+		})
+		placeHero(tplBrk, "HeroLantern_Shop", Vector3.new(-1.40, 9.8, 1.40), -45, 1.15, falling, {
+			rawMinY = RAW_ORIGIN_MIN_Y.elf_lantern_bracket,
+			canCollide = false,
+		})
+		table.insert(placedLog, "HeroLantern ×2 (вбиты в ствол)")
+	end
 else
 	table.insert(missingLog, "trunk_chop_ring + trunk_stump_base + trunk_upper_tall")
 end
 
--- 3. Расставляем Лагерь, Магазин и Эльфийские постройки по sborka-sceny-roblox.md
+-- 3. Расставляем Лагерь, Магазин и 2 эльфийские арки-ворота на земле (Y = 0)
 local heroLayout = {
-	-- Лагерь лесоруба (точка отсчёта 12, 0, 7)
-	{ stem = "tent",            pos = Vector3.new(12.0, 0, 9.5),    yaw = 20,  top = false },
-	{ stem = "campfire",        pos = Vector3.new(12.0, 0, 5.5),    yaw = 0,   top = false },
-	{ stem = "stump_seat",      pos = Vector3.new(13.8, 0, 5.2),    yaw = 35,  top = false },
-	{ stem = "workbench",       pos = Vector3.new(9.0, 0, 7.0),     yaw = -90, top = false },
-	{ stem = "woodpile",        pos = Vector3.new(15.0, 0, 7.6),    yaw = 90,  top = false },
-	-- Магазин (точка отсчёта -12, 0, 6)
-	{ stem = "merchant_stand",  pos = Vector3.new(-12.0, 0, 6.0),   yaw = 90,  top = false },
-	{ stem = "tool_stand",      pos = Vector3.new(-14.5, 0, 7.8),   yaw = 115, top = false },
-	{ stem = "sign_board",      pos = Vector3.new(-9.6, 0, 8.6),    yaw = 70,  top = false },
-	{ stem = "log_pile_sale",   pos = Vector3.new(-15.0, 0, 4.2),   yaw = 0,   top = false },
-	{ stem = "coin_pile",       pos = Vector3.new(-11.4, 0, 4.9),   yaw = 0,   top = false },
+	-- Лагерь лесоруба (+12, 0, +7)
+	{ stem = "tent",            pos = Vector3.new(12.0, 0, 9.5),    yaw = 20 },
+	{ stem = "campfire",        pos = Vector3.new(12.0, 0, 5.5),    yaw = 0 },
+	{ stem = "stump_seat",      pos = Vector3.new(13.8, 0, 5.2),    yaw = 35 },
+	{ stem = "workbench",       pos = Vector3.new(9.0, 0, 7.0),     yaw = -90 },
+	{ stem = "woodpile",        pos = Vector3.new(15.0, 0, 7.6),    yaw = 90 },
+	-- Магазин (-12, 0, +6)
+	{ stem = "merchant_stand",  pos = Vector3.new(-12.0, 0, 6.0),   yaw = 90 },
+	{ stem = "tool_stand",      pos = Vector3.new(-14.5, 0, 7.8),   yaw = 115 },
+	{ stem = "sign_board",      pos = Vector3.new(-9.6, 0, 8.6),    yaw = 70 },
+	{ stem = "log_pile_sale",   pos = Vector3.new(-15.0, 0, 4.2),   yaw = 0 },
+	{ stem = "coin_pile",       pos = Vector3.new(-11.4, 0, 4.9),   yaw = 0 },
 	-- Три пьедестала апгрейдов
-	{ stem = "upgrade_pedestal", name = "upgrade_pedestal_1", pos = Vector3.new(-13.2, 0, 3.4), yaw = 0, top = false },
-	{ stem = "upgrade_pedestal", name = "upgrade_pedestal_2", pos = Vector3.new(-11.5, 0, 2.8), yaw = 0, top = false },
-	{ stem = "upgrade_pedestal", name = "upgrade_pedestal_3", pos = Vector3.new(-9.8,  0, 3.2), yaw = 0, top = false },
-	-- Эльфийские постройки (вплотную к стволу и кроне; у лестницы и фонаря крепление наверху!)
-	{ stem = "elf_platform",    pos = Vector3.new(3.2, 13.6, 0),    yaw = 0,   top = false },
-	{ stem = "rope_ladder",     pos = Vector3.new(5.15, 14.2, 0),   yaw = 90,  top = true  },
-	{ stem = "hanging_lantern", pos = Vector3.new(-2.4, 19.2, 1.5), yaw = 0,   top = true  },
-	{ stem = "log_bridge",      pos = Vector3.new(9.0, 0.0, -8.0),  yaw = 0,   top = false },
+	{ stem = "upgrade_pedestal", name = "upgrade_pedestal_1", pos = Vector3.new(-13.2, 0, 3.4), yaw = 0 },
+	{ stem = "upgrade_pedestal", name = "upgrade_pedestal_2", pos = Vector3.new(-11.5, 0, 2.8), yaw = 0 },
+	{ stem = "upgrade_pedestal", name = "upgrade_pedestal_3", pos = Vector3.new(-9.8,  0, 3.2), yaw = 0 },
+	-- 2 эльфийские арки-ворота на северной и южной тропах
+	{ stem = "elf_arch_gate", name = "NorthArchGate", pos = Vector3.new(0, 0, -21.5), yaw = 0, scale = 1.05 },
+	{ stem = "elf_arch_gate", name = "SouthArchGate", pos = Vector3.new(0, 0,  21.5), yaw = 0, scale = 1.05 },
 }
 
 local movedOriginals = {}
@@ -319,7 +382,7 @@ for _, spec in ipairs(heroLayout) do
 		if prev then
 			prev:Destroy()
 		end
-		placeHero(tpl, objName, spec.pos, spec.yaw, 1, heroFolder, spec.top)
+		placeHero(tpl, objName, spec.pos, spec.yaw, spec.scale or 1, heroFolder)
 		movedOriginals[tpl] = spec.stem
 		table.insert(placedLog, objName)
 	else
@@ -344,7 +407,6 @@ if heroFolder:FindFirstChild("merchant_stand") then
 end
 
 -- 4. Сажаем гнома-колдуна на stump_seat (13.8, 0, 5.2) лицом к дереву
--- (в wizard_sit.glb сиденье уже на высоте 0.44 м, а низ посоха ровно на Y=0!)
 local wizTpl = charsFolder:FindFirstChild("wizard_sit") or charsFolder:FindFirstChild("wizard_stand")
 if wizTpl then
 	local oldGnome = heroFolder:FindFirstChild("GnomeNPC")
@@ -352,7 +414,7 @@ if wizTpl then
 		oldGnome:Destroy()
 	end
 	local seatPos = Vector3.new(13.8, 0, 5.2)
-	local wiz = placeHero(wizTpl, "GnomeNPC", seatPos, 0, 1, heroFolder, false)
+	local wiz = placeHero(wizTpl, "GnomeNPC", seatPos, 0, 1, heroFolder)
 	local posStuds = wiz:GetPivot().Position
 	wiz:PivotTo(CFrame.lookAt(posStuds, Vector3.new(0, posStuds.Y, 0)))
 	table.insert(placedLog, "GnomeNPC (на stump_seat, посох на земле)")
@@ -360,18 +422,160 @@ else
 	table.insert(missingLog, "wizard_sit")
 end
 
--- 5. Тёплый закатный свет (из чек-листа sborka-sceny-roblox.md)
+-- 5. Строим 3-кольцевой Бесконечный Лес Великанов + Эльфийскую деревню на деревьях (Workspace/EndlessForest)
+local tplGiant1 = findImported("giant_bg_tree_01")
+local tplGiant2 = findImported("giant_bg_tree_02") or tplGiant1
+local tplWall = findImported("forest_backdrop_wall")
+local tplBalc = findImported("elf_wrap_balcony")
+local tplHouse = findImported("elf_house_tree")
+local tplTower = findImported("elf_watchtower_pod")
+local tplBridge = findImported("elf_rope_bridge")
+local tplStair = findImported("elf_spiral_stair")
+local tplBracket = findImported("elf_lantern_bracket")
+
+local ring1Trees = {
+	{ id = "T0", x = -11.4, z = -24.5, g = 2, rTrunk = 1.60, yaw = 18,  balcony = true,  building = "house", stairYaw = 0,    lantern = false },
+	{ id = "T1", x = -23.0, z = -12.2, g = 1, rTrunk = 1.48, yaw = 72,  balcony = true,  building = "tower", stairYaw = nil,  lantern = true },
+	{ id = "T2", x = -26.6, z =   4.7, g = 2, rTrunk = 1.60, yaw = 135, balcony = true,  building = "house", stairYaw = nil,  lantern = true },
+	{ id = "T3", x = -18.7, z =  20.8, g = 1, rTrunk = 1.48, yaw = 205, balcony = false, building = nil,     stairYaw = nil,  lantern = true },
+	{ id = "T4", x =  -7.8, z =  26.8, g = 2, rTrunk = 1.60, yaw = 260, balcony = false, building = nil,     stairYaw = nil,  lantern = false },
+	{ id = "T5", x =   8.0, z =  26.8, g = 1, rTrunk = 1.48, yaw = 310, balcony = false, building = nil,     stairYaw = nil,  lantern = false },
+	{ id = "T6", x =  22.1, z =  17.2, g = 2, rTrunk = 1.60, yaw = 42,  balcony = true,  building = "tower", stairYaw = nil,  lantern = true },
+	{ id = "T7", x =  27.0, z =   0.9, g = 1, rTrunk = 1.48, yaw = 108, balcony = true,  building = "house", stairYaw = -90,  lantern = false },
+	{ id = "T8", x =  21.8, z = -15.9, g = 2, rTrunk = 1.60, yaw = 164, balcony = true,  building = "house", stairYaw = nil,  lantern = true },
+	{ id = "T9", x =   8.6, z = -26.5, g = 1, rTrunk = 1.48, yaw = 230, balcony = true,  building = "tower", stairYaw = nil,  lantern = true },
+}
+
+local ring1Bridges = { { 3, 2 }, { 2, 1 }, { 1, 10 }, { 10, 9 }, { 9, 8 }, { 8, 7 } } -- T2↔T1↔T0↔T9↔T8↔T7↔T6
+
+local forestCount = 0
+local BALCONY_Y = 11.8
+local BALCONY_SCALE = 1.12
+
+if tplGiant1 then
+	-- Кольцо 1: 10 великанов + обустроенная эльфийская деревня
+	for _, t in ipairs(ring1Trees) do
+		local dist = math.sqrt(t.x * t.x + t.z * t.z)
+		local ux, uz = -t.x / dist, -t.z / dist
+		local inYaw = math.deg(math.atan2(ux, uz))
+		local gTpl = (t.g == 2) and tplGiant2 or tplGiant1
+
+		placeHero(gTpl, "Giant_" .. t.id, Vector3.new(t.x, 0, t.z), t.yaw, 1.0, forestFolder)
+		forestCount += 1
+
+		if t.balcony and tplBalc then
+			placeHero(tplBalc, "Balcony_" .. t.id, Vector3.new(t.x, BALCONY_Y, t.z), inYaw, BALCONY_SCALE, forestFolder, {
+				rawMinY = RAW_ORIGIN_MIN_Y.elf_wrap_balcony,
+			})
+			forestCount += 1
+		end
+
+		if t.building == "house" and tplHouse then
+			placeHero(tplHouse, "ElfHouse_" .. t.id, Vector3.new(t.x + ux * 2.48, BALCONY_Y, t.z + uz * 2.48), inYaw, 0.78, forestFolder)
+			forestCount += 1
+		elseif t.building == "tower" and tplTower then
+			placeHero(tplTower, "ElfTower_" .. t.id, Vector3.new(t.x + ux * 2.45, BALCONY_Y, t.z + uz * 2.45), inYaw, 0.72, forestFolder)
+			forestCount += 1
+		end
+
+		if t.stairYaw ~= nil and tplStair then
+			placeHero(tplStair, "SpiralStair_" .. t.id, Vector3.new(t.x, 0, t.z), t.stairYaw, BALCONY_Y / 12.0, forestFolder)
+			forestCount += 1
+		end
+
+		if t.lantern and tplBracket then
+			placeHero(tplBracket, "TrunkLantern_" .. t.id, Vector3.new(t.x + ux * t.rTrunk, 4.8, t.z + uz * t.rTrunk), inYaw, 1.05, forestFolder, {
+				rawMinY = RAW_ORIGIN_MIN_Y.elf_lantern_bracket,
+				canCollide = false,
+			})
+			forestCount += 1
+		end
+	end
+
+	-- Подвесные эльфийские мосты между соседними балконами (стыковка без зазоров!)
+	if tplBridge then
+		local anchorR = 3.35
+		for _, pair in ipairs(ring1Bridges) do
+			local a = ring1Trees[pair[1]]
+			local b = ring1Trees[pair[2]]
+			local dx, dz = b.x - a.x, b.z - a.z
+			local d = math.sqrt(dx * dx + dz * dz)
+			local span = math.max(4.0, d - anchorR * 2)
+			placeHero(tplBridge, "Bridge_" .. a.id .. "_" .. b.id, Vector3.new((a.x + b.x) * 0.5, BALCONY_Y, (a.z + b.z) * 0.5), math.deg(math.atan2(dx, dz)), 1.0, forestFolder, {
+				scaleZ = span / 14.0,
+				rawMinY = RAW_ORIGIN_MIN_Y.elf_rope_bridge,
+			})
+			forestCount += 1
+		end
+	end
+
+	-- Кольцо 2: 20 дальних великанов второго эшелона (R = 37.5..47 м, CanCollide = false для 60 FPS!)
+	local rng = Random.new(42)
+	local nRing2 = 20
+	for i = 0, nRing2 - 1 do
+		local a2 = (i / nRing2) * math.pi * 2 + 0.31 + (rng:NextNumber() - 0.5) * 0.14
+		local r2 = 37.5 + rng:NextNumber() * 9.5
+		local x2, z2 = math.sin(a2) * r2, math.cos(a2) * r2
+		local gTpl = (i % 2 == 0) and tplGiant2 or tplGiant1
+		local sc2 = 1.06 + rng:NextNumber() * 0.24
+		placeHero(gTpl, "Ring2Giant_" .. (i + 1), Vector3.new(x2, 0, z2), rng:NextInteger(0, 359), sc2, forestFolder, {
+			canCollide = false,
+		})
+		forestCount += 1
+		if (i % 5 == 1) and tplBalc then
+			placeHero(tplBalc, "Ring2Balcony_" .. (i + 1), Vector3.new(x2, 13.8 * sc2, z2), rng:NextInteger(0, 359), 1.12 * sc2, forestFolder, {
+				rawMinY = RAW_ORIGIN_MIN_Y.elf_wrap_balcony,
+				canCollide = false,
+			})
+			forestCount += 1
+		end
+	end
+else
+	table.insert(missingLog, "giant_bg_tree_01 / giant_bg_tree_02")
+end
+
+-- Кольцо 3: 12 вогнутых стен леса на горизонте (R = 54 м, полное 360° закрытие горизонта!)
+if tplWall then
+	local nWalls = 12
+	for w = 0, nWalls - 1 do
+		local aw = (w / nWalls) * math.pi * 2
+		local rw = 54.0
+		placeHero(tplWall, "HorizonWall_" .. (w + 1), Vector3.new(math.sin(aw) * rw, 0, math.cos(aw) * rw), math.deg(aw), 1.24, forestFolder, {
+			canCollide = false,
+		})
+		forestCount += 1
+	end
+else
+	table.insert(missingLog, "forest_backdrop_wall")
+end
+
+if forestCount > 0 then
+	table.insert(placedLog, string.format("EndlessForest + Эльфийская деревня (%d объектов)", forestCount))
+end
+
+-- 6. Тёплый закатный свет + лесная дымка Atmosphere (бесшовно растворяет Кольцо 3 в бесконечности!)
 Lighting.ClockTime = 17.5
 Lighting.Brightness = 2.2
 Lighting.GlobalShadows = true
+local atmo = Lighting:FindFirstChildOfClass("Atmosphere")
+if not atmo then
+	atmo = Instance.new("Atmosphere")
+	atmo.Parent = Lighting
+end
+atmo.Density = 0.28
+atmo.Offset = 0.12
+atmo.Color = Color3.fromRGB(205, 146, 102)
+atmo.Decay = Color3.fromRGB(145, 96, 70)
+atmo.Glare = 0.15
+atmo.Haze = 1.4
 
 print("====================================================================")
-print(string.format("[StudioSetup] Расставлено объектов: %d", #placedLog))
+print(string.format("[StudioSetup] Расставлено групп и объектов: %d", #placedLog))
 if #placedLog > 0 then
 	print("  ✅ " .. table.concat(placedLog, ", "))
 end
 if #missingLog > 0 then
 	print("  ⚠️ Не найдены (доимпортируй .glb при желании): " .. table.concat(missingLog, ", "))
 end
-print("[StudioSetup] Готово! Нажимай Play (F5) и проверяй сцену.")
+print("[StudioSetup] Готово! Нажимай Play (F5) и проверяй бесконечный лес и деревню.")
 print("====================================================================")

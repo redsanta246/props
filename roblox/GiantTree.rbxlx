@@ -1,7 +1,7 @@
 <roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4">
   <External>null</External>
   <External>nil</External>
-  <Item class="Workspace" referent="RBX000032">
+  <Item class="Workspace" referent="RBX000033">
     <Properties>
       <string name="Name">Workspace</string>
       <bool name="StreamingEnabled">false</bool>
@@ -49,22 +49,37 @@
       </Properties></Item>
     <Item class="Folder" referent="RBX000030">
       <Properties>
-        <string name="Name">Dressing</string>
+        <string name="Name">EndlessForest</string>
       </Properties></Item>
     <Item class="Folder" referent="RBX000031">
+      <Properties>
+        <string name="Name">Dressing</string>
+      </Properties></Item>
+    <Item class="Folder" referent="RBX000032">
       <Properties>
         <string name="Name">Beavers</string>
       </Properties></Item>
   </Item>
-  <Item class="Lighting" referent="RBX000033">
+  <Item class="Lighting" referent="RBX000034">
     <Properties>
       <string name="Name">Lighting</string>
       <float name="ClockTime">17.5</float>
       <float name="Brightness">2.2</float>
       <bool name="GlobalShadows">true</bool>
     </Properties>
+    <Item class="Atmosphere" referent="RBX000035">
+      <Properties>
+        <string name="Name">Atmosphere</string>
+        <float name="Density">0.28</float>
+        <float name="Offset">0.12</float>
+        <Color3 name="Color"><R>0.804</R><G>0.573</G><B>0.400</B></Color3>
+        <Color3 name="Decay"><R>0.569</R><G>0.376</G><B>0.275</B></Color3>
+        <float name="Glare">0.15</float>
+        <float name="Haze">1.4</float>
+      </Properties>
+    </Item>
   </Item>
-  <Item class="ReplicatedStorage" referent="RBX000034">
+  <Item class="ReplicatedStorage" referent="RBX000036">
     <Properties>
       <string name="Name">ReplicatedStorage</string>
     </Properties>
@@ -676,7 +691,7 @@ return Anim
         </Properties></Item>
     </Item>
   </Item>
-  <Item class="ServerScriptService" referent="RBX000035">
+  <Item class="ServerScriptService" referent="RBX000037">
     <Properties>
       <string name="Name">ServerScriptService</string>
     </Properties>
@@ -3032,11 +3047,11 @@ runScatterDressing()
       </Properties>
     </Item>
   </Item>
-  <Item class="StarterPlayer" referent="RBX000036">
+  <Item class="StarterPlayer" referent="RBX000038">
     <Properties>
       <string name="Name">StarterPlayer</string>
     </Properties>
-    <Item class="StarterPlayerScripts" referent="RBX000037">
+    <Item class="StarterPlayerScripts" referent="RBX000039">
       <Properties>
         <string name="Name">StarterPlayerScripts</string>
       </Properties>

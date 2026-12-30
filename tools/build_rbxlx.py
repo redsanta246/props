@@ -164,6 +164,7 @@ def build_rbxlx() -> str:
         build_ground_part(ref),
         build_spawn_location(ref),
         item_simple(ref, "Folder", "Hero", indent="    "),
+        item_simple(ref, "Folder", "EndlessForest", indent="    "),
         item_simple(ref, "Folder", "Dressing", indent="    "),
         item_simple(ref, "Folder", "Beavers", indent="    "),
     ]
@@ -185,6 +186,17 @@ def build_rbxlx() -> str:
       <float name="Brightness">2.2</float>
       <bool name="GlobalShadows">true</bool>
     </Properties>
+    <Item class="Atmosphere" referent="{ref.next()}">
+      <Properties>
+        <string name="Name">Atmosphere</string>
+        <float name="Density">0.28</float>
+        <float name="Offset">0.12</float>
+        <Color3 name="Color"><R>0.804</R><G>0.573</G><B>0.400</B></Color3>
+        <Color3 name="Decay"><R>0.569</R><G>0.376</G><B>0.275</B></Color3>
+        <float name="Glare">0.15</float>
+        <float name="Haze">1.4</float>
+      </Properties>
+    </Item>
   </Item>
   <Item class="ReplicatedStorage" referent="{ref.next()}">
     <Properties>
