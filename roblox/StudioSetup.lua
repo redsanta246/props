@@ -196,14 +196,15 @@ end
 
 -- Переносим импортированную природу, эльфийские постройки и инструменты в ReplicatedStorage/Assets/Props
 local naturePrefixes = {
-	"boulder_", "rock_", "cliff_", "fallen_log", "stump_hollow", "tree_young",
+	"boulder_", "rock_", "cliff_", "fallen_log", "hollow_log", "stump_hollow", "tree_young",
 	"anthill_", "cave_burrow", "glow_flora", "glow_crystal", "forest_pond", "mossy_stone_bench",
 	"berry_bush", "reeds_", "stepping_stones",
 	"mushroom_", "fern", "bush", "grass_tuft", "flower_patch", "vine", "dead_branch",
 	"leaves_pile", "sapling", "axe_", "chainsaw",
+	"chopping_block", "log_cart",
 	"elf_wrap_balcony", "elf_house_tree", "elf_watchtower_pod",
 	"elf_rope_bridge", "elf_lantern_bracket", "elf_spiral_stair", "elf_arch_gate",
-	"elf_lamp_post", "elf_signpost", "firefly_jar_post",
+	"elf_lamp_post", "elf_signpost", "firefly_jar_post", "elf_shrine_acorn",
 }
 for _, ch in ipairs(Workspace:GetChildren()) do
 	if ch:IsA("Model") or ch:IsA("BasePart") then
@@ -403,6 +404,12 @@ local heroLayout = {
 	{ stem = "stepping_stones_01", name = "Stones_Camp", pos = Vector3.new( 5.8, 0,   3.4), yaw =  58, scale = 0.95 },
 	{ stem = "stepping_stones_01", name = "Stones_Shop", pos = Vector3.new(-6.0, 0,   3.0), yaw = -62, scale = 0.95 },
 	{ stem = "stepping_stones_01", name = "Stones_S1",   pos = Vector3.new( 0.0, 0,  15.6), yaw =  12, scale = 1.00 },
+	-- Сюжетные детали мира (алтарь жёлудя, телега с опилками, колода с топором, мшистые брёвна с грибами)
+	{ stem = "elf_shrine_acorn",     name = "AcornShrine",      pos = Vector3.new( -5.2, 0,  -7.2), yaw =  36, scale = 1.05 },
+	{ stem = "log_cart_loaded",      name = "ShopLogCart",      pos = Vector3.new(-13.2, 0,  10.6), yaw = 145, scale = 1.00 },
+	{ stem = "chopping_block_axe",   name = "CampChopBlock",    pos = Vector3.new( 11.2, 0,   2.8), yaw = -35, scale = 1.00 },
+	{ stem = "hollow_log_mushrooms", name = "HollowLog_NW",     pos = Vector3.new( -6.4, 0, -15.4), yaw =  26, scale = 1.00 },
+	{ stem = "hollow_log_mushrooms", name = "HollowLog_NE",     pos = Vector3.new(  7.4, 0, -14.6), yaw = -34, scale = 0.95 },
 }
 
 local movedOriginals = {}

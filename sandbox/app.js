@@ -149,7 +149,7 @@ var TOTAL_CHUNKS = NUM_SECTORS * NUM_LAYERS;
 var renderer, scene, camera, clock, canvas;
 var treeGroup, upperGroup, trunkVariants = {};
 var trunkStumpBase = null, trunkChopRing = null, trunkUpperTall = null, spindleNode = null;
-var sectorNodes = [], sectorBasePos = [], sectorCenters = [], crackScars = [];
+var sectorNodes = [], sectorBasePos = [], sectorCenters = [], crackScars = [], notchLips = [];
 var lastHitDir = new THREE.Vector3(0, 0, 1);
 var fallDir = new THREE.Vector3(1, 0, 0);
 var fallAxis = new THREE.Vector3(0, 0, -1);
@@ -161,6 +161,7 @@ var toolMeshes = {};
 var toolSwingT = 0;
 var hitStopUntil = 0;
 var impactRings = [];
+var flyingChunks = [];
 var flashTimers = []; // [{ mat, origHex, end }]
 
 // Процедурный WebAudio звук удара/треска дерева (без внешних файлов, 0 ошибок в headless)
@@ -195,7 +196,6 @@ function playSfx(kind) {
       osc.connect(g); g.connect(ctx.destination);
       osc.start(now); osc.stop(now + 0.09);
     } else if (kind === 'crack' || kind === 'pop') {
-      // Резкий хруст древесины (надломчик или вылет куска)
       var dur = kind === 'pop' ? 0.14 : 0.085;
       var buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
       var ch = buf.getChannelData(0);
@@ -214,7 +214,6 @@ function playSfx(kind) {
       src.connect(flt); flt.connect(gn); gn.connect(ctx.destination);
       src.start(now);
       if (kind === 'pop') {
-        // Тёплый звон выпавшего жёлудя
         var bell = ctx.createOscillator();
         var bg = ctx.createGain();
         bell.type = 'sine';
@@ -225,6 +224,16 @@ function playSfx(kind) {
         bell.connect(bg); bg.connect(ctx.destination);
         bell.start(now + 0.04); bell.stop(now + 0.21);
       }
+    } else if (kind === 'coin') {
+      var c1 = ctx.createOscillator();
+      var cg = ctx.createGain();
+      c1.type = 'sine';
+      c1.frequency.setValueAtTime(740, now);
+      c1.frequency.setValueAtTime(988, now + 0.06);
+      cg.gain.setValueAtTime(0.13, now);
+      cg.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+      c1.connect(cg); cg.connect(ctx.destination);
+      c1.start(now); c1.stop(now + 0.19);
     } else if (kind === 'overheat') {
       var o2 = ctx.createOscillator();
       var g2 = ctx.createGain();
@@ -291,6 +300,7 @@ for (var si = 0; si < NUM_SECTORS; si++) {
   sectorBasePos.push(bRow);
   sectorCenters.push({ x: 0, z: 1 });
   crackScars.push(null);
+  notchLips.push(null);
 }
 
 // ---------- отладочный API ----------
@@ -460,21 +470,56 @@ function buildScene() {
   });
   treeGroup.add(trunkChopRing);
 
-  // Создаём по 1 выразительному 3D «надломчику» (свежий скол + тёмная трещина) на каждый из 24 секторов
-  var crackDarkMat = new THREE.MeshBasicMaterial({ color: 0x1b120b, side: THREE.DoubleSide });
-  var crackWoodMat = new THREE.MeshStandardMaterial({ color: 0xe6c48a, roughness: 0.85, side: THREE.DoubleSide });
+  // 3D-пучок острых деревянных щепок-заноз на линии надлома (без плоских «наклеек»!)
+  var splinterWoodMat = new THREE.MeshStandardMaterial({ color: 0xdab67a, roughness: 0.88, flatShading: true });
+  var splinterBarkMat = new THREE.MeshStandardMaterial({ color: 0x4f3622, roughness: 0.95, flatShading: true });
+  var splinterGeo = new THREE.ConeGeometry(0.055, 0.28, 3);
   for (var cs = 0; cs < NUM_SECTORS; cs++) {
     var scar = new THREE.Group();
-    var rim = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.22, 0.08), crackWoodMat);
-    var fissure = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.09, 0.11), crackDarkMat);
-    fissure.rotation.z = (cs % 2 === 0 ? 0.14 : -0.14);
-    var slash2 = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.05, 0.11), crackDarkMat);
-    slash2.position.set(0.05, 0.06, 0);
-    slash2.rotation.z = (cs % 2 === 0 ? -0.35 : 0.35);
-    scar.add(rim, fissure, slash2);
+    var specs = [
+      [-0.16,  0.14, 0.02,  0.55,  0.25,  0.85, 1.0, false],
+      [ 0.14,  0.11, 0.02,  0.48, -0.32, -0.78, 0.9, false],
+      [-0.04, -0.13, 0.03, -0.62,  0.18,  2.45, 0.85, false],
+      [ 0.15, -0.10, 0.01, -0.50, -0.22, -2.25, 0.95, true],
+      [-0.18, -0.02, 0.01,  0.15,  0.40,  1.45, 0.8, true]
+    ];
+    specs.forEach(function (sp, idx) {
+      var sh = new THREE.Mesh(splinterGeo, sp[7] ? splinterBarkMat : splinterWoodMat);
+      var flip = (cs % 2 === 0) ? 1 : -1;
+      sh.position.set(sp[0] * flip, sp[1], sp[2]);
+      sh.rotation.set(sp[3], sp[4] * flip, sp[5] * flip);
+      sh.scale.set(0.65, sp[6], 0.35);
+      scar.add(sh);
+    });
     scar.visible = false;
     treeGroup.add(scar);
     crackScars[cs] = scar;
+
+    // Рваные зубцы-щепки по верхнему и нижнему краям вырубленного слома (убирают «ровный прямоугольник»)
+    var lip = new THREE.Group();
+    var lipSpecs = [
+      // Верхний край (свисающие острия щепы и коры вниз)
+      [-0.22,  0.48,  0.02,  0.22,  0.10,  2.95, 1.05, true],
+      [-0.07,  0.50,  0.01,  0.18, -0.08,  3.22, 1.20, false],
+      [ 0.09,  0.49,  0.02,  0.25,  0.12,  3.02, 1.10, false],
+      [ 0.23,  0.47,  0.01,  0.15, -0.14,  3.28, 0.95, true],
+      // Нижний край (торчащие вверх острия щепы и коры)
+      [-0.20, -0.48,  0.02, -0.20,  0.12,  0.18, 1.00, true],
+      [-0.04, -0.50,  0.01, -0.24, -0.10, -0.12, 1.25, false],
+      [ 0.12, -0.49,  0.02, -0.18,  0.08,  0.22, 1.05, false],
+      [ 0.24, -0.47,  0.01, -0.14, -0.12, -0.20, 0.90, true]
+    ];
+    lipSpecs.forEach(function (sp) {
+      var tooth = new THREE.Mesh(splinterGeo, sp[7] ? splinterBarkMat : splinterWoodMat);
+      var f = (cs % 2 === 0) ? 1 : -1;
+      tooth.position.set(sp[0] * f, sp[1], sp[2]);
+      tooth.rotation.set(sp[3], sp[4] * f, sp[5]);
+      tooth.scale.set(0.85, sp[6], 0.45);
+      lip.add(tooth);
+    });
+    lip.visible = false;
+    treeGroup.add(lip);
+    notchLips[cs] = lip;
   }
 
   trunkUpperTall = trunkVariants['trunk_upper_tall'];
@@ -520,10 +565,10 @@ function buildScene() {
   scene.add(fire);
 
   // Два бобра (появляются у корней дерева, когда нанимаются за жёлуди!)
-  var bAngles = [-38 * Math.PI / 180, 38 * Math.PI / 180];
+  var bAngles = [-20 * Math.PI / 180, 20 * Math.PI / 180];
   ['beaver_01', 'beaver_02'].forEach(function (bk, idx) {
     var b = trunkVariants[bk];
-    var r = 3.35;
+    var r = 3.55;
     b.position.set(Math.sin(bAngles[idx]) * r, 0, Math.cos(bAngles[idx]) * r);
     b.rotation.y = faceTo(b.position, new THREE.Vector3(0, 0, 0));
     b.visible = false;
@@ -633,6 +678,28 @@ function flashChunk(node) {
   });
 }
 
+function spawnFlyingChunk(node, outDir) {
+  if (!node) return;
+  var clone = node.clone(true);
+  clone.visible = true;
+  var wp = new THREE.Vector3();
+  node.getWorldPosition(wp);
+  clone.position.copy(wp);
+  clone.scale.setScalar(0.88);
+  var dir = (outDir && outDir.lengthSq() > 0.001) ? outDir.clone().normalize() : new THREE.Vector3(0, 0, 1);
+  clone.userData.v = new THREE.Vector3(
+    dir.x * (4.2 + Math.random() * 2.4) + (Math.random() - 0.5) * 2.0,
+    2.8 + Math.random() * 2.2,
+    dir.z * (4.2 + Math.random() * 2.4) + (Math.random() - 0.5) * 2.0
+  );
+  clone.userData.spin = new THREE.Vector3(
+    (Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8
+  );
+  clone.userData.life = 1.05;
+  scene.add(clone);
+  flyingChunks.push(clone);
+}
+
 function syncRadialVisuals() {
   for (var s = 0; s < NUM_SECTORS; s++) {
     var lv = G.sectorLayers[s];
@@ -654,26 +721,45 @@ function syncRadialVisuals() {
             var frac = crackStep / steps;
             var dirOut = new THREE.Vector3(bp.x, 0, bp.z);
             if (dirOut.lengthSq() > 0.0001) dirOut.normalize();
-            // Вдавливаем надломленный кусок внутрь ствола — визуально сразу видно «надломчик»!
-            node.position.set(bp.x - dirOut.x * (frac * 0.22), bp.y, bp.z - dirOut.z * (frac * 0.22));
+            // Реальный 3D-надлом: кусок уходит вглубь ствола и чуть сжимается по высоте —
+            // открывая живую светлую древесину под корой + торчащие из щели острые занозы!
+            node.position.set(bp.x - dirOut.x * (frac * 0.24), bp.y, bp.z - dirOut.z * (frac * 0.24));
+            node.scale.set(1 - frac * 0.05, 1 - frac * 0.16, 1 - frac * 0.05);
             if (scar) {
-              var scarR = Math.hypot(bp.x, bp.z) + 0.14 - frac * 0.20;
+              var scarR = Math.hypot(bp.x, bp.z) + 0.08 - frac * 0.18;
               scar.position.set(dirOut.x * scarR, BREAK_Y, dirOut.z * scarR);
               scar.lookAt(scar.position.x + dirOut.x, BREAK_Y, scar.position.z + dirOut.z);
-              var sc = 0.65 + frac * 0.75;
-              scar.scale.set(sc, sc, 1);
+              var sc = 0.72 + frac * 0.55;
+              scar.scale.setScalar(sc);
               scar.visible = true;
               showScar = true;
             }
           } else {
             node.position.copy(bp);
+            node.scale.set(1, 1, 1);
           }
         } else {
           node.position.copy(bp);
+          node.scale.set(1, 1, 1);
         }
       }
     }
     if (scar && !showScar) scar.visible = false;
+    var lip = notchLips[s];
+    if (lip) {
+      var bp0 = sectorBasePos[s][0];
+      if (lv > 0 && lv < NUM_LAYERS && phase === 'idle' && bp0) {
+        var outDir = new THREE.Vector3(bp0.x, 0, bp0.z);
+        var r0 = outDir.length();
+        if (r0 > 0.001) outDir.divideScalar(r0);
+        var lipR = Math.max(0.55, r0 - 0.12 - (lv - 1) * 0.24);
+        lip.position.set(outDir.x * lipR, BREAK_Y, outDir.z * lipR);
+        lip.lookAt(lip.position.x + outDir.x, BREAK_Y, lip.position.z + outDir.z);
+        lip.visible = true;
+      } else {
+        lip.visible = false;
+      }
+    }
   }
   if (spindleNode) spindleNode.visible = (phase !== 'fall' && phase !== 'landed');
 }
@@ -707,6 +793,7 @@ function applyHiddenDamage(dmg, worldPos, isBeaver) {
     rem -= take;
     if (G.sectorHp[s] <= 1e-6) {
       brokeAny = true;
+      var brokenNode = sectorNodes[s][curLv];
       var drop = CFG.layerAcornDrop[curLv] || 1;
       G.acorns += drop;
       G.sectorLayers[s] = curLv + 1;
@@ -716,6 +803,8 @@ function applyHiddenDamage(dmg, worldPos, isBeaver) {
       var c = sectorCenters[s];
       var popP = new THREE.Vector3(c.x, BREAK_Y + 0.15, c.z);
       var out = new THREE.Vector3(c.x, 0, c.z).normalize();
+      // Реальный физический откол: сам вырубленный кусок коры/древесины вылетает и кувыркается!
+      if (flyingChunks.length < 14) spawnFlyingChunk(brokenNode, out);
       for (var j = 0; j < 9; j++) spawnChip(popP, out);
       for (var d = 0; d < 3; d++) spawnDust(popP);
       if (!isBeaver) {
@@ -828,6 +917,7 @@ function sellBag() {
   var amt = G.sawdustBag;
   G.sawdustBank += amt;
   G.sawdustBag = 0;
+  playSfx('coin');
   floatBadge('+' + fmt(amt) + ' 🪵 в банк!', new THREE.Vector3(0, BREAK_Y + 1.2, 2.2), '#ffe072');
   setStatus('сдано Торговцу: +' + fmt(amt) + ' опилок');
   updateHud();
@@ -1110,6 +1200,8 @@ function resetAll() {
   chips.forEach(function (c) { c.visible = false; }); chips.length = 0;
   dust.forEach(function (d) { scene.remove(d); }); dust.length = 0;
   logs.forEach(function (l) { scene.remove(l); }); logs.length = 0;
+  flyingChunks.forEach(function (fc) { scene.remove(fc); }); flyingChunks.length = 0;
+  impactRings.forEach(function (ir) { scene.remove(ir); }); impactRings.length = 0;
   syncRadialVisuals(); syncBeavers(); updateActiveToolMesh(); updateHud(); renderShop();
   hideBigText();
   setStatus('сброшено — начни с голых рук!');
@@ -1257,7 +1349,15 @@ function bindUI() {
   });
   document.getElementById('camTree').addEventListener('click', function () { setView(0, 2.2, 0, 14, camYaw, 0.16, true); });
   document.getElementById('camChars').addEventListener('click', function () { setView(-9.6, 0.55, 1.2, 4.3, 1.05, 0.15, true); });
-  document.getElementById('camBeaver').addEventListener('click', function () { setView(0, 0.5, 3.2, 5.8, 0.15, 0.18, true); });
+  document.getElementById('camBeaver').addEventListener('click', function () {
+    if (G.beavers === 1) {
+      setView(-1.15, 0.48, 3.25, 3.1, -0.35, 0.16, true);
+    } else {
+      setView(0, 0.65, 3.15, 6.2, 0.04, 0.22, true);
+    }
+    if (G.beavers === 0) setStatus('Купи Бобра #1 в Магазине за 15 🌰 — он поселится у корней!');
+    else setStatus('милые бобры (' + G.beavers + '/2) грызут свою сторону');
+  });
 }
 
 // ---------- камера и ввод ----------
@@ -1420,6 +1520,30 @@ function animate() {
     }
   }
 
+  // Вылетающие кувыркающиеся куски отколотой коры/древесины с отскоком от земли
+  for (var ci = flyingChunks.length - 1; ci >= 0; ci--) {
+    var fc = flyingChunks[ci];
+    fc.userData.life -= animDt;
+    fc.userData.v.y -= 16.5 * animDt;
+    fc.position.addScaledVector(fc.userData.v, animDt);
+    if (fc.position.y < 0.22) {
+      fc.position.y = 0.22;
+      fc.userData.v.y = Math.abs(fc.userData.v.y) * 0.32;
+      fc.userData.v.x *= 0.62;
+      fc.userData.v.z *= 0.62;
+    }
+    fc.rotation.x += fc.userData.spin.x * animDt;
+    fc.rotation.y += fc.userData.spin.y * animDt;
+    fc.rotation.z += fc.userData.spin.z * animDt;
+    if (fc.userData.life < 0.32) {
+      fc.scale.setScalar(Math.max(0.01, (fc.userData.life / 0.32) * 0.88));
+    }
+    if (fc.userData.life <= 0) {
+      scene.remove(fc);
+      flyingChunks.splice(ci, 1);
+    }
+  }
+
   // 4. Камера
   var k0 = 1 - Math.pow(0.0015, dt);
   camDist = lerp(camDist, camGoal.dist, k0);
@@ -1509,7 +1633,7 @@ function animate() {
   }
 
   placeBubble();
-  if (elHud) elHud.textContent = 'FPS ' + Math.round(1 / Math.max(raw, 0.0001)) + ' · v2.1';
+  if (elHud) elHud.textContent = 'FPS ' + Math.round(1 / Math.max(raw, 0.0001)) + ' · v2.2';
 
   var nums = document.getElementsByClassName('floatnum');
   for (var ni = 0; ni < nums.length; ni++) {

@@ -296,7 +296,7 @@
 (function () {
 'use strict';
 
-var STORAGE_KEY = 'giant_tree_place_layout_v3';
+var STORAGE_KEY = 'giant_tree_place_layout_v4';
 var REMOTE_BASE = 'https://redsanta246.github.io/props/';
 var IS_HTTP = (location.protocol === 'http:' || location.protocol === 'https:');
 var ASSET_BASE = IS_HTTP ? './' : REMOTE_BASE;
@@ -338,11 +338,13 @@ var RING1_BRIDGES = [
 var GLOW_WARM_STEMS = {
   campfire: true, elf_wrap_balcony: true, elf_house_tree: true, elf_watchtower_pod: true,
   elf_rope_bridge: true, elf_lantern_bracket: true, elf_arch_gate: true,
-  elf_lamp_post: true, elf_signpost: true, firefly_jar_post: true, hanging_lantern: true
+  elf_lamp_post: true, elf_signpost: true, firefly_jar_post: true, hanging_lantern: true,
+  elf_shrine_acorn: true
 };
 var GLOW_MAGIC_STEMS = {
   glow_crystal_cluster: true, glow_flora_01: true, glow_flora_02: true, glow_flora_03: true,
-  mushroom_ring_01: true, mushroom_ring_02: true, mushroom_glow: true, upgrade_pedestal: true
+  mushroom_ring_01: true, mushroom_ring_02: true, mushroom_glow: true, upgrade_pedestal: true,
+  hollow_log_mushrooms: true
 };
 
 function buildDefaultHeroLayout() {
@@ -364,12 +366,13 @@ function buildDefaultHeroLayout() {
     { stem: 'elf_lantern_bracket', x: -1.40, y: 9.8,  z: 1.40, yaw: -45, scale: 1.15, rawOrigin: true, label: 'Фонарь гиганта (магазин)' },
 
     // Лагерь лесоруба (+12, 0, +7)
-    { stem: 'tent',             x: 12.0, y: 0,    z: 9.5,  yaw: 20,  scale: 1 },
-    { stem: 'campfire',         x: 12.0, y: 0,    z: 5.5,  yaw: 0,   scale: 1 },
-    { stem: 'stump_seat',       x: 13.8, y: 0,    z: 5.2,  yaw: 35,  scale: 1 },
-    { stem: 'wizard_sit',       x: 13.8, y: 0,    z: 5.2,  yaw: 73,  scale: 1, faceTree: true },
-    { stem: 'workbench',        x: 9.0,  y: 0,    z: 7.0,  yaw: -90, scale: 1 },
-    { stem: 'woodpile',         x: 15.0, y: 0,    z: 7.6,  yaw: 90,  scale: 1 },
+    { stem: 'tent',               x: 12.0, y: 0,    z: 9.5,  yaw: 20,  scale: 1 },
+    { stem: 'campfire',           x: 12.0, y: 0,    z: 5.5,  yaw: 0,   scale: 1 },
+    { stem: 'stump_seat',         x: 13.8, y: 0,    z: 5.2,  yaw: 35,  scale: 1 },
+    { stem: 'wizard_sit',         x: 13.8, y: 0,    z: 5.2,  yaw: 73,  scale: 1, faceTree: true },
+    { stem: 'workbench',          x: 9.0,  y: 0,    z: 7.0,  yaw: -90, scale: 1 },
+    { stem: 'woodpile',           x: 15.0, y: 0,    z: 7.6,  yaw: 90,  scale: 1 },
+    { stem: 'chopping_block_axe', x: 11.2, y: 0,    z: 2.8,  yaw: -35, scale: 1.0, label: 'Колода с топором' },
 
     // Магазин (-12, 0, +6)
     { stem: 'merchant_stand',   x: -12.0, y: 0,   z: 6.0,  yaw: 90,  scale: 1 },
@@ -380,11 +383,15 @@ function buildDefaultHeroLayout() {
     { stem: 'upgrade_pedestal', x: -13.2, y: 0,   z: 3.4,  yaw: 0,   scale: 1 },
     { stem: 'upgrade_pedestal', x: -11.5, y: 0,   z: 2.8,  yaw: 0,   scale: 1 },
     { stem: 'upgrade_pedestal', x: -9.8,  y: 0,   z: 3.2,  yaw: 0,   scale: 1 },
+    { stem: 'log_cart_loaded',  x: -13.2, y: 0,   z: 10.6, yaw: 145, scale: 1.0, label: 'Телега с опилками' },
 
     // 3 милых бобра-помощника вокруг ствола (стоят строго на Y=0)
     { stem: 'beaver_01',        x: -3.3, y: 0,    z: 2.4,  yaw: 0,   scale: 1, faceTree: true },
     { stem: 'beaver_02',        x: 3.6,  y: 0,    z: 1.8,  yaw: 0,   scale: 1, faceTree: true },
     { stem: 'beaver_03',        x: 0.4,  y: 0,    z: -4.0, yaw: 0,   scale: 1, faceTree: true },
+
+    // Алтарь Золотого Жёлудя (святыня бобров и редкой валюты Жёлудей!)
+    { stem: 'elf_shrine_acorn', x: -5.2, y: 0,    z: -7.2, yaw: 36,  scale: 1.05, label: 'Алтарь Золотого Жёлудя' },
 
     // 2 эльфийские арки-ворота на северной и южной лесных тропах (на земле Y=0)
     { stem: 'elf_arch_gate',    x: 0.0,  y: 0,    z: -21.5, yaw: 0,  scale: 1.05, label: 'Северная арка в лес' },
@@ -416,6 +423,7 @@ function buildDefaultHeroLayout() {
     { stem: 'glow_flora_01',        x: -10.2, y: 0, z:  -9.8, yaw:  20, scale: 1.10 },
     { stem: 'flower_patch_02',      x:  -8.4, y: 0, z: -11.4, yaw:  55, scale: 1.25 },
     { stem: 'fern_02',              x: -14.0, y: 0, z: -11.4, yaw:  90, scale: 1.15 },
+    { stem: 'hollow_log_mushrooms', x:  -6.4, y: 0, z: -15.4, yaw:  26, scale: 1.00, label: 'Мшистое бревно (СЗ)' },
 
     // Северо-восточный лесной прудик с кувшинками, скамейкой и кристаллами
     { stem: 'forest_pond_lily',     x:  12.6, y: 0, z: -10.6, yaw: -35, scale: 1.08, label: 'Лесной прудик (СВ)' },
@@ -425,6 +433,7 @@ function buildDefaultHeroLayout() {
     { stem: 'glow_flora_02',        x:  10.8, y: 0, z: -12.6, yaw:  70, scale: 1.10 },
     { stem: 'flower_patch_03',      x:  12.4, y: 0, z:  -7.8, yaw:  15, scale: 1.20 },
     { stem: 'berry_bush_02',        x:  15.4, y: 0, z:  -6.8, yaw: 110, scale: 1.05 },
+    { stem: 'hollow_log_mushrooms', x:   7.4, y: 0, z: -14.6, yaw: -34, scale: 0.95, label: 'Мшистое бревно (СВ)' },
 
     // Дополнительные светящиеся кристаллы по краю поляны (запад / восток)
     { stem: 'glow_crystal_cluster', x: -16.8, y: 0, z:  12.2, yaw:  65, scale: 0.95 },
@@ -1947,8 +1956,12 @@ function animate() {
     if (rec.stem.indexOf('beaver_') === 0) {
       var head = rec.mesh.getObjectByName('beaver_head');
       if (head) head.rotation.x = Math.sin(tAnim * 4.5 + i * 1.7) * 0.14;
+      var armL = rec.mesh.getObjectByName('beaver_arm_l');
+      var armR = rec.mesh.getObjectByName('beaver_arm_r');
+      if (armL) armL.rotation.x = Math.sin(tAnim * 6.0 + i * 1.3) * 0.18;
+      if (armR) armR.rotation.x = Math.sin(tAnim * 6.0 + i * 1.3 + 1.4) * 0.18;
       var tail = rec.mesh.getObjectByName('beaver_tail');
-      if (tail) tail.rotation.x = Math.sin(tAnim * 3.0 + i) * 0.08;
+      if (tail) tail.rotation.x = Math.sin(tAnim * 3.0 + i) * 0.10;
     } else if (rec.stem === 'wizard_sit') {
       var wHead = rec.mesh.getObjectByName('wizard_head');
       if (wHead) wHead.rotation.y = Math.sin(tAnim * 0.85) * 0.18;

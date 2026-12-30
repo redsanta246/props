@@ -41,6 +41,8 @@ from make_tree import TREE_PALETTE  # noqa: E402
 REPO_ROOT = _TOOLS_DIR.parent
 OUT_ELF = REPO_ROOT / "props" / "elf"
 OUT_NATURE = REPO_ROOT / "props" / "nature"
+OUT_SHOP = REPO_ROOT / "props" / "shop"
+OUT_CAMP = REPO_ROOT / "props" / "camp"
 
 DETAIL_PAL: Dict[str, ColorRGB] = {
     "crystal_deep": hex_to_linear("#1FA89A"),
@@ -59,6 +61,15 @@ DETAIL_PAL: Dict[str, ColorRGB] = {
     "moss_mid": hex_to_linear("#3F6D2B"),
     "shroom_cap": hex_to_linear("#D65A3E"),
     "shroom_stem": hex_to_linear("#EADCC2"),
+    "acorn_gold_hi": hex_to_linear("#FFE68A"),
+    "acorn_gold": hex_to_linear("#F2BE42"),
+    "acorn_cap": hex_to_linear("#6E4627"),
+    "sack_main": hex_to_linear("#D4BC90"),
+    "sack_shade": hex_to_linear("#B3986A"),
+    "iron_hi": hex_to_linear("#B8C4CC"),
+    "iron_dark": hex_to_linear("#66737D"),
+    "wheel_wood": hex_to_linear("#784E2C"),
+    "wheel_rim": hex_to_linear("#474E54"),
 }
 
 
@@ -417,13 +428,287 @@ def make_mossy_stone_bench() -> MeshBuilder:
     return m
 
 
+# ===========================================================================
+# 7) elf_shrine_acorn — Elven Golden Acorn Pedestal Shrine (2.35 m)
+# ===========================================================================
+
+def make_elf_shrine_acorn() -> MeshBuilder:
+    """Ancient mossy stone & wood shrine holding a glowing Golden Acorn emblem (lore anchor for Beavers!)."""
+    m = MeshBuilder("ElfShrineAcorn")
+    P = ELF_PALETTE
+
+    # 2-tier mossy stone base (grounded at Y = 0)
+    _add_tube(m, (0.0, 0.0, 0.0), (0.0, 0.24, 0.0), 0.72, 0.64, FOLIAGE_PAL["stone_dark"], sides=8, cap_color=DETAIL_PAL["moss_hi"])
+    _add_tube(m, (0.0, 0.24, 0.0), (0.0, 0.96, 0.0), 0.42, 0.34, FOLIAGE_PAL["stone_main"], sides=8, cap_color=FOLIAGE_PAL["stone_hi"])
+    _add_tube(m, (0.0, 0.96, 0.0), (0.0, 1.10, 0.0), 0.48, 0.46, FOLIAGE_PAL["stone_hi"], sides=8, cap_color=DETAIL_PAL["moss_hi"])
+
+    # Two graceful wooden elven arch ribs framing the glowing acorn
+    for sx in (-1.0, 1.0):
+        pts = [
+            (sx * 0.44, 0.22, 0.0),
+            (sx * 0.56, 1.15, 0.0),
+            (sx * 0.42, 1.88, 0.0),
+            (sx * 0.04, 2.22, 0.0),
+        ]
+        _add_polyline_tube(m, pts, [0.09, 0.08, 0.07, 0.06], [P["wood_dark"], P["wood_warm"], P["wood_gold"]], sides=6)
+        _add_glow_lantern(m, top_hook=(sx * 0.54, 1.54, 0.0), rope_len=0.14, scale=0.62)
+    # Carved ivory/gold keystone finial at the arch apex
+    _add_tube(m, (0.0, 2.15, 0.0), (0.0, 2.34, 0.0), 0.11, 0.04, P["pale_main"], sides=6, cap_color=P["wood_gold"])
+
+    # Golden glowing Acorn centerpiece resting cleanly on pedestal cradle
+    _add_tube(m, (0.0, 1.10, 0.0), (0.0, 1.24, 0.0), 0.16, 0.10, P["wood_gold"], sides=6)
+    _add_canopy_blob(
+        m,
+        center=(0.0, 1.48, 0.0),
+        radii=(0.24, 0.30, 0.24),
+        seed=7.7,
+        seg_u=10,
+        seg_v=6,
+        pal_dark=DETAIL_PAL["acorn_gold"],
+        pal_mid=DETAIL_PAL["acorn_gold_hi"],
+        pal_hi=P["fire_core"],
+    )
+    # Textured acorn cap + stem on top
+    _add_canopy_blob(
+        m,
+        center=(0.0, 1.72, 0.0),
+        radii=(0.27, 0.15, 0.27),
+        seed=11.1,
+        seg_u=10,
+        seg_v=5,
+        pal_dark=DETAIL_PAL["acorn_cap"],
+        pal_mid=DETAIL_PAL["acorn_cap"],
+        pal_hi=TREE_PALETTE["bark_light"],
+    )
+    _add_tube(m, (0.0, 1.82, 0.0), (0.04, 1.98, 0.0), 0.045, 0.032, DETAIL_PAL["acorn_cap"], sides=5)
+
+    # Moss tuft & tiny crystal by base
+    _add_canopy_blob(
+        m,
+        center=(-0.56, 0.24, 0.34),
+        radii=(0.24, 0.12, 0.20),
+        seed=3.3,
+        seg_u=6,
+        seg_v=3,
+        pal_dark=DETAIL_PAL["moss_mid"],
+        pal_mid=DETAIL_PAL["moss_hi"],
+        pal_hi=P["green_light"],
+    )
+    _add_crystal_prism(m, (0.52, 0.10, 0.32), (0.18, 0.95, 0.12), 0.42, 0.08, sides=5)
+
+    m.ground_to_zero(center_xz=False)
+    return m
+
+
+# ===========================================================================
+# 8) log_cart_loaded — Loaded Lumberjack Sawdust & Log Handcart (2.2 m)
+# ===========================================================================
+
+def make_log_cart_loaded() -> MeshBuilder:
+    """Grounded wooden lumberjack cart loaded with cut logs & sawdust sacks beside Merchant Shop."""
+    m = MeshBuilder("LogCartLoaded")
+    P = ELF_PALETTE
+
+    wheel_r = 0.42
+    axle_y = wheel_r
+    # Two sturdy spoked wooden wheels resting cleanly at Y = 0
+    for sx in (-0.68, 0.68):
+        _add_tube(
+            m,
+            (sx - 0.07, axle_y, 0.0),
+            (sx + 0.07, axle_y, 0.0),
+            wheel_r,
+            wheel_r,
+            DETAIL_PAL["wheel_rim"],
+            sides=10,
+            cap_color=DETAIL_PAL["wheel_wood"],
+        )
+        _add_tube(
+            m,
+            (sx - 0.09, axle_y, 0.0),
+            (sx + 0.09, axle_y, 0.0),
+            0.12,
+            0.12,
+            DETAIL_PAL["iron_dark"],
+            sides=6,
+        )
+
+    # Axle + wooden cart bed + side rails + front support leg (touches Y = 0)
+    _add_tube(m, (-0.72, axle_y, 0.0), (0.72, axle_y, 0.0), 0.06, 0.06, DETAIL_PAL["wheel_wood"], sides=6)
+    _add_box_oriented(m, (0.0, axle_y + 0.12, 0.05), (1.16, 0.12, 1.65), P["wood_warm"], top_color=P["wood_gold"])
+    for sx in (-0.54, 0.54):
+        _add_box_oriented(m, (sx, axle_y + 0.36, 0.05), (0.08, 0.38, 1.65), P["wood_dark"], top_color=P["wood_warm"])
+        # Pull shafts extending forward (-Z)
+        _add_tube(m, (sx * 0.72, axle_y + 0.12, -0.74), (sx * 0.72, axle_y + 0.02, -1.52), 0.045, 0.038, P["wood_warm"], sides=6)
+        # Resting wooden leg props so cart sits level and grounded at Y = 0!
+        _add_tube(m, (sx * 0.72, 0.0, -0.92), (sx * 0.72, axle_y + 0.10, -0.84), 0.045, 0.045, P["wood_dark"], sides=5)
+    _add_box_oriented(m, (0.0, axle_y + 0.36, 0.84), (1.16, 0.38, 0.08), P["wood_dark"], top_color=P["wood_warm"])
+
+    # 4 stacked cut logs in the cart bed
+    log_specs = [(-0.26, axle_y + 0.34), (0.0, axle_y + 0.34), (0.26, axle_y + 0.34), (-0.12, axle_y + 0.56)]
+    for lx, ly in log_specs:
+        _add_tube(
+            m,
+            (lx, ly, -0.68),
+            (lx, ly, 0.76),
+            0.13,
+            0.125,
+            TREE_PALETTE["bark_mid"],
+            sides=7,
+            cap_color=TREE_PALETTE["wood_cut"],
+        )
+
+    # 2 plump beige sawdust sacks tied with rope sitting neatly on the logs
+    for sx, sz, sr in ((0.22, -0.18, 0.25), (0.16, 0.32, 0.23)):
+        _add_canopy_blob(
+            m,
+            center=(sx, axle_y + 0.62, sz),
+            radii=(sr, sr * 1.15, sr),
+            seed=sx * 20 + sz * 5,
+            seg_u=8,
+            seg_v=5,
+            pal_dark=DETAIL_PAL["sack_shade"],
+            pal_mid=DETAIL_PAL["sack_main"],
+            pal_hi=DETAIL_PAL["sack_main"],
+        )
+        _add_tube(m, (sx, axle_y + 0.82, sz), (sx, axle_y + 0.94, sz), 0.06, 0.09, DETAIL_PAL["sack_shade"], sides=6)
+
+    m.ground_to_zero(center_xz=False)
+    return m
+
+
+# ===========================================================================
+# 9) chopping_block_axe — Camp Chopping Block w/ Embedded Axe & Firewood (1.2 m)
+# ===========================================================================
+
+def make_chopping_block_axe() -> MeshBuilder:
+    """Wide stump chopping block with an iron axe firmly embedded in the top & split firewood around base."""
+    m = MeshBuilder("ChoppingBlockAxe")
+    P = ELF_PALETTE
+
+    # Thick oak chopping stump (Y = 0..0.68 m)
+    _add_tube(
+        m,
+        (0.0, 0.0, 0.0),
+        (0.0, 0.68, 0.0),
+        0.44,
+        0.38,
+        TREE_PALETTE["bark_dark"],
+        sides=10,
+        cap_color=TREE_PALETTE["wood_cut"],
+    )
+
+    # Iron axe blade wedged cleanly into the top surface + curved wooden handle angled up
+    _add_box_oriented(
+        m,
+        (0.06, 0.74, 0.0),
+        (0.24, 0.18, 0.055),
+        DETAIL_PAL["iron_hi"],
+        top_color=DETAIL_PAL["iron_dark"],
+        bot_color=DETAIL_PAL["iron_hi"],
+    )
+    _add_polyline_tube(
+        m,
+        [(0.02, 0.74, 0.0), (-0.22, 1.02, 0.02), (-0.42, 1.24, 0.03)],
+        [0.032, 0.028, 0.034],
+        [P["wood_dark"], P["wood_warm"]],
+        sides=6,
+    )
+
+    # 4 split firewood billets resting cleanly on the ground around the stump
+    for k, (bx, bz, ang) in enumerate(((0.56, 0.18, 0.4), (0.48, -0.34, -0.6), (-0.54, 0.28, 1.1), (-0.44, -0.42, -1.2))):
+        dx = math.cos(ang) * 0.22
+        dz = math.sin(ang) * 0.22
+        _add_tube(
+            m,
+            (bx - dx, 0.08, bz - dz),
+            (bx + dx, 0.08, bz + dz),
+            0.085,
+            0.08,
+            TREE_PALETTE["wood_cut"] if k % 2 == 0 else TREE_PALETTE["bark_mid"],
+            sides=6,
+            cap_color=TREE_PALETTE["wood_splinter"],
+        )
+
+    m.ground_to_zero(center_xz=False)
+    return m
+
+
+# ===========================================================================
+# 10) hollow_log_mushrooms — Mossy Fallen Log w/ Glowing Shelf-Mushrooms (2.8 m)
+# ===========================================================================
+
+def make_hollow_log_mushrooms() -> MeshBuilder:
+    """Grounded mossy fallen forest log adorned with glowing shelf mushrooms & moss cushions."""
+    m = MeshBuilder("HollowLogMushrooms")
+    P = ELF_PALETTE
+
+    # Slightly curved fallen trunk lying flat on the forest floor
+    pts = [(-1.35, 0.30, -0.10), (-0.45, 0.31, 0.06), (0.50, 0.29, 0.08), (1.38, 0.26, -0.06)]
+    _add_polyline_tube(
+        m,
+        pts,
+        [0.34, 0.32, 0.29, 0.25],
+        [TREE_PALETTE["bark_dark"], TREE_PALETTE["bark_mid"], TREE_PALETTE["bark_dark"]],
+        sides=9,
+    )
+
+    # Broken side branch stub
+    _add_tube(m, (0.35, 0.36, 0.12), (0.72, 0.72, 0.44), 0.11, 0.065, TREE_PALETTE["bark_mid"], sides=6, cap_color=TREE_PALETTE["wood_cut"])
+
+    # Lush moss cushions draped across the top of the log
+    for mx, my, mz, rx, ry, rz in (
+        (-0.72, 0.56, 0.02, 0.42, 0.12, 0.28),
+        (0.18, 0.54, 0.08, 0.48, 0.13, 0.30),
+        (0.95, 0.48, 0.0, 0.34, 0.10, 0.24),
+    ):
+        _add_canopy_blob(
+            m,
+            center=(mx, my, mz),
+            radii=(rx, ry, rz),
+            seed=mx * 7 + mz * 3,
+            seg_u=7,
+            seg_v=3,
+            pal_dark=DETAIL_PAL["moss_mid"],
+            pal_mid=DETAIL_PAL["moss_hi"],
+            pal_hi=P["green_light"],
+        )
+
+    # Glowing turquoise-amber shelf mushrooms sprouting along the side & base
+    for sx, sy, sz, sr in (
+        (-0.92, 0.34, 0.26, 0.15),
+        (-0.74, 0.24, 0.30, 0.12),
+        (-0.18, 0.40, 0.28, 0.17),
+        (0.62, 0.28, -0.22, 0.15),
+        (0.84, 0.20, -0.20, 0.11),
+    ):
+        _add_canopy_blob(
+            m,
+            center=(sx, sy, sz),
+            radii=(sr, sr * 0.42, sr * 0.9),
+            seed=sx * 15,
+            seg_u=7,
+            seg_v=3,
+            pal_dark=DETAIL_PAL["crystal_deep"],
+            pal_mid=DETAIL_PAL["crystal_main"],
+            pal_hi=DETAIL_PAL["crystal_bright"],
+        )
+
+    m.ground_to_zero(center_xz=False)
+    return m
+
+
 GENERATORS: List[Tuple[str, Path, Callable[[], MeshBuilder]]] = [
     ("elf_lamp_post",        OUT_ELF / "elf_lamp_post.glb",           make_elf_lamp_post),
     ("elf_signpost",         OUT_ELF / "elf_signpost.glb",            make_elf_signpost),
     ("firefly_jar_post",     OUT_ELF / "firefly_jar_post.glb",        make_firefly_jar_post),
+    ("elf_shrine_acorn",     OUT_ELF / "elf_shrine_acorn.glb",        make_elf_shrine_acorn),
     ("glow_crystal_cluster", OUT_NATURE / "glow_crystal_cluster.glb", make_glow_crystal_cluster),
     ("forest_pond_lily",     OUT_NATURE / "forest_pond_lily.glb",     make_forest_pond_lily),
     ("mossy_stone_bench",    OUT_NATURE / "mossy_stone_bench.glb",    make_mossy_stone_bench),
+    ("hollow_log_mushrooms", OUT_NATURE / "hollow_log_mushrooms.glb", make_hollow_log_mushrooms),
+    ("log_cart_loaded",      OUT_SHOP / "log_cart_loaded.glb",        make_log_cart_loaded),
+    ("chopping_block_axe",   OUT_CAMP / "chopping_block_axe.glb",     make_chopping_block_axe),
 ]
 
 

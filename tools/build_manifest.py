@@ -86,6 +86,7 @@ PROP_NAMES: Dict[str, str] = {
     "sign_board": "Вывеска",
     "log_pile_sale": "Штабель на продажу",
     "coin_pile": "Куча монет",
+    "log_cart_loaded": "Телега с опилками и брёвнами",
     # nature
     "boulder_mossy": "Мшистый валун",
     "rock_large": "Крупный камень",
@@ -137,12 +138,14 @@ PROP_NAMES: Dict[str, str] = {
     "glow_crystal_cluster": "Светящиеся лесные кристаллы",
     "forest_pond_lily": "Лесной прудик с кувшинками",
     "mossy_stone_bench": "Мшистая скамья-бревно",
+    "hollow_log_mushrooms": "Мшистое бревно с грибами",
     # camp
     "tent": "Шатёр",
     "campfire": "Костёр",
     "woodpile": "Поленница",
     "stump_seat": "Колода-стул",
     "workbench": "Верстак",
+    "chopping_block_axe": "Колода с топором и дровами",
     # elf
     "elf_platform": "Круглый настил-балкон",
     "rope_ladder": "Верёвочная лестница",
@@ -158,6 +161,7 @@ PROP_NAMES: Dict[str, str] = {
     "elf_lamp_post": "Эльфийский фонарный столб",
     "elf_signpost": "Эльфийский указатель дорог",
     "firefly_jar_post": "Столбик с банкой светлячков",
+    "elf_shrine_acorn": "Алтарь Золотого Жёлудя",
     # characters (Batch G1)
     "wizard_stand": "Колдун (стоит)",
     "wizard_sit": "Колдун (сидит)",

@@ -11,15 +11,15 @@ ASSETS_DIR = os.path.join(HERE, "assets")
 OUT = os.path.join(ROOT, "anim-sandbox.html")
 
 MODELS = [
-    ("trunk_stump_base", os.path.join(ASSETS_DIR, "trunk_stump_base.glb")),
-    ("trunk_chop_ring", os.path.join(ASSETS_DIR, "trunk_chop_ring.glb")),
-    ("trunk_upper_tall", os.path.join(ASSETS_DIR, "trunk_upper_tall.glb")),
+    ("trunk_stump_base", os.path.join(ROOT, "props", "destruction", "trunk_stump_base.glb")),
+    ("trunk_chop_ring", os.path.join(ROOT, "props", "destruction", "trunk_chop_ring.glb")),
+    ("trunk_upper_tall", os.path.join(ROOT, "props", "destruction", "trunk_upper_tall.glb")),
     ("trunk_mid", os.path.join(ASSETS_DIR, "trunk_mid.glb")),
     ("trunk_top", os.path.join(ASSETS_DIR, "trunk_top.glb")),
     ("canopy_cluster", os.path.join(ASSETS_DIR, "canopy_cluster.glb")),
     ("chip_debris", os.path.join(ASSETS_DIR, "chip_debris.glb")),
-    ("wizard_sit", os.path.join(ASSETS_DIR, "wizard_sit.glb")),
-    ("beaver_01", os.path.join(ASSETS_DIR, "beaver_01.glb")),
+    ("wizard_sit", os.path.join(ROOT, "props", "characters", "wizard_sit.glb")),
+    ("beaver_01", os.path.join(ROOT, "props", "characters", "beaver_01.glb")),
     ("beaver_02", os.path.join(ROOT, "props", "characters", "beaver_02.glb")),
     ("stump_seat", os.path.join(ASSETS_DIR, "stump_seat.glb")),
     ("campfire", os.path.join(ASSETS_DIR, "campfire.glb")),

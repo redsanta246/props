@@ -22,18 +22,18 @@ CORE_STEMS = [
     "trunk_mid", "trunk_top", "canopy_cluster",
     # Бесконечный лес великанов (3)
     "giant_bg_tree_01", "giant_bg_tree_02", "forest_backdrop_wall",
-    # Эльфийская деревня и уютные детали поляны (10)
+    # Эльфийская деревня и уютные детали поляны (11)
     "elf_wrap_balcony", "elf_house_tree", "elf_watchtower_pod",
     "elf_rope_bridge", "elf_lantern_bracket", "elf_spiral_stair", "elf_arch_gate",
-    "elf_lamp_post", "elf_signpost", "firefly_jar_post",
-    # Лагерь (6)
-    "tent", "campfire", "stump_seat", "wizard_sit", "workbench", "woodpile",
-    # Магазин (6)
-    "merchant_stand", "tool_stand", "sign_board", "log_pile_sale", "coin_pile", "upgrade_pedestal",
+    "elf_lamp_post", "elf_signpost", "firefly_jar_post", "elf_shrine_acorn",
+    # Лагерь (7)
+    "tent", "campfire", "stump_seat", "wizard_sit", "workbench", "woodpile", "chopping_block_axe",
+    # Магазин (7)
+    "merchant_stand", "tool_stand", "sign_board", "log_pile_sale", "coin_pile", "upgrade_pedestal", "log_cart_loaded",
     # 3 милых бобра (3)
     "beaver_01", "beaver_02", "beaver_03",
-    # Живой подлесок, прудики, кристаллы, скамьи, тропинки и разнообразие растений (27)
-    "forest_pond_lily", "glow_crystal_cluster", "mossy_stone_bench",
+    # Живой подлесок, прудики, кристаллы, скамьи, тропинки и разнообразие растений (28)
+    "forest_pond_lily", "glow_crystal_cluster", "mossy_stone_bench", "hollow_log_mushrooms",
     "stepping_stones_01", "reeds_01", "tree_young_01", "tree_young_02",
     "boulder_mossy", "rock_outcrop_01", "rock_small_02", "rock_small_03",
     "fallen_log_mossy_01", "stump_hollow_01", "dead_branch_02", "leaves_pile_02",

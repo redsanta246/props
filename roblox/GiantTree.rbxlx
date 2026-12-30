@@ -2142,7 +2142,7 @@ function TreeService.restartForPlayer(player: Player)
 	if fallingAssembly then
 		fallingAssembly:PivotTo(CFrame.new(0, Config.treeVisual.chopYMidMeters * m2s, 0))
 	end
-	TreeService.syncVisual(data.sectorLayers, data.ringsCleared, false)
+	TreeService.syncVisual(data.sectorLayers, data.ringsCleared, false, data.sectorHp)
 
 	if onRestartReset then
 		onRestartReset(player)
@@ -5223,11 +5223,11 @@ FeedbackRemote.OnClientEvent:Connect(function(kind: string, data: any)
 		end
 
 	elseif kind == "micro_crack" then
-		-- Видимый надломчик каждые 3–5 ударов: резкий хруст, выброс щепок и ощутимый импульс камеры!
+		-- Видимый надломчик каждые 3–5 ударов: резкий хруст, веер щепок и импульс камеры!
 		local pos: Vector3 = if typeof(data.pos) == "Vector3"
 			then data.pos
 			else Vector3.new(0, 1.8 * m2s, 2.2 * m2s)
-		spawnWoodChips(pos, 5)
+		spawnWoodChips(pos, 6)
 		spawnDustBurst(pos, 2, 1.6, nil)
 		playSound(Config.sounds.crack, 0.55, true)
 		triggerCameraShake(0.09, 0.12)
@@ -5246,8 +5246,45 @@ FeedbackRemote.OnClientEvent:Connect(function(kind: string, data: any)
 		local popPos: Vector3 = if typeof(data.pos) == "Vector3"
 			then data.pos
 			else Vector3.new(0, 1.8 * m2s, 2.2 * m2s)
-		spawnWoodChips(popPos, 7)
+		spawnWoodChips(popPos, 8)
 		spawnDustBurst(popPos, 4, 2.6, nil)
+		-- Вылетающий вращающийся кусок коры/древесины (физический откол!)
+		local chunkFx = Instance.new("Part")
+		chunkFx.Name = "PoppedChunkFX"
+		chunkFx.Size = Vector3.new(1.1, 1.6, 0.65)
+		chunkFx.Color = if (tonumber(data.layer) or 1) <= 1 then Color3.fromRGB(98, 68, 44) else Color3.fromRGB(206, 168, 114)
+		chunkFx.Material = Enum.Material.Wood
+		chunkFx.Anchored = true
+		chunkFx.CanCollide = false
+		chunkFx.CastShadow = false
+		chunkFx.CFrame = CFrame.new(popPos)
+		chunkFx.Parent = Workspace
+		local flatOut = Vector3.new(popPos.X, 0, popPos.Z)
+		local outDir = if flatOut.Magnitude > 0.1 then flatOut.Unit else Vector3.new(0, 0, 1)
+		local cVel = outDir * rng:NextNumber(12, 17) + Vector3.new(rng:NextNumber(-4, 4), rng:NextNumber(7, 11), rng:NextNumber(-4, 4))
+		local cSpin = Vector3.new(rng:NextNumber(-7, 7), rng:NextNumber(-7, 7), rng:NextNumber(-7, 7))
+		task.spawn(function()
+			local t0 = os.clock()
+			local p = popPos
+			local r = CFrame.Angles(0, 0, 0)
+			while chunkFx.Parent do
+				local dt = RunService.Heartbeat:Wait()
+				local el = os.clock() - t0
+				if el >= 0.85 then break end
+				cVel += Vector3.new(0, -38 * dt, 0)
+				p += cVel * dt
+				if p.Y < 0.6 then
+					p = Vector3.new(p.X, 0.6, p.Z)
+					cVel = Vector3.new(cVel.X * 0.55, math.abs(cVel.Y) * 0.3, cVel.Z * 0.55)
+				end
+				r = r * CFrame.Angles(cSpin.X * dt, cSpin.Y * dt, cSpin.Z * dt)
+				chunkFx.CFrame = CFrame.new(p) * r
+				if el > 0.55 then
+					chunkFx.Transparency = (el - 0.55) / 0.30
+				end
+			end
+			if chunkFx.Parent then chunkFx:Destroy() end
+		end)
 		local acorns = tonumber(data.acorns) or 0
 		if acorns > 0 then
 			spawnFloatingBadge(popPos + Vector3.new(0, 1.8, 0), "+" .. Format.compact(acorns) .. " 🌰", Color3.fromRGB(255, 206, 98))

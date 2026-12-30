@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-30T12:03:16+00:00",
+  "generated": "2026-12-30T16:36:47+00:00",
   "models": [
     {
       "name": "Основание ствола",
@@ -353,8 +353,8 @@
       "category_title": "Разрушение",
       "author": "redsanta246",
       "author_title": "redsanta246",
-      "tris": 3120,
-      "size_kb": 462.3,
+      "tris": 8304,
+      "size_kb": 1040.6,
       "dims_m": [
         4.83,
         0.9,
@@ -809,6 +809,21 @@
         1.0,
         0.17,
         1.0
+      ]
+    },
+    {
+      "name": "Телега с опилками и брёвнами",
+      "file": "props/shop/log_cart_loaded.glb",
+      "category": "shop",
+      "category_title": "Магазин",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 576,
+      "size_kb": 65.3,
+      "dims_m": [
+        1.54,
+        1.37,
+        2.4
       ]
     },
     {
@@ -1532,6 +1547,21 @@
       ]
     },
     {
+      "name": "Мшистое бревно с грибами",
+      "file": "props/nature/hollow_log_mushrooms.glb",
+      "category": "nature",
+      "category_title": "Природа",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 320,
+      "size_kb": 36.8,
+      "dims_m": [
+        2.83,
+        0.8,
+        0.92
+      ]
+    },
+    {
       "name": "Куст #2",
       "file": "props/nature/bush_02.glb",
       "category": "nature",
@@ -1907,6 +1937,21 @@
       ]
     },
     {
+      "name": "Колода с топором и дровами",
+      "file": "props/camp/chopping_block_axe.glb",
+      "category": "camp",
+      "category_title": "Лагерь",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 184,
+      "size_kb": 21.6,
+      "dims_m": [
+        1.51,
+        1.26,
+        1.17
+      ]
+    },
+    {
       "name": "Круглый настил-балкон",
       "file": "props/elf/elf_platform.glb",
       "category": "elf",
@@ -2117,6 +2162,21 @@
       ]
     },
     {
+      "name": "Алтарь Золотого Жёлудя",
+      "file": "props/elf/elf_shrine_acorn.glb",
+      "category": "elf",
+      "category_title": "Эльфийские постройки",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 702,
+      "size_kb": 79.3,
+      "dims_m": [
+        1.47,
+        2.34,
+        1.44
+      ]
+    },
+    {
       "name": "Колдун (стоит)",
       "file": "props/characters/wizard_stand.glb",
       "category": "characters",
@@ -2153,12 +2213,12 @@
       "category_title": "Персонажи",
       "author": "redsanta246",
       "author_title": "redsanta246",
-      "tris": 2520,
-      "size_kb": 285.0,
+      "tris": 4786,
+      "size_kb": 537.2,
       "dims_m": [
         0.35,
         0.68,
-        0.45
+        0.46
       ]
     },
     {
@@ -2168,12 +2228,12 @@
       "category_title": "Персонажи",
       "author": "redsanta246",
       "author_title": "redsanta246",
-      "tris": 2394,
-      "size_kb": 270.9,
+      "tris": 4588,
+      "size_kb": 515.2,
       "dims_m": [
-        0.36,
+        0.35,
         0.68,
-        0.44
+        0.43
       ]
     },
     {
@@ -2183,12 +2243,12 @@
       "category_title": "Персонажи",
       "author": "redsanta246",
       "author_title": "redsanta246",
-      "tris": 2512,
-      "size_kb": 284.1,
+      "tris": 4640,
+      "size_kb": 521.0,
       "dims_m": [
-        0.36,
+        0.37,
         0.76,
-        0.49
+        0.5
       ]
     }
   ]

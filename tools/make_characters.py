@@ -105,55 +105,60 @@ WIZARD_PAL: Dict[str, ColorRGB] = {
 }
 
 BEAVER_PAL: Dict[str, ColorRGB] = {
-    # Warm chestnut-caramel plush fur
-    "fur_deep": hex_to_linear("#6A3F25"),
-    "fur_dark": hex_to_linear("#7D4C2E"),
-    "fur_main": hex_to_linear("#945E3B"),
-    "fur_mid": hex_to_linear("#A66D47"),
-    "fur_light": hex_to_linear("#B57B53"),
-    "fur_hi": hex_to_linear("#C48A62"),
-    # Cozy cream belly & puffy muzzle pads
-    "belly_hi": hex_to_linear("#F2DEC4"),
-    "belly_main": hex_to_linear("#E2C8A5"),
-    "belly_shade": hex_to_linear("#CBB08D"),
-    # Tail: #5A412C (with darker transverse grooves)
-    "tail_groove": hex_to_linear("#3D2B1C"),
-    "tail_dark": hex_to_linear("#4D3826"),
-    "tail_main": hex_to_linear("#5E4630"),
-    "tail_light": hex_to_linear("#6E543B"),
-    # Paws, rosy blush & warm pink-tan inner ears
-    "paw_dark": hex_to_linear("#543A28"),
-    "paw_main": hex_to_linear("#694A34"),
-    "ear_inner": hex_to_linear("#C48470"),
-    "blush": hex_to_linear("#E08074"),
-    # Eye highlights & glossy dark iris
+    # Soft, warm honey-caramel plush fur (no muddy dark shadows!)
+    "fur_deep": hex_to_linear("#8E5B36"),
+    "fur_dark": hex_to_linear("#A36B42"),
+    "fur_main": hex_to_linear("#BA7D4F"),
+    "fur_mid": hex_to_linear("#CA8E5E"),
+    "fur_light": hex_to_linear("#D89F6E"),
+    "fur_hi": hex_to_linear("#E5B282"),
+    # Soft vanilla-cream belly & plush face mask
+    "belly_hi": hex_to_linear("#FFF6E4"),
+    "belly_main": hex_to_linear("#F9E7C8"),
+    "belly_shade": hex_to_linear("#F0D5B2"),
+    # Warm mocha paddle tail (gentle waffle grooves)
+    "tail_groove": hex_to_linear("#664730"),
+    "tail_dark": hex_to_linear("#7A573C"),
+    "tail_main": hex_to_linear("#8E6749"),
+    "tail_light": hex_to_linear("#A37958"),
+    # Warm caramel paws, sweet peach-pink blush & soft pink inner ears
+    "paw_dark": hex_to_linear("#82573A"),
+    "paw_main": hex_to_linear("#9A6B49"),
+    "ear_inner": hex_to_linear("#F2ABA3"),
+    "blush": hex_to_linear("#F49D94"),
+    # Expressive soulful eyes (warm dark espresso + amber glow + crisp white glints)
     "sclera_hi": hex_to_linear("#FCF9F0"),
     "sclera_main": hex_to_linear("#F5F0E4"),
     "sclera_shade": hex_to_linear("#E3DDD0"),
+    "eye_amber": hex_to_linear("#8B5A32"),
     "eye_glint": hex_to_linear("#FFFFFF"),
-    # Goofy cream-white buck teeth
-    "tooth_hi": hex_to_linear("#FFFDF7"),
-    "tooth_main": hex_to_linear("#F7F1E1"),
-    "tooth_shade": hex_to_linear("#E3DBC6"),
-    # Glossy dark eyes, nose & brows
-    "dark_feature": hex_to_linear("#211812"),
-    "dark_deep": hex_to_linear("#16100B"),
-    "dark_hi": hex_to_linear("#3A2B20"),
-    "brow_col": hex_to_linear("#5A3620"),
-    # Wood chip in teeth
-    "chip_hi": hex_to_linear("#DEC293"),
-    "chip_main": hex_to_linear("#CCA975"),
-    "chip_shade": hex_to_linear("#B38E5B"),
-    # Cute accessories: red bandana (beaver_01), leaf sprout (beaver_02), mini hard-hat (beaver_03)
-    "scarf_hi": hex_to_linear("#DF4A3B"),
-    "scarf_main": hex_to_linear("#C6362A"),
-    "scarf_dark": hex_to_linear("#96241B"),
-    "leaf_hi": hex_to_linear("#78C868"),
-    "leaf_main": hex_to_linear("#5AA84B"),
-    "leaf_stem": hex_to_linear("#437A34"),
-    "helmet_hi": hex_to_linear("#FAE05C"),
-    "helmet_main": hex_to_linear("#EBB92A"),
-    "helmet_shade": hex_to_linear("#C49218"),
+    # Cute neat cream-white buck teeth
+    "tooth_hi": hex_to_linear("#FFFFFF"),
+    "tooth_main": hex_to_linear("#FAF4E6"),
+    "tooth_shade": hex_to_linear("#EAE0CC"),
+    # Glossy warm cocoa eyes & button nose (never harsh jet-black!)
+    "dark_feature": hex_to_linear("#2B1C14"),
+    "dark_deep": hex_to_linear("#20140E"),
+    "dark_hi": hex_to_linear("#5B3C2B"),
+    "nose_col": hex_to_linear("#4D2F22"),
+    "brow_col": hex_to_linear("#A36B42"),
+    # Fresh wood chip held in paw
+    "chip_hi": hex_to_linear("#E8CFA0"),
+    "chip_main": hex_to_linear("#D6B580"),
+    "chip_shade": hex_to_linear("#BC9760"),
+    # Cozy accessories: forest-red scarf (beaver_01), acorn cap (beaver_02), honey builder cap (beaver_03)
+    "scarf_hi": hex_to_linear("#E85D4E"),
+    "scarf_main": hex_to_linear("#D14539"),
+    "scarf_dark": hex_to_linear("#A63128"),
+    "acorn_cap_hi": hex_to_linear("#9C6B42"),
+    "acorn_cap": hex_to_linear("#7E5332"),
+    "acorn_cap_dark": hex_to_linear("#633F24"),
+    "leaf_hi": hex_to_linear("#7ED46C"),
+    "leaf_main": hex_to_linear("#5BB24C"),
+    "leaf_stem": hex_to_linear("#458238"),
+    "helmet_hi": hex_to_linear("#FFE66E"),
+    "helmet_main": hex_to_linear("#F2C234"),
+    "helmet_shade": hex_to_linear("#CC9B1E"),
 }
 
 
@@ -2978,98 +2983,91 @@ def _build_cute_beaver_v3(
     ft: FeatureTracker,
     variant: str = "beaver_01",
 ) -> None:
-    """Build adorable, funny pear-shaped chibi-woodland beaver (v3) facing -Z with flat paddle tail in +Z.
+    """Build genuinely adorable plush chibi-beaver (v4) facing -Z with flat paddle tail in +Z.
 
-    Designed to avoid the "inflated balloon" look:
-      - Cozy pear-shaped body (narrower shoulders, plump lower hips, warm cream oval belly)
-      - Soft squished-mochi head with chubby lower cheeks, puffy cream peanut muzzle pads,
-        glossy dark cartoon eyes with double white sparkles (NO creepy staring white saucers!),
-        rosy blush dots, expressive playful brows, boopable shiny button nose, and goofy buck teeth
-      - 5 strictly watertight animatable nodes with anatomical pivots:
-        `beaver_body`, `beaver_head`, `beaver_arm_l`, `beaver_arm_r`, `beaver_tail`
-      - Distinct comic accessories:
-        * beaver_01: red lumberjack bandana + messy head fur tuft + slightly uneven goofy buck teeth
-        * beaver_02: extra-chubby tilted head + adorable green two-leaf forest sprout on crown
-        * beaver_03: jaunty miniature yellow lumberjack hard-hat + fresh wood chip clamped in teeth
+    Redesigned to look warm, huggable, and cute (never scary or uncanny):
+      - Bright, cozy honey-caramel plush fur + smooth vanilla-cream belly & soft cheek mask
+      - Higher-density smooth rounded mochi head (20×14) with NO angry dark eyebrows
+      - Soulful wide-set glossy espresso eyes with warm amber lower iris glow + double white sparkles
+      - Unified soft rounded cream muzzle + boopable cocoa button nose + two neat rounded buck teeth
+      - Cute cozy accessories: snug scarf w/ hanging tail (v1), Acorn Cap beret w/ sprout (v2),
+        honey-yellow builder cap + wood chip held in paw (v3)
+      - 5 strictly watertight animatable nodes: beaver_body, beaver_head, beaver_arm_l, beaver_arm_r, beaver_tail
     """
     P = BEAVER_PAL
     if variant == "beaver_02":
-        P = _shifted_palette(BEAVER_PAL, BEAVER_FUR_KEYS, +5.0)
+        P = _shifted_palette(BEAVER_PAL, BEAVER_FUR_KEYS, +4.0)
     elif variant == "beaver_03":
-        P = _shifted_palette(BEAVER_PAL, BEAVER_FUR_KEYS, -6.0)
+        P = _shifted_palette(BEAVER_PAL, BEAVER_FUR_KEYS, -5.0)
 
     is_v1 = (variant == "beaver_01")
     is_v2 = (variant == "beaver_02")
     is_v3 = (variant == "beaver_03")
 
     def fur_shade(nx: float, ny: float, nz: float, iv: int, iu: int) -> ColorRGB:
-        if ny > 0.58:
-            return P["fur_mid"]
-        if ny < -0.52:
+        if ny > 0.55:
+            return P["fur_light"]
+        if ny < -0.58:
             return P["fur_dark"]
-        if nz < -0.35 and ny > -0.1:
-            return P["fur_light"] if (iu % 3 == 0) else P["fur_main"]
+        if nz < -0.35 and ny > -0.15:
+            return P["fur_mid"]
         return P["fur_main"]
 
-    # --- 1) BODY: cozy pear/acorn torso (narrower shoulders, plump hips — NOT a round balloon!) ---
+    # --- 1) BODY: cozy plump plush pear torso ---
     s_body = len(m.positions)
-    body_c: Vec3 = (0.0, 0.228, 0.010)
-    body_rx = 0.146 if is_v2 else (0.128 if is_v3 else 0.136)
-    body_ry = 0.168 if is_v3 else 0.162
-    body_rz = 0.136 if is_v2 else (0.124 if is_v3 else 0.128)
+    body_c: Vec3 = (0.0, 0.218, 0.008)
+    body_rx = 0.144 if is_v2 else (0.132 if is_v3 else 0.138)
+    body_ry = 0.160 if is_v3 else 0.154
+    body_rz = 0.134 if is_v2 else (0.126 if is_v3 else 0.130)
 
     def body_deform(x: float, y: float, z: float) -> Vec3:
         ny = y / body_ry
-        # Taper shoulders gently inward, widen cozy lower tummy/hips
-        taper = 1.0 - 0.20 * max(0.0, ny) + 0.11 * max(0.0, -ny)
-        # Cozy belly curve forward in -Z
-        belly_fwd = -0.018 * math.exp(-((ny + 0.25) / 0.55) ** 2) if z < 0.0 else 0.0
-        # Soft flat bottom above feet
-        yy = max(-body_ry * 0.92, y)
+        taper = 1.0 - 0.22 * max(0.0, ny) + 0.10 * max(0.0, -ny)
+        belly_fwd = -0.016 * math.exp(-((ny + 0.22) / 0.55) ** 2) if z < 0.0 else 0.0
+        yy = max(-body_ry * 0.90, y)
         return (x * taper, yy, z * taper + belly_fwd)
 
     add_ellipsoid(
         m,
         center=body_c,
         radii=(body_rx, body_ry, body_rz),
-        seg_u=14,
-        seg_v=10,
+        seg_u=18,
+        seg_v=12,
         color=fur_shade,
         deform=body_deform,
     )
     ft.mark(m, "body", s_body)
 
-    # Cozy cream oval belly patch hugging the pear torso cleanly
+    # Big soft cream plush tummy oval
     s_belly = len(m.positions)
     add_ellipsoid(
         m,
-        center=(0.0, 0.205, -0.088),
-        radii=(body_rx * 0.64, body_ry * 0.68, 0.058),
-        seg_u=10,
-        seg_v=7,
+        center=(0.0, 0.200, -0.094),
+        radii=(body_rx * 0.68, body_ry * 0.72, 0.062),
+        seg_u=14,
+        seg_v=9,
         color=lambda nx, ny, nz, iv, iu: (
-            P["belly_hi"] if (nz < -0.45 and ny > -0.1) else (P["belly_shade"] if ny < -0.5 else P["belly_main"])
+            P["belly_hi"] if (nz < -0.45 and ny > -0.15) else (P["belly_shade"] if ny < -0.55 else P["belly_main"])
         ),
-        rx=-0.08,
+        rx=-0.06,
     )
     ft.mark(m, "belly", s_belly)
 
-    # Cute red lumberjack bandana around neck for beaver_01 (part of body)
+    # Snug knitted scarf tucked cleanly around neck for beaver_01 (NO floating collar ring!)
     if is_v1:
-        # Neck collar ring (ellipsoidal torus-like scarf band)
         collar_pts: List[Vec3] = []
         collar_rads: List[Tuple[float, float]] = []
-        for k in range(13):
-            ang = (2.0 * math.pi * k) / 12.0
-            rx_c = 0.102
-            rz_c = 0.098
-            collar_pts.append((rx_c * math.cos(ang), 0.358 - 0.012 * max(0.0, -math.sin(ang)), 0.002 + rz_c * math.sin(ang)))
+        for k in range(17):
+            ang = (2.0 * math.pi * k) / 16.0
+            rx_c = 0.094
+            rz_c = 0.090
+            collar_pts.append((rx_c * math.cos(ang), 0.348 - 0.010 * max(0.0, -math.sin(ang)), 0.002 + rz_c * math.sin(ang)))
             collar_rads.append((0.022, 0.020))
         add_curved_tube(
             m,
             collar_pts,
             collar_rads,
-            segments=6,
+            segments=8,
             band_colors=[P["scarf_main"], P["scarf_hi"]],
             cap_start=True,
             cap_end=True,
@@ -3077,75 +3075,76 @@ def _build_cute_beaver_v3(
             cap_end_color=P["scarf_dark"],
             up_hint=(0.0, 1.0, 0.0),
         )
-        # Cute front triangular bandana bib hanging on chest (-Z)
-        add_tapered_box(
+        # Cute knotted scarf tail resting softly on chest (-Z)
+        tail_pts = [
+            (0.032, 0.342, -0.092),
+            (0.044, 0.296, -0.118),
+            (0.052, 0.252, -0.128),
+        ]
+        add_curved_tube(
             m,
-            center=(0.0, 0.315, -0.122),
-            size_bot=(0.032, 0.018),
-            size_top=(0.118, 0.024),
-            height=0.078,
-            color=P["scarf_main"],
-            top_color=P["scarf_hi"],
-            bot_color=P["scarf_dark"],
-            rx=-0.22,
+            tail_pts,
+            [(0.024, 0.014), (0.028, 0.012), (0.030, 0.010)],
+            segments=7,
+            band_colors=[P["scarf_hi"], P["scarf_main"]],
+            cap_start=True,
+            cap_end=True,
+            cap_start_color=P["scarf_dark"],
+            cap_end_color=P["scarf_dark"],
+            up_hint=(0.0, 0.0, -1.0),
         )
 
-    # --- 2) HIND FEET: cute stubby haunches + flat webbed 3-toe feet grounded at Y = 0 ---
+    # --- 2) HIND FEET: soft chubby teddy-bear feet grounded at Y = 0 ---
     s_hfeet = len(m.positions)
     for sx in (-1.0, 1.0):
-        # Cozy haunch
         add_ellipsoid(
             m,
-            center=(sx * 0.088, 0.082, 0.002),
-            radii=(0.046, 0.056, 0.048),
-            seg_u=8,
-            seg_v=5,
-            color=lambda nx, ny, nz, iv, iu: P["fur_deep"] if ny < -0.35 else P["fur_dark"],
+            center=(sx * 0.086, 0.080, 0.002),
+            radii=(0.048, 0.054, 0.050),
+            seg_u=10,
+            seg_v=6,
+            color=lambda nx, ny, nz, iv, iu: P["fur_dark"] if ny < -0.35 else P["fur_main"],
             rz=-sx * 0.14,
         )
-        # Flat waddling webbed foot resting solidly on y = 0.000
-        foot_ry = -sx * 0.30
-        foot_c: Vec3 = (sx * 0.095, 0.026, -0.026)
+        foot_ry = -sx * 0.26
+        foot_c: Vec3 = (sx * 0.092, 0.025, -0.024)
         add_ellipsoid(
             m,
             center=foot_c,
-            radii=(0.042, 0.026, 0.052),
-            seg_u=8,
-            seg_v=4,
-            color=lambda nx, ny, nz, iv, iu: P["paw_dark"] if ny < -0.25 else P["paw_main"],
+            radii=(0.044, 0.025, 0.052),
+            seg_u=10,
+            seg_v=6,
+            color=lambda nx, ny, nz, iv, iu: P["paw_dark"] if ny < -0.3 else P["paw_main"],
             ry=foot_ry,
-            deform=lambda x, y, z: (x, max(-0.026, y), z),
+            deform=lambda x, y, z: (x, max(-0.025, y), z),
         )
-        # 3 adorable tiny toe bumps at front of each foot
-        for ti, toff in enumerate((-0.022, 0.0, 0.022)):
-            tc = _xform_local((toff, -0.006, -0.046), foot_c, ry=foot_ry)
+        for toff in (-0.018, 0.0, 0.018):
+            tc = _xform_local((toff, -0.006, -0.044), foot_c, ry=foot_ry)
             add_ellipsoid(
                 m,
                 center=tc,
-                radii=(0.013, 0.014, 0.016),
-                seg_u=6,
-                seg_v=3,
-                color=P["paw_dark"],
+                radii=(0.013, 0.013, 0.015),
+                seg_u=7,
+                seg_v=4,
+                color=P["paw_main"],
                 ry=foot_ry,
-                deform=lambda x, y, z: (x, max(-0.014, y), z),
+                deform=lambda x, y, z: (x, max(-0.013, y), z),
             )
     ft.mark(m, "hind_feet", s_hfeet)
 
-    # --- 3) HEAD ASSEMBLY: squished-mochi head with chubby cheeks, cream muzzle pads, cute eyes ---
-    head_rx = 0.172 if is_v2 else (0.156 if is_v3 else 0.164)
-    head_ry = 0.132 if is_v2 else (0.136 if is_v3 else 0.134)
-    head_rz = 0.146 if is_v2 else (0.140 if is_v3 else 0.144)
-    head_c: Vec3 = (0.0, 0.495 if not is_v3 else 0.505, -0.006)
-    neck_pivot: Vec3 = (0.0, head_c[1] - head_ry * 0.88, head_c[2])
+    # --- 3) HEAD ASSEMBLY: smooth plush mochi head with sweet kawaii proportions ---
+    head_rx = 0.172 if is_v2 else (0.160 if is_v3 else 0.166)
+    head_ry = 0.142 if is_v2 else (0.144 if is_v3 else 0.142)
+    head_rz = 0.148 if is_v2 else (0.144 if is_v3 else 0.146)
+    head_c: Vec3 = (0.0, 0.486 if not is_v3 else 0.494, -0.006)
+    neck_pivot: Vec3 = (0.0, head_c[1] - head_ry * 0.85, head_c[2])
 
     def head_deform(x: float, y: float, z: float) -> Vec3:
         ny = y / head_ry
         nx = x / head_rx
-        # Narrow top of head slightly + puff out adorable lower hamster cheeks!
-        top_taper = 1.0 - 0.11 * max(0.0, ny)
-        cheek_puff = (0.15 if is_v2 else 0.11) * math.exp(-((ny + 0.34) / 0.44) ** 2) * (0.45 + 0.55 * abs(nx))
-        # Subtle brow taper
-        return (x * (top_taper + cheek_puff), y, z * (top_taper + 0.05 * max(0.0, -ny)))
+        top_taper = 1.0 - 0.08 * max(0.0, ny)
+        cheek_puff = (0.12 if is_v2 else 0.09) * math.exp(-((ny + 0.30) / 0.48) ** 2) * (0.4 + 0.6 * abs(nx))
+        return (x * (top_taper + cheek_puff), y, z * (top_taper + 0.04 * max(0.0, -ny)))
 
     s_head_group = len(m.positions)
     s_head = len(m.positions)
@@ -3153,132 +3152,126 @@ def _build_cute_beaver_v3(
         m,
         center=head_c,
         radii=(head_rx, head_ry, head_rz),
-        seg_u=16,
-        seg_v=11,
+        seg_u=20,
+        seg_v=14,
         color=fur_shade,
         deform=head_deform,
     )
     ft.mark(m, "head", s_head)
 
-    # 3a) Cute cup-shaped round ears perched outward with warm pink-tan inner hollow
+    # 3a) Cute round teddy-bear ears with soft pink inner cushions
     s_ears = len(m.positions)
-    ear_scale = 1.12 if is_v3 else (1.05 if is_v2 else 1.00)
+    ear_scale = 1.08 if is_v2 else 1.02
     for sx in (-1.0, 1.0):
         ex = sx * (head_rx * 0.72)
         ey = head_c[1] + head_ry * 0.76
-        ez = head_c[2] + 0.012
+        ez = head_c[2] + 0.010
         add_ellipsoid(
             m,
             center=(ex, ey, ez),
-            radii=(0.036 * ear_scale, 0.038 * ear_scale, 0.022 * ear_scale),
-            seg_u=8,
-            seg_v=4,
-            color=lambda nx, ny, nz, iv, iu: P["ear_inner"] if nz < -0.25 else P["fur_dark"],
-            ry=-sx * 0.28,
-            rz=-sx * 0.42,
+            radii=(0.042 * ear_scale, 0.042 * ear_scale, 0.024 * ear_scale),
+            seg_u=12,
+            seg_v=7,
+            color=lambda nx, ny, nz, iv, iu: P["ear_inner"] if nz < -0.32 else P["fur_mid"],
+            ry=-sx * 0.24,
+            rz=-sx * 0.36,
         )
     ft.mark(m, "ears", s_ears)
 
-    # 3b) Two puffy cream peanut muzzle pads under the nose — instant cuteness!
+    # 3b) Soft plush cream lower muzzle (unified smooth pillow + gentle smile cheeks, zero harsh gaps!)
     s_muzzle = len(m.positions)
+    # Unified rounded cream snout cushion
+    add_ellipsoid(
+        m,
+        center=(0.0, head_c[1] - 0.042, head_c[2] - head_rz * 0.86),
+        radii=(0.072, 0.042, 0.040),
+        seg_u=14,
+        seg_v=9,
+        color=lambda nx, ny, nz, iv, iu: P["belly_hi"] if nz < -0.3 else P["belly_main"],
+    )
+    # Soft side whisker-cheek puffs blending into muzzle
     for sx in (-1.0, 1.0):
         add_ellipsoid(
             m,
-            center=(sx * 0.038, head_c[1] - 0.044, head_c[2] - head_rz * 0.90),
-            radii=(0.045, 0.032, 0.034),
-            seg_u=9,
-            seg_v=5,
-            color=lambda nx, ny, nz, iv, iu: P["belly_hi"] if nz < -0.3 else P["belly_main"],
-            ry=-sx * 0.16,
-            rz=sx * 0.08,
+            center=(sx * 0.036, head_c[1] - 0.048, head_c[2] - head_rz * 0.96),
+            radii=(0.036, 0.026, 0.026),
+            seg_u=10,
+            seg_v=6,
+            color=P["belly_hi"],
+            ry=-sx * 0.14,
         )
-    # Cute little chin puff beneath the teeth
+    # Soft rounded chin tuck right behind teeth
     add_ellipsoid(
         m,
-        center=(0.0, head_c[1] - 0.086, head_c[2] - head_rz * 0.74),
-        radii=(0.042, 0.022, 0.028),
-        seg_u=8,
-        seg_v=4,
-        color=P["belly_shade"],
+        center=(0.0, head_c[1] - 0.080, head_c[2] - head_rz * 0.82),
+        radii=(0.040, 0.020, 0.026),
+        seg_u=10,
+        seg_v=5,
+        color=P["belly_main"],
     )
     ft.mark(m, "muzzle", s_muzzle)
 
-    # 3c) Adorable boopable shiny button nose + specular dot
+    # 3c) Tiny boopable rounded cocoa button nose + cute white shine dot
     s_nose = len(m.positions)
-    nose_c: Vec3 = (0.0, head_c[1] - 0.015, head_c[2] - head_rz * 1.06)
-    _add_triangular_nose(
-        m,
-        center=nose_c,
-        width=0.042,
-        height=0.032,
-        depth=0.024,
-    )
-    # Tiny glossy highlight on nose bridge
+    nose_c: Vec3 = (0.0, head_c[1] - 0.022, head_c[2] - head_rz * 1.09)
     add_ellipsoid(
         m,
-        center=(0.008, nose_c[1] + 0.007, nose_c[2] - 0.012),
-        radii=(0.006, 0.004, 0.004),
+        center=nose_c,
+        radii=(0.024, 0.017, 0.016),
+        seg_u=12,
+        seg_v=7,
+        color=P["nose_col"],
+        deform=lambda x, y, z: (x * (1.0 + 0.16 * max(0.0, y / 0.017)), y, z),
+    )
+    add_ellipsoid(
+        m,
+        center=(0.007, nose_c[1] + 0.006, nose_c[2] - 0.012),
+        radii=(0.006, 0.004, 0.0035),
         seg_u=6,
-        seg_v=3,
-        color=P["dark_hi"],
+        seg_v=4,
+        color=P["eye_glint"],
     )
     ft.mark(m, "nose", s_nose)
 
-    # 3d) Goofy funny oversized buck teeth poking out from under the cream muzzle pads!
+    # 3d) Two neat, rounded, adorable cream buck teeth tucked cleanly below the muzzle!
     s_teeth = len(m.positions)
     for idx_t, sx in enumerate((-1.0, 1.0)):
         s_one_t = len(m.positions)
-        # Slightly uneven / splayed comical buck teeth!
-        t_h = 0.056 if (idx_t == 0 or is_v3) else 0.050
-        t_w = 0.034
-        t_d = 0.018
-        tx = sx * 0.021
-        ty = head_c[1] - 0.072 - (0.003 if idx_t == 0 else 0.0)
-        tz = head_c[2] - head_rz * 0.99
-        add_tapered_box(
+        tx = sx * 0.0155
+        ty = head_c[1] - 0.072
+        tz = head_c[2] - head_rz * 1.01
+        add_ellipsoid(
             m,
             center=(tx, ty, tz),
-            size_bot=(t_w * 0.92, t_d * 0.78),
-            size_top=(t_w, t_d),
-            height=t_h,
-            color=P["tooth_main"],
-            top_color=P["tooth_shade"],
-            bot_color=P["tooth_hi"],
-            rx=-0.12,
-            rz=-sx * 0.06,
+            radii=(0.0145, 0.024, 0.010),
+            seg_u=10,
+            seg_v=6,
+            color=lambda nx, ny, nz, iv, iu: P["tooth_hi"] if nz < -0.2 else P["tooth_main"],
+            rx=-0.08,
+            deform=lambda x, y, z: (x * (1.0 - 0.08 * max(0.0, -y / 0.024)), max(-0.022, y), z),
         )
         ft.mark(m, f"tooth_{idx_t}", s_one_t)
     ft.mark(m, "teeth", s_teeth)
 
-    # Wood chip clamped proudly in beaver_03's teeth!
-    if is_v3:
-        _add_wood_chip(
-            m,
-            center=(0.012, head_c[1] - 0.088, head_c[2] - head_rz * 1.08),
-            rx=0.10,
-            ry=0.18,
-            rz=-0.16,
-        )
-
-    # 3e) Big glossy dark-espresso cute cartoon eyes + double white catchlight sparkles (NO creepy saucers!)
+    # 3e) Adorable big soulful kawaii eyes (wide-set, warm amber bottom glow + double sparkles, NO dark brows!)
     s_eyes_all = len(m.positions)
     s_pupils = len(m.positions)
     for idx_e, sx in enumerate((-1.0, 1.0)):
         s_one_e = len(m.positions)
-        ex = sx * (head_rx * 0.42)
-        ey = head_c[1] + 0.022
-        ez = head_c[2] - head_rz * 0.89
+        ex = sx * (head_rx * 0.41)
+        ey = head_c[1] + 0.012  # Slightly lower baby-schema placement = instant adorableness!
+        ez = head_c[2] - head_rz * 0.90
         e_ry = -sx * 0.34
-        e_rx = 0.12
+        e_rx = 0.08
         eye_c: Vec3 = (ex, ey, ez)
-        # Big shiny vertical-oval dark eye
+        # Glossy warm-espresso oval eye with warm amber bottom crescent reflection!
         add_ellipsoid(
             m,
             center=eye_c,
-            radii=(0.027, 0.034, 0.016),
-            seg_u=10,
-            seg_v=6,
-            color=P["dark_feature"],
+            radii=(0.029, 0.035, 0.017),
+            seg_u=14,
+            seg_v=9,
+            color=lambda nx, ny, nz, iv, iu: P["eye_amber"] if (ny < -0.35 and nz < -0.25) else P["dark_feature"],
             rx=e_rx,
             ry=e_ry,
         )
@@ -3286,25 +3279,25 @@ def _build_cute_beaver_v3(
 
         # Primary big bright white upper-left sparkle catchlight
         s_g1 = len(m.positions)
-        g1_c = _xform_local((+0.009, +0.011, -0.0135), eye_c, rx=e_rx, ry=e_ry)
+        g1_c = _xform_local((+0.010, +0.012, -0.0145), eye_c, rx=e_rx, ry=e_ry)
         add_ellipsoid(
             m,
             center=g1_c,
-            radii=(0.0095, 0.0105, 0.0045),
-            seg_u=6,
-            seg_v=4,
+            radii=(0.0105, 0.0115, 0.0045),
+            seg_u=8,
+            seg_v=5,
             color=P["eye_glint"],
             rx=e_rx,
             ry=e_ry,
         )
         # Secondary tiny lower-right twinkle dot
-        g2_c = _xform_local((-0.008, -0.010, -0.0130), eye_c, rx=e_rx, ry=e_ry)
+        g2_c = _xform_local((-0.009, -0.011, -0.0140), eye_c, rx=e_rx, ry=e_ry)
         add_ellipsoid(
             m,
             center=g2_c,
-            radii=(0.0045, 0.0045, 0.0032),
-            seg_u=5,
-            seg_v=3,
+            radii=(0.0050, 0.0050, 0.0032),
+            seg_u=6,
+            seg_v=4,
             color=P["eye_glint"],
             rx=e_rx,
             ry=e_ry,
@@ -3312,162 +3305,159 @@ def _build_cute_beaver_v3(
         ft.mark(m, f"glint_{idx_e}", s_g1)
         ft.mark(m, "glint", s_g1)
 
-        # Cute rosy blush oval on chubby cheek right under outer eye corner!
-        blush_c: Vec3 = (sx * (head_rx * 0.66), head_c[1] - 0.028, head_c[2] - head_rz * 0.72)
+        # Soft rosy peach blush ovals right under outer eye corners
+        blush_c: Vec3 = (sx * (head_rx * 0.64), head_c[1] - 0.032, head_c[2] - head_rz * 0.74)
         add_ellipsoid(
             m,
             center=blush_c,
-            radii=(0.025, 0.015, 0.010),
-            seg_u=7,
-            seg_v=4,
+            radii=(0.028, 0.016, 0.010),
+            seg_u=10,
+            seg_v=5,
             color=P["blush"],
-            ry=-sx * 0.58,
-        )
-
-        # Tiny playful raised eyebrow above each eye (happy friendly cheerful curve!)
-        brow_tilt = -sx * 0.20 if is_v2 else -sx * 0.14
-        brow_c: Vec3 = (sx * (head_rx * 0.40), head_c[1] + 0.068, head_c[2] - head_rz * 0.80)
-        add_ellipsoid(
-            m,
-            center=brow_c,
-            radii=(0.022, 0.008, 0.008),
-            seg_u=6,
-            seg_v=3,
-            color=P["brow_col"],
-            ry=-sx * 0.30,
-            rz=brow_tilt,
+            ry=-sx * 0.56,
         )
     ft.mark(m, "pupil", s_pupils)
     ft.mark(m, "eyes", s_eyes_all)
 
-    # 3f) Funny crown details per variant!
+    # 3f) Cute crown details per variant
     if is_v1:
-        # Messy cheerful tuft of 2 tiny fur spikes on top of head
-        for ti, (tx, tz, ang_z, h_t) in enumerate(((-0.014, -0.010, +0.26, 0.052), (+0.016, 0.006, -0.34, 0.044))):
+        # Soft curled fluffy forelock hair tuft on top of head
+        for ti, (tx, tz, ang_z, rx_t, ry_t) in enumerate((
+            (-0.012, -0.018, +0.28, 0.024, 0.034),
+            (+0.014, -0.002, -0.32, 0.020, 0.028),
+            (0.000, -0.032, +0.08, 0.018, 0.024),
+        )):
             add_ellipsoid(
                 m,
-                center=(tx, head_c[1] + head_ry + h_t * 0.32, head_c[2] + tz),
-                radii=(0.016, h_t * 0.60, 0.014),
-                seg_u=6,
-                seg_v=4,
-                color=P["fur_light"] if ti == 0 else P["fur_mid"],
+                center=(tx, head_c[1] + head_ry + ry_t * 0.42, head_c[2] + tz),
+                radii=(rx_t, ry_t, 0.018),
+                seg_u=8,
+                seg_v=5,
+                color=P["fur_hi"] if ti == 0 else P["fur_light"],
                 rz=ang_z,
-                rx=-0.15,
+                rx=-0.22,
             )
     elif is_v2:
-        # Adorable tiny green two-leaf sprout growing on crown!
+        # Adorable Acorn Cap beret hat (ties into Acorn currency!) + tiny fresh leaf sprout!
+        cap_c: Vec3 = (0.0, head_c[1] + head_ry * 0.86, head_c[2] + 0.004)
+        add_ellipsoid(
+            m,
+            center=cap_c,
+            radii=(0.132, 0.068, 0.126),
+            seg_u=16,
+            seg_v=8,
+            color=lambda nx, ny, nz, iv, iu: (
+                P["acorn_cap_dark"] if ((iv + iu) % 2 == 0 and ny > -0.1)
+                else (P["acorn_cap_hi"] if ny > 0.5 else P["acorn_cap"])
+            ),
+            rz=0.10,
+            deform=lambda x, y, z: (x, max(-0.012, y), z),
+        )
+        # Cute little acorn stem + single sprout leaf on top of cap
         stem_pts = [
-            (0.0, head_c[1] + head_ry - 0.008, head_c[2]),
-            (0.006, head_c[1] + head_ry + 0.036, head_c[2] - 0.005),
-            (0.010, head_c[1] + head_ry + 0.068, head_c[2] - 0.008),
+            _xform_local((0.0, 0.056, 0.0), cap_c, rz=0.10),
+            _xform_local((0.008, 0.095, -0.005), cap_c, rz=0.10),
+            _xform_local((0.018, 0.118, -0.010), cap_c, rz=0.10),
         ]
         add_curved_tube(
             m,
             stem_pts,
-            [(0.008, 0.008), (0.007, 0.007), (0.005, 0.005)],
-            segments=5,
-            band_colors=[P["leaf_stem"], P["leaf_main"]],
+            [(0.012, 0.012), (0.009, 0.009), (0.007, 0.007)],
+            segments=6,
+            band_colors=[P["acorn_cap_dark"], P["acorn_cap"]],
             cap_start=True,
             cap_end=True,
-            cap_start_color=P["leaf_stem"],
-            cap_end_color=P["leaf_main"],
+            cap_start_color=P["acorn_cap_dark"],
+            cap_end_color=P["acorn_cap_hi"],
         )
-        for sx, ly, lrz in ((-1.0, 0.064, +0.58), (+1.0, 0.072, -0.52)):
-            add_ellipsoid(
-                m,
-                center=(0.010 + sx * 0.034, head_c[1] + head_ry + ly, head_c[2] - 0.008),
-                radii=(0.036, 0.010, 0.020),
-                seg_u=7,
-                seg_v=4,
-                color=lambda nx, ny, nz, iv, iu: P["leaf_hi"] if ny > 0.2 else P["leaf_main"],
-                rz=lrz,
-                ry=sx * 0.22,
-            )
+        add_ellipsoid(
+            m,
+            center=_xform_local((0.044, 0.106, -0.012), cap_c, rz=0.10),
+            radii=(0.036, 0.010, 0.020),
+            seg_u=8,
+            seg_v=4,
+            color=lambda nx, ny, nz, iv, iu: P["leaf_hi"] if ny > 0.1 else P["leaf_main"],
+            rz=-0.35,
+            ry=0.25,
+        )
     elif is_v3:
-        # Hilarious miniature yellow lumberjack hard-hat tilted jauntily on crown!
-        hat_c: Vec3 = (0.014, head_c[1] + head_ry * 0.88, head_c[2] - 0.004)
-        # Dome
+        # Cozy rounded honey-yellow builder cap
+        hat_c: Vec3 = (0.010, head_c[1] + head_ry * 0.88, head_c[2] - 0.004)
         add_ellipsoid(
             m,
             center=hat_c,
-            radii=(0.118, 0.074, 0.114),
-            seg_u=12,
-            seg_v=6,
+            radii=(0.122, 0.072, 0.118),
+            seg_u=16,
+            seg_v=8,
             color=lambda nx, ny, nz, iv, iu: P["helmet_hi"] if ny > 0.5 else (P["helmet_shade"] if ny < -0.2 else P["helmet_main"]),
-            rz=-0.16,
-            rx=0.06,
-            deform=lambda x, y, z: (x, max(-0.015, y), z),
+            rz=-0.12,
+            rx=0.05,
+            deform=lambda x, y, z: (x, max(-0.014, y), z),
         )
-        # Front visor brim
-        brim_c = _xform_local((0.0, -0.008, -0.048), hat_c, rx=0.06, rz=-0.16)
+        brim_c = _xform_local((0.0, -0.006, -0.046), hat_c, rx=0.05, rz=-0.12)
         add_ellipsoid(
             m,
             center=brim_c,
-            radii=(0.122, 0.013, 0.095),
-            seg_u=10,
-            seg_v=4,
+            radii=(0.124, 0.014, 0.092),
+            seg_u=12,
+            seg_v=5,
             color=P["helmet_shade"],
-            rx=0.06,
-            rz=-0.16,
-        )
-        # Top center hard-hat ridge
-        ridge_c = _xform_local((0.0, 0.058, 0.0), hat_c, rx=0.06, rz=-0.16)
-        add_tapered_box(
-            m,
-            center=ridge_c,
-            size_bot=(0.032, 0.128),
-            size_top=(0.022, 0.106),
-            height=0.028,
-            color=P["helmet_hi"],
-            top_color=P["helmet_hi"],
-            bot_color=P["helmet_main"],
-            rx=0.06,
-            rz=-0.16,
+            rx=0.05,
+            rz=-0.12,
         )
 
-    # Playful head tilt per variant
+    # Gentle playful head tilt
     if is_v2:
-        _rotate_mesh_range(m, s_head_group, pivot=neck_pivot, rx=-0.05, ry=0.10, rz=0.14)
+        _rotate_mesh_range(m, s_head_group, pivot=neck_pivot, rx=-0.04, ry=0.08, rz=0.11)
     elif is_v3:
-        _rotate_mesh_range(m, s_head_group, pivot=neck_pivot, rx=0.06, ry=-0.06, rz=-0.06)
+        _rotate_mesh_range(m, s_head_group, pivot=neck_pivot, rx=0.04, ry=-0.05, rz=-0.05)
     else:
-        _rotate_mesh_range(m, s_head_group, pivot=neck_pivot, rx=0.03, ry=0.04, rz=-0.04)
+        _rotate_mesh_range(m, s_head_group, pivot=neck_pivot, rx=0.02, ry=0.04, rz=-0.04)
 
     ft.mark_part(m, "beaver_head", s_head_group, pivot=neck_pivot)
 
-    # --- 4) FRONT PAWS: chubby little arms held eagerly in front ---
+    # --- 4) FRONT PAWS: cute soft teddy-bear mittens held happily near chest ---
     s_fpaws = len(m.positions)
     for sx in (-1.0, 1.0):
         s_arm = len(m.positions)
-        sh_y = 0.278 if not is_v3 else 0.292
+        sh_y = 0.270 if not is_v3 else 0.282
         arm_pts = [
             (sx * (body_rx * 0.68), sh_y, -0.005),
-            (sx * (body_rx * 0.88), sh_y - 0.014, -0.072),
-            (sx * (body_rx * 0.72), sh_y + (0.018 if is_v3 else 0.004), -0.124),
+            (sx * (body_rx * 0.86), sh_y - 0.012, -0.068),
+            (sx * (body_rx * 0.68), sh_y + (0.016 if is_v3 else 0.002), -0.118),
         ]
         add_curved_tube(
             m,
             arm_pts,
-            [(0.036, 0.034), (0.031, 0.030), (0.026, 0.025)],
-            segments=7,
-            band_colors=[P["fur_main"], P["fur_mid"]],
+            [(0.036, 0.034), (0.032, 0.030), (0.028, 0.026)],
+            segments=9,
+            band_colors=[P["fur_main"], P["fur_light"]],
             cap_start=True,
             cap_end=True,
             cap_start_color=P["fur_dark"],
-            cap_end_color=P["fur_main"],
+            cap_end_color=P["fur_mid"],
             up_hint=(0.0, 1.0, 0.0),
         )
         mit_c: Vec3 = (arm_pts[-1][0], arm_pts[-1][1], arm_pts[-1][2] - 0.010)
         add_ellipsoid(
             m,
             center=mit_c,
-            radii=(0.032, 0.029, 0.034),
-            seg_u=8,
-            seg_v=4,
+            radii=(0.032, 0.028, 0.032),
+            seg_u=10,
+            seg_v=6,
             color=lambda nx, ny, nz, iv, iu: P["paw_dark"] if ny < -0.3 else P["paw_main"],
-            rx=0.22,
-            ry=sx * 0.26,
+            rx=0.20,
+            ry=sx * 0.24,
         )
+        # beaver_03 proudly holds a tiny wood chip in its right paw (never clipping through teeth!)
+        if is_v3 and sx > 0:
+            _add_wood_chip(
+                m,
+                center=(mit_c[0] - 0.010, mit_c[1] + 0.018, mit_c[2] - 0.024),
+                rx=0.25,
+                ry=-0.35,
+                rz=0.18,
+            )
         ft.mark_part(m, "beaver_arm_l" if sx < 0 else "beaver_arm_r", s_arm, pivot=arm_pts[0])
     ft.mark(m, "front_paws", s_fpaws)
 
@@ -3475,7 +3465,7 @@ def _build_cute_beaver_v3(
     s_tail = len(m.positions)
     tail_z0 = 0.064
     tail_len = 0.215
-    tail_w = 0.235
+    tail_w = 0.230
     tail_h = 0.038
     stations_spec: List[Tuple[float, bool]] = [
         (0.00, False),
@@ -3496,21 +3486,20 @@ def _build_cute_beaver_v3(
         tz = tail_z0 + tail_len * t
         w_prof = math.sin(math.pi * (0.12 + 0.78 * t)) ** 0.48
         rw = (tail_w * 0.5) * max(0.34, w_prof)
-        rh = (tail_h * 0.5) * (0.84 if is_s else 1.00)
+        rh = (tail_h * 0.5) * (0.86 if is_s else 1.00)
         if t < 0.26:
             u = t / 0.26
             sc = u * u * (3.0 - 2.0 * u)
             ty = _lerp(0.105, 0.026, sc)
             rw = _lerp(0.048, rw, sc)
         else:
-            # Slight jaunty upward curve at tip so tail looks bouncy and alive!
             u2 = (t - 0.26) / 0.74
-            ty = 0.026 + 0.034 * (u2 * u2)
+            ty = 0.026 + 0.036 * (u2 * u2)
         t_pts.append((0.0, ty, tz))
         t_rads.append((rw, rh))
         t_stripe.append(is_s)
 
-    t_tip: Vec3 = (0.0, 0.062, tail_z0 + tail_len)
+    t_tip: Vec3 = (0.0, 0.064, tail_z0 + tail_len)
     t_segs = 10
     t_seg_cols: List[List[ColorRGB]] = []
     for b in range(len(t_pts) - 1):
@@ -3666,7 +3655,7 @@ def validate_character_mesh(
     if min_tris is None:
         min_tris = (1600 if is_beaver else 3500) if strict_preset else 500
     if max_tris is None:
-        max_tris = (3200 if is_beaver else 4500) if strict_preset else 20000
+        max_tris = (5200 if is_beaver else 4500) if strict_preset else 20000
 
     tris = m.triangle_count
     pos = m.positions

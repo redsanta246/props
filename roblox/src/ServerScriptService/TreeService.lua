@@ -569,7 +569,7 @@ function TreeService.restartForPlayer(player: Player)
 	if fallingAssembly then
 		fallingAssembly:PivotTo(CFrame.new(0, Config.treeVisual.chopYMidMeters * m2s, 0))
 	end
-	TreeService.syncVisual(data.sectorLayers, data.ringsCleared, false)
+	TreeService.syncVisual(data.sectorLayers, data.ringsCleared, false, data.sectorHp)
 
 	if onRestartReset then
 		onRestartReset(player)
