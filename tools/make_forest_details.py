@@ -70,6 +70,10 @@ DETAIL_PAL: Dict[str, ColorRGB] = {
     "iron_dark": hex_to_linear("#66737D"),
     "wheel_wood": hex_to_linear("#784E2C"),
     "wheel_rim": hex_to_linear("#474E54"),
+    "rope_main": hex_to_linear("#C9A66B"),
+    "rope_dark": hex_to_linear("#967442"),
+    "warn_amber": hex_to_linear("#F2A830"),
+    "warn_red": hex_to_linear("#C94A32"),
 }
 
 
@@ -761,9 +765,9 @@ def make_chop_deck_ring() -> MeshBuilder:
                 sides=5,
             )
 
-    # 3) 4 wide gentle wooden ramps aligned EXACTLY with the 4 clearing dirt paths:
-    #    South (0°), Camp (+60°), North (180°), Shop (-63°)
-    ramp_degs = (0.0, 60.0, 180.0, -63.0)
+    # 3) 3 wide gentle wooden access ramps aligned with the 3 safe player paths:
+    #    South/Spawn (0°), Camp (+60°), Shop (-63°). North (180°) stays OPEN as the Felling Corridor!
+    ramp_degs = (0.0, 60.0, -63.0)
     ramp_w = 1.85
     r_ramp_start = r_out - 0.10
     r_ramp_end = 6.85
@@ -807,8 +811,15 @@ def make_chop_deck_ring() -> MeshBuilder:
                 bot_color=P["wood_deep"],
             )
 
+    # 3b) Two low amber-tipped directional guide bollards on the North deck rim (±150°) marking the felling gate
+    for gdeg in (150.0, -150.0):
+        grad = math.radians(gdeg)
+        gx, gz = math.sin(grad) * (r_out - 0.18), math.cos(grad) * (r_out - 0.18)
+        _add_tube(m, (gx, deck_top_y - 0.02, gz), (gx, deck_top_y + 0.42, gz), 0.085, 0.072, P["wood_dark"], sides=6, cap_color=DETAIL_PAL["warn_amber"])
+
     # 4) 6 Built-in Tall Carved Work Lantern Posts around the deck shining warm light ONTO the chop zone!
-    lantern_degs = (30.0, 102.0, 144.0, -144.0, -104.0, -31.0)
+    #    North flanking posts at ±134° (x = ±3.22 m) clear the 4.2 m falling trunk by >1.1 m on each side!
+    lantern_degs = (30.0, 96.0, 134.0, -134.0, -96.0, -31.0)
     for ldeg in lantern_degs:
         rad = math.radians(ldeg)
         sa, ca = math.sin(rad), math.cos(rad)
@@ -852,6 +863,226 @@ def make_chop_deck_ring() -> MeshBuilder:
     return m
 
 
+# ===========================================================================
+# 12) timber_skid_cradle — Heavy V-Saddle Timber Felling Bed (Ложе валки)
+# ===========================================================================
+
+def make_timber_skid_cradle() -> MeshBuilder:
+    """Heavy horizontal timber landing cradle (6.8 × 1.45 × 2.2 m) laid across the North
+    Felling Corridor to catch the falling 26 m Giant Tree cleanly without rolling."""
+    m = MeshBuilder("TimberSkidCradle")
+    P = ELF_PALETTE
+    bark_c = TREE_PALETTE["bark_mid"]
+    bark_d = TREE_PALETTE["bark_dark"]
+    cut_c = P["wood_gold_light"]
+
+    # 1) 3 grounded longitudinal timber sleepers (along Z) supporting the bumper logs
+    for sx in (-2.45, 0.0, 2.45):
+        _add_box_oriented(
+            m,
+            (sx, 0.14, 0.0),
+            (0.46, 0.28, 2.15),
+            P["wood_deep"],
+            top_color=P["wood_dark"],
+            bot_color=P["wood_deep"],
+        )
+
+    # 2) Two massive parallel horizontal bumper-skid logs spanning X = -3.25..+3.25 m
+    for sz in (-0.56, 0.56):
+        _add_tube(
+            m,
+            (-3.25, 0.44, sz),
+            (3.25, 0.44, sz),
+            0.30,
+            0.30,
+            bark_c,
+            sides=8,
+            cap_color=cut_c,
+        )
+        # Rope lashings binding skid logs to the outer sleepers
+        for lx in (-2.45, 2.45):
+            _add_tube(
+                m,
+                (lx - 0.16, 0.44, sz),
+                (lx + 0.16, 0.44, sz),
+                0.335,
+                0.335,
+                DETAIL_PAL["rope_main"],
+                sides=8,
+                cap_color=DETAIL_PAL["rope_dark"],
+            )
+
+    # 3) Heavy angled V-saddle cheek chocks on left & right (x = ±2.1..±3.05 m) so trunk centers neatly!
+    for side in (-1.0, 1.0):
+        # Upper angled stopper log sitting on outer ends of the cradle
+        _add_tube(
+            m,
+            (side * 2.15, 0.72, -0.82),
+            (side * 2.15, 0.72, 0.82),
+            0.24,
+            0.24,
+            P["wood_warm"],
+            sides=7,
+            cap_color=cut_c,
+        )
+        _add_tube(
+            m,
+            (side * 2.75, 0.96, -0.86),
+            (side * 2.75, 0.96, 0.86),
+            0.26,
+            0.26,
+            bark_d,
+            sides=7,
+            cap_color=cut_c,
+        )
+        # Pair of stout diagonal timber buttress stakes driven into ground behind the cheek logs
+        for bz in (-0.55, 0.55):
+            _add_tube(
+                m,
+                (side * 3.32, 0.0, bz),
+                (side * 2.68, 1.18, bz),
+                0.105,
+                0.088,
+                P["wood_dark"],
+                sides=6,
+                cap_color=P["pale_main"],
+            )
+        # Bright amber-banded alignment guide stake on outer edge (visible from Spawn & Deck!)
+        _add_tube(
+            m,
+            (side * 3.36, 0.0, 0.0),
+            (side * 3.36, 1.24, 0.0),
+            0.078,
+            0.064,
+            P["wood_warm"],
+            sides=6,
+            cap_color=DETAIL_PAL["warn_amber"],
+        )
+        _add_tube(
+            m,
+            (side * 3.36, 1.02, 0.0),
+            (side * 3.36, 1.38, 0.0),
+            0.086,
+            0.042,
+            DETAIL_PAL["warn_amber"],
+            sides=6,
+            cap_color=DETAIL_PAL["acorn_gold_hi"],
+        )
+
+    m.ground_to_zero(center_xz=True)
+    return m
+
+
+# ===========================================================================
+# 13) felling_winch_anchor — Heavy Capstan Winch & Boulder Anchor (Лебёдка валки)
+# ===========================================================================
+
+def make_felling_winch_anchor() -> MeshBuilder:
+    """Heavy timber felling capstan winch anchored by a mossy counterweight boulder & ground stakes,
+    with coiled hemp drum, iron ratchet wheel, wooden turn-bars, and hanging work lantern."""
+    m = MeshBuilder("FellingWinchAnchor")
+    P = ELF_PALETTE
+
+    # 1) Heavy timber base sled frame grounded cleanly at Y = 0
+    for sx in (-0.82, 0.82):
+        _add_box_oriented(m, (sx, 0.12, 0.0), (0.28, 0.24, 2.30), P["wood_deep"], top_color=P["wood_dark"])
+    for sz in (-0.92, 0.0, 0.92):
+        _add_box_oriented(m, (0.0, 0.26, sz), (1.92, 0.16, 0.26), P["wood_dark"], top_color=P["wood_warm"])
+
+    # 2) 4 heavy angled iron-capped anchor stakes driven into the earth around the base
+    for sx in (-1.05, 1.05):
+        for sz in (-0.88, 0.88):
+            _add_tube(
+                m,
+                (sx * 1.12, 0.0, sz * 1.05),
+                (sx * 0.94, 0.62, sz * 0.96),
+                0.085,
+                0.072,
+                P["wood_deep"],
+                sides=6,
+                cap_color=DETAIL_PAL["iron_dark"],
+            )
+
+    # 3) Massive mossy counterweight boulder wedged on the rear sled (z = -0.78)
+    _add_canopy_blob(m, center=(0.0, 0.62, -0.78), radii=(0.72, 0.50, 0.58), seed=401.0, seg_u=7, seg_v=4, pal_dark=FOLIAGE_PAL["stone_dark"], pal_mid=FOLIAGE_PAL["stone_main"], pal_hi=FOLIAGE_PAL["stone_hi"])
+    _add_canopy_blob(m, center=(0.06, 0.98, -0.76), radii=(0.52, 0.16, 0.42), seed=402.0, seg_u=6, seg_v=3, pal_dark=DETAIL_PAL["moss_mid"], pal_mid=DETAIL_PAL["moss_hi"], pal_hi=DETAIL_PAL["moss_hi"])
+
+    # 4) Twin sturdy A-frame timber uprights + rear diagonal braces resisting forward tree pull (+Z)
+    for sx in (-0.78, 0.78):
+        _add_tube(m, (sx, 0.22, 0.36), (sx, 1.56, 0.26), 0.115, 0.095, P["wood_warm"], sides=6, cap_color=P["pale_main"])
+        _add_tube(m, (sx, 0.22, -0.58), (sx, 1.44, 0.22), 0.095, 0.085, P["wood_dark"], sides=6)
+        _add_tube(m, (sx, 0.22, 0.98), (sx, 1.24, 0.32), 0.082, 0.075, P["wood_dark"], sides=6)
+
+    # Top crossbar tying the A-frame together
+    _add_tube(m, (-0.92, 1.52, 0.26), (0.92, 1.52, 0.26), 0.085, 0.085, P["wood_gold"], sides=6)
+
+    # 5) Horizontal capstan winch axle + thick coiled hemp rope drum (Y = 1.04, Z = 0.28)
+    _add_tube(m, (-1.12, 1.04, 0.28), (1.12, 1.04, 0.28), 0.11, 0.11, DETAIL_PAL["iron_dark"], sides=8, cap_color=DETAIL_PAL["iron_hi"])
+    # 5 ribbed hemp rope coils wound tightly around the drum
+    for ci in range(5):
+        cx = -0.46 + ci * 0.23
+        c_col = DETAIL_PAL["rope_main"] if ci % 2 == 0 else DETAIL_PAL["rope_dark"]
+        _add_tube(m, (cx - 0.10, 1.04, 0.28), (cx + 0.10, 1.04, 0.28), 0.32, 0.32, c_col, sides=10)
+    # Two wooden drum end flanges
+    for fx in (-0.60, 0.60):
+        _add_tube(m, (fx - 0.04, 1.04, 0.28), (fx + 0.04, 1.04, 0.28), 0.42, 0.42, P["wood_dark"], sides=10, cap_color=P["wood_gold"])
+    # Iron ratchet gear wheel on right side + 4 wooden crank levers sticking out on left side
+    _add_tube(m, (0.94, 1.04, 0.28), (1.04, 1.04, 0.28), 0.30, 0.30, DETAIL_PAL["iron_dark"], sides=8, cap_color=DETAIL_PAL["iron_hi"])
+    for k in range(4):
+        ang = k * (math.pi * 0.5) + 0.35
+        dy, dz = math.sin(ang) * 0.62, math.cos(ang) * 0.62
+        _add_tube(m, (-1.04, 1.04, 0.28), (-1.04, 1.04 + dy, 0.28 + dz), 0.045, 0.036, P["wood_gold"], sides=5, cap_color=P["pale_main"])
+
+    # 6) Front rope lead guide roller + corner lantern post with glowing amber work-lantern!
+    _add_tube(m, (-0.55, 0.42, 0.94), (0.55, 0.42, 0.94), 0.075, 0.075, DETAIL_PAL["iron_hi"], sides=7)
+    _add_tube(m, (0.86, 0.20, 0.94), (0.94, 2.08, 0.94), 0.068, 0.052, P["wood_warm"], sides=6)
+    _add_tube(m, (0.94, 2.04, 0.94), (0.64, 2.06, 1.18), 0.042, 0.036, P["pale_main"], sides=5)
+    _add_glow_lantern(m, top_hook=(0.66, 2.04, 1.16), rope_len=0.16, scale=0.88)
+
+    m.ground_to_zero(center_xz=True)
+    return m
+
+
+# ===========================================================================
+# 14) felling_barrier_sign — Lumberjack Drop-Zone Hazard Barrier & Lantern
+# ===========================================================================
+
+def make_felling_barrier_sign() -> MeshBuilder:
+    """Rustic lumberjack safety rail barrier (3.3 × 1.95 × 0.80 m) with amber chevron plank
+    and hanging warning lantern framing the edges of the North Felling Corridor."""
+    m = MeshBuilder("FellingBarrierSign")
+    P = ELF_PALETTE
+
+    # 1) Twin sturdy A-frame sawhorse timber legs at X = -1.25 and X = +1.25 m
+    for sx in (-1.25, 1.25):
+        _add_tube(m, (sx, 0.0, -0.34), (sx, 1.12, 0.0), 0.082, 0.070, P["wood_deep"], sides=6)
+        _add_tube(m, (sx, 0.0,  0.34), (sx, 1.12, 0.0), 0.082, 0.070, P["wood_deep"], sides=6)
+        _add_box_oriented(m, (sx, 0.34, 0.0), (0.14, 0.10, 0.60), P["wood_dark"])
+
+    # 2) Two horizontal barrier rails spanning X = -1.62 .. +1.62 m
+    _add_box_oriented(m, (0.0, 0.62, 0.0), (3.18, 0.15, 0.12), P["wood_warm"], top_color=P["wood_gold"])
+    # Upper warning plank segmented into alternating amber & dark-timber hazard blocks!
+    seg_w = 0.54
+    for si in range(6):
+        cx = -1.35 + si * seg_w
+        c_hi = DETAIL_PAL["warn_amber"] if si % 2 == 0 else P["wood_dark"]
+        c_top = DETAIL_PAL["acorn_gold_hi"] if si % 2 == 0 else P["wood_warm"]
+        _add_box_oriented(m, (cx, 0.98, 0.0), (seg_w - 0.02, 0.22, 0.13), c_hi, top_color=c_top)
+
+    # 3) Taller carved corner post on +X end holding a directional arrow sign + warm amber lantern!
+    _add_tube(m, (1.42, 0.0, 0.0), (1.42, 1.98, 0.0), 0.082, 0.066, P["wood_warm"], sides=6, cap_color=P["pale_main"])
+    # Carved wooden arrow board pointing along -X (North along corridor when placed at yaw = ±90°)
+    _add_box_oriented(m, (1.16, 1.48, 0.09), (0.78, 0.26, 0.07), P["wood_gold"], top_color=P["wood_gold_light"])
+    # Pointed amber arrow tip at X = 0.68
+    _add_tube(m, (0.77, 1.48, 0.09), (0.56, 1.48, 0.09), 0.16, 0.02, DETAIL_PAL["warn_amber"], sides=4)
+    # Lantern arm + glowing amber safety lantern
+    _add_tube(m, (1.42, 1.90, 0.0), (1.74, 1.96, 0.0), 0.042, 0.036, P["pale_main"], sides=5)
+    _add_glow_lantern(m, top_hook=(1.72, 1.94, 0.0), rope_len=0.14, scale=0.84)
+
+    m.ground_to_zero(center_xz=True)
+    return m
+
+
 GENERATORS: List[Tuple[str, Path, Callable[[], MeshBuilder]]] = [
     ("elf_lamp_post",        OUT_ELF / "elf_lamp_post.glb",           make_elf_lamp_post),
     ("elf_signpost",         OUT_ELF / "elf_signpost.glb",            make_elf_signpost),
@@ -864,6 +1095,9 @@ GENERATORS: List[Tuple[str, Path, Callable[[], MeshBuilder]]] = [
     ("log_cart_loaded",      OUT_SHOP / "log_cart_loaded.glb",        make_log_cart_loaded),
     ("chopping_block_axe",   OUT_CAMP / "chopping_block_axe.glb",     make_chopping_block_axe),
     ("chop_deck_ring",       OUT_CAMP / "chop_deck_ring.glb",         make_chop_deck_ring),
+    ("timber_skid_cradle",   OUT_CAMP / "timber_skid_cradle.glb",     make_timber_skid_cradle),
+    ("felling_winch_anchor", OUT_CAMP / "felling_winch_anchor.glb",   make_felling_winch_anchor),
+    ("felling_barrier_sign", OUT_CAMP / "felling_barrier_sign.glb",   make_felling_barrier_sign),
 ]
 
 

@@ -339,11 +339,11 @@ function TreeService.syncVisual(sectorLayers: { number }?, ringsCleared: number,
 
 	setPartVisible(spindlePart, not finished and not isFalling, not finished and not isFalling)
 
-	-- Плавный крен ствола, когда сняты 4+ полных кольца (подсказывает близость финала без цифр!)
+	-- Плавный крен ствола на Север (-Z) в сторону просеки валки, когда сняты 4+ полных кольца!
 	if fallingAssembly and not isFalling and not finished then
 		local leanDeg = if ringsCleared >= 4 then math.min((ringsCleared - 3) * 1.0, Config.treeVisual.maxStageLeanDeg) else 0
 		local basePivot = CFrame.new(0, Config.treeVisual.chopYMidMeters * m2s, 0)
-		fallingAssembly:PivotTo(basePivot * CFrame.Angles(math.rad(leanDeg), 0, 0))
+		fallingAssembly:PivotTo(basePivot * CFrame.Angles(math.rad(-leanDeg), 0, 0))
 	end
 end
 
@@ -379,11 +379,11 @@ local function triggerFinaleFall(player: Player, data: any)
 		onGnomeEvent(player, "finale")
 	end
 
-	local fallYaw = math.atan2(lastFallDirXZ.X, lastFallDirXZ.Y)
+	-- Натянутые канаты лебёдок направляют падение строго на Север (-Z) прямо на 3 бревенчатых ложа просеки!
 	task.delay(0.3, function()
 		if fallingAssembly then
 			local base = fallingAssembly:GetPivot()
-			local orientedBase = CFrame.new(base.Position) * CFrame.Angles(0, fallYaw, 0)
+			local orientedBase = CFrame.new(base.Position)
 			fallingAssembly:PivotTo(orientedBase)
 			Anim.fallTree(
 				fallingAssembly,
@@ -415,9 +415,7 @@ function TreeService.applyDamage(
 	local layers = data.sectorLayers
 	local hps = data.sectorHp
 	local hitSector = pickSectorForHitPos(hitPos)
-	if hitPos and (hitPos.X * hitPos.X + hitPos.Z * hitPos.Z) > 0.1 then
-		lastFallDirXZ = Vector2.new(-hitPos.X, -hitPos.Z).Unit
-	end
+	lastFallDirXZ = Vector2.new(0, -1)
 
 	local poppedEvents: { { pos: Vector3, acorns: number, layer: number } } = {}
 	local crackEvents: { { pos: Vector3, step: number, steps: number } } = {}

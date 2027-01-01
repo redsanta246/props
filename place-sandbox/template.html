@@ -196,6 +196,7 @@
     <button class="cam-btn active" data-cam="overview">🌲 Обзор</button>
     <button class="cam-btn" data-cam="spawn">👁 От игрока</button>
     <button class="cam-btn" data-cam="deck">🪓 Помост 1-е</button>
+    <button class="cam-btn" data-cam="corridor">🪵 Просека</button>
     <button class="cam-btn" data-cam="tree">🌲 Дерево</button>
     <button class="cam-btn" data-cam="camp">⛺ Лагерь</button>
     <button class="cam-btn" data-cam="shop">🪙 Магазин</button>
@@ -206,6 +207,7 @@
     <button class="tod-btn active" data-tod="dawn">🌅 Рассвет</button>
     <button class="tod-btn" data-tod="day">☀️ День</button>
     <button class="tod-btn" data-tod="night">🌙 Ночь</button>
+    <button class="tod-btn" id="btnFallTest" style="border-color:#7d4a26;color:#ffd28a">💥 Падение</button>
   </div>
 </div>
 
@@ -297,7 +299,7 @@
 (function () {
 'use strict';
 
-var STORAGE_KEY = 'giant_tree_place_layout_v6';
+var STORAGE_KEY = 'giant_tree_place_layout_v7';
 var REMOTE_BASE = 'https://redsanta246.github.io/props/';
 var IS_HTTP = (location.protocol === 'http:' || location.protocol === 'https:');
 var ASSET_BASE = IS_HTTP ? './' : REMOTE_BASE;
@@ -311,36 +313,37 @@ if (!IS_HTTP) {
   if (a2) a2.href = REMOTE_BASE + 'index.html';
 }
 
-// Кольцо 1: 10 древних великанов вокруг игровой поляны (R = 26..28 м) с эльфийской деревней!
+// Кольцо 1: 10 древних великанов вокруг игровой поляны (R = 26..29 м).
+// Северная пара T0 и T9 раздвинута до x = ±16.2 м, открывая широкую ПРОСЕКУ ВАЛКИ на север (-Z)!
 var RING1_TREES = [
-  { id: 'T0', x: -11.4, z: -24.5, stem: 'giant_bg_tree_02', rTrunk: 1.60, yaw: 18,  balcony: true,  building: 'elf_house_tree',     stairYaw: 0,    lantern: false },
-  { id: 'T1', x: -23.0, z: -12.2, stem: 'giant_bg_tree_01', rTrunk: 1.48, yaw: 72,  balcony: true,  building: 'elf_watchtower_pod', stairYaw: null, lantern: true },
+  { id: 'T0', x: -16.2, z: -24.2, stem: 'giant_bg_tree_02', rTrunk: 1.60, yaw: 18,  balcony: true,  building: 'elf_watchtower_pod', stairYaw: 0,    lantern: true },
+  { id: 'T1', x: -24.4, z: -11.4, stem: 'giant_bg_tree_01', rTrunk: 1.48, yaw: 72,  balcony: true,  building: 'elf_house_tree',     stairYaw: null, lantern: true },
   { id: 'T2', x: -26.6, z:   4.7, stem: 'giant_bg_tree_02', rTrunk: 1.60, yaw: 135, balcony: true,  building: 'elf_house_tree',     stairYaw: null, lantern: true },
   { id: 'T3', x: -18.7, z:  20.8, stem: 'giant_bg_tree_01', rTrunk: 1.48, yaw: 205, balcony: false, building: null,                 stairYaw: null, lantern: true },
   { id: 'T4', x:  -7.8, z:  26.8, stem: 'giant_bg_tree_02', rTrunk: 1.60, yaw: 260, balcony: false, building: null,                 stairYaw: null, lantern: false },
   { id: 'T5', x:   8.0, z:  26.8, stem: 'giant_bg_tree_01', rTrunk: 1.48, yaw: 310, balcony: false, building: null,                 stairYaw: null, lantern: false },
   { id: 'T6', x:  22.1, z:  17.2, stem: 'giant_bg_tree_02', rTrunk: 1.60, yaw: 42,  balcony: true,  building: 'elf_watchtower_pod', stairYaw: null, lantern: true },
   { id: 'T7', x:  27.0, z:   0.9, stem: 'giant_bg_tree_01', rTrunk: 1.48, yaw: 108, balcony: true,  building: 'elf_house_tree',     stairYaw: -90,  lantern: false },
-  { id: 'T8', x:  21.8, z: -15.9, stem: 'giant_bg_tree_02', rTrunk: 1.60, yaw: 164, balcony: true,  building: 'elf_house_tree',     stairYaw: null, lantern: true },
-  { id: 'T9', x:   8.6, z: -26.5, stem: 'giant_bg_tree_01', rTrunk: 1.48, yaw: 230, balcony: true,  building: 'elf_watchtower_pod', stairYaw: null, lantern: true }
+  { id: 'T8', x:  23.6, z: -13.8, stem: 'giant_bg_tree_02', rTrunk: 1.60, yaw: 164, balcony: true,  building: 'elf_house_tree',     stairYaw: null, lantern: true },
+  { id: 'T9', x:  16.2, z: -24.2, stem: 'giant_bg_tree_01', rTrunk: 1.48, yaw: 230, balcony: true,  building: 'elf_watchtower_pod', stairYaw: null, lantern: true }
 ];
 
-// Подвесные мосты между соседними балконами Кольца 1 (оба конца ложатся точно на настил террас!)
+// Подвесные мосты идут двумя крыльями (западное и восточное), НЕ пересекая северную просеку падения дерева!
 var RING1_BRIDGES = [
   [2, 1], // T2 <-> T1 (западная ветка)
-  [1, 0], // T1 <-> T0 (северо-запад)
-  [0, 9], // T0 <-> T9 (парадный мост над северной эльфийской аркой!)
-  [9, 8], // T9 <-> T8 (северо-восток)
+  [1, 0], // T1 <-> T0 (северо-западная смотровая башня)
+  [9, 8], // T9 <-> T8 (северо-восточная смотровая башня)
   [8, 7], // T8 <-> T7 (восток)
   [7, 6]  // T7 <-> T6 (юго-восток за лагерем)
 ];
 
-// Стволы, чьи светящиеся элементы (фонари, окна, костёр, кристаллы, светящиеся растения) динамически разгораются ночью!
+// Стволы, чьи светящиеся элементы (фонари, окна, костёр, кристаллы, барьеры, лебёдки) динамически разгораются ночью!
 var GLOW_WARM_STEMS = {
   campfire: true, elf_wrap_balcony: true, elf_house_tree: true, elf_watchtower_pod: true,
   elf_rope_bridge: true, elf_lantern_bracket: true, elf_arch_gate: true,
   elf_lamp_post: true, elf_signpost: true, firefly_jar_post: true, hanging_lantern: true,
-  elf_shrine_acorn: true, chop_deck_ring: true
+  elf_shrine_acorn: true, chop_deck_ring: true,
+  timber_skid_cradle: true, felling_winch_anchor: true, felling_barrier_sign: true
 };
 var GLOW_MAGIC_STEMS = {
   glow_crystal_cluster: true, glow_flora_01: true, glow_flora_02: true, glow_flora_03: true,
@@ -350,24 +353,41 @@ var GLOW_MAGIC_STEMS = {
 
 function buildDefaultHeroLayout() {
   var list = [
-    // Гигантское дерево в центре (0, 0, 0) — 360° рубка + помост лесоруба с фонарями + 4 кроны
+    // Гигантское дерево в центре (0, 0, 0) — 360° рубка + помост (3 безопасных пандуса + северные ворота валки!) + 4 кроны
     { stem: 'trunk_stump_base', x: 0,    y: 0,    z: 0,    yaw: 0,   scale: 1,    locked: true, label: 'Пень гиганта' },
     { stem: 'trunk_chop_ring',  x: 0,    y: 0,    z: 0,    yaw: 0,   scale: 1,    locked: true, label: 'Зона рубки 360°', rawOrigin: true },
     { stem: 'chop_deck_ring',   x: 0,    y: 0,    z: 0,    yaw: 0,   scale: 1,    locked: true, rawOrigin: true, label: 'Помост лесоруба с фонарями' },
-    { stem: 'trunk_upper_tall', x: 0,    y: 2.20, z: 0,    yaw: 0,   scale: 1,    locked: true, label: 'Верх основания' },
-    { stem: 'trunk_mid',        x: 0,    y: 8.0,  z: 0,    yaw: 0,   scale: 1,    locked: true, label: 'Середина ствола' },
-    { stem: 'trunk_top',        x: 0,    y: 16.0, z: 0,    yaw: 0,   scale: 1,    locked: true, label: 'Верхушка ствола' },
-    { stem: 'canopy_cluster',   x: 2.5,  y: 19.0, z: 1.5,  yaw: 0,   scale: 1.00, locked: true, label: 'Крона 1' },
-    { stem: 'canopy_cluster',   x: -2.8, y: 20.0, z: 0.5,  yaw: 40,  scale: 0.95, locked: true, label: 'Крона 2' },
-    { stem: 'canopy_cluster',   x: 0.5,  y: 21.5, z: -2.5, yaw: 110, scale: 1.05, locked: true, label: 'Крона 3' },
-    { stem: 'canopy_cluster',   x: -0.5, y: 22.0, z: 2.0,  yaw: 200, scale: 0.90, locked: true, label: 'Крона 4' },
+    { stem: 'trunk_upper_tall', x: 0,    y: 2.20, z: 0,    yaw: 0,   scale: 1,    locked: true, falls: true, label: 'Верх основания' },
+    { stem: 'trunk_mid',        x: 0,    y: 8.0,  z: 0,    yaw: 0,   scale: 1,    locked: true, falls: true, label: 'Середина ствола' },
+    { stem: 'trunk_top',        x: 0,    y: 16.0, z: 0,    yaw: 0,   scale: 1,    locked: true, falls: true, label: 'Верхушка ствола' },
+    { stem: 'canopy_cluster',   x: 2.5,  y: 19.0, z: 1.5,  yaw: 0,   scale: 1.00, locked: true, falls: true, label: 'Крона 1' },
+    { stem: 'canopy_cluster',   x: -2.8, y: 20.0, z: 0.5,  yaw: 40,  scale: 0.95, locked: true, falls: true, label: 'Крона 2' },
+    { stem: 'canopy_cluster',   x: 0.5,  y: 21.5, z: -2.5, yaw: 110, scale: 1.05, locked: true, falls: true, label: 'Крона 3' },
+    { stem: 'canopy_cluster',   x: -0.5, y: 22.0, z: 2.0,  yaw: 200, scale: 0.90, locked: true, falls: true, label: 'Крона 4' },
 
-    // Эльфийский обхватной балкон на главном гиганте (входит в кору без зазора, выше сучка) + 2 кронштейна-фонаря!
-    { stem: 'elf_wrap_balcony',    x: 0,     y: 13.8, z: 0,    yaw: 0,   scale: 1.30, rawOrigin: true, label: 'Балкон главного гиганта' },
-    { stem: 'elf_lantern_bracket', x: 1.40,  y: 9.8,  z: 1.40, yaw: 45,  scale: 1.15, rawOrigin: true, label: 'Фонарь гиганта (лагерь)' },
-    { stem: 'elf_lantern_bracket', x: -1.40, y: 9.8,  z: 1.40, yaw: -45, scale: 1.15, rawOrigin: true, label: 'Фонарь гиганта (магазин)' },
+    // 2 кронштейна-фонаря на стволе главного гиганта (падают вместе со стволом; эльфийские террасы — на соседних великанах Кольца 1!)
+    { stem: 'elf_lantern_bracket', x: 1.40,  y: 9.8,  z: 1.40, yaw: 45,  scale: 1.15, rawOrigin: true, falls: true, label: 'Фонарь гиганта (лагерь)' },
+    { stem: 'elf_lantern_bracket', x: -1.40, y: 9.8,  z: 1.40, yaw: -45, scale: 1.15, rawOrigin: true, falls: true, label: 'Фонарь гиганта (магазин)' },
 
-    // Лагерь лесоруба (+12, 0, +7)
+    // === СЕВЕРНАЯ ПРОСЕКА ВАЛКИ (-Z): инженерная зона падения 26-метрового гиганта! ===
+    // 3 массивных бревенчатых ложа-подкладки принимают падающий ствол точно по центру просеки
+    { stem: 'timber_skid_cradle',   x:  0.0, y: 0, z: -11.5, yaw:   0, scale: 1.05, label: 'Ложе валки #1' },
+    { stem: 'timber_skid_cradle',   x:  0.0, y: 0, z: -17.2, yaw:   0, scale: 1.05, label: 'Ложе валки #2' },
+    { stem: 'timber_skid_cradle',   x:  0.0, y: 0, z: -22.8, yaw:   0, scale: 1.05, label: 'Ложе валки #3' },
+
+    // 2 тяжёлые лебёдки-якоря с валунами и тросами оттяжки задают безопасное падение на Север (-Z)!
+    { stem: 'felling_winch_anchor', x: -9.2, y: 0, z: -24.2, yaw:   0, scale: 1.08, faceTree: true, label: 'Лебёдка оттяжки (Запад)' },
+    { stem: 'felling_winch_anchor', x:  9.2, y: 0, z: -24.2, yaw:   0, scale: 1.08, faceTree: true, label: 'Лебёдка оттяжки (Восток)' },
+
+    // 6 защитных барьеров с сигнальными фонарями вдоль левого и правого края зоны падения
+    { stem: 'felling_barrier_sign', x: -7.4, y: 0, z: -10.0, yaw: -90, scale: 1.00, label: 'Барьер зоны валки (З1)' },
+    { stem: 'felling_barrier_sign', x: -7.4, y: 0, z: -15.6, yaw: -90, scale: 1.00, label: 'Барьер зоны валки (З2)' },
+    { stem: 'felling_barrier_sign', x: -7.4, y: 0, z: -21.2, yaw: -90, scale: 1.00, label: 'Барьер зоны валки (З3)' },
+    { stem: 'felling_barrier_sign', x:  7.4, y: 0, z: -10.0, yaw:  90, scale: 1.00, label: 'Барьер зоны валки (В1)' },
+    { stem: 'felling_barrier_sign', x:  7.4, y: 0, z: -15.6, yaw:  90, scale: 1.00, label: 'Барьер зоны валки (В2)' },
+    { stem: 'felling_barrier_sign', x:  7.4, y: 0, z: -21.2, yaw:  90, scale: 1.00, label: 'Барьер зоны валки (В3)' },
+
+    // Лагерь лесоруба (+12, 0, +7) — в безопасной южной полусфере!
     { stem: 'tent',               x: 12.0, y: 0,    z: 9.5,  yaw: 20,  scale: 1 },
     { stem: 'campfire',           x: 12.0, y: 0,    z: 5.5,  yaw: 0,   scale: 1 },
     { stem: 'stump_seat',         x: 13.8, y: 0,    z: 5.2,  yaw: 35,  scale: 1 },
@@ -376,7 +396,7 @@ function buildDefaultHeroLayout() {
     { stem: 'woodpile',           x: 15.0, y: 0,    z: 7.6,  yaw: 90,  scale: 1 },
     { stem: 'chopping_block_axe', x: 11.2, y: 0,    z: 2.8,  yaw: -35, scale: 1.0, label: 'Колода с топором' },
 
-    // Магазин (-12, 0, +6)
+    // Магазин (-12, 0, +6) — в безопасной южной полусфере!
     { stem: 'merchant_stand',   x: -12.0, y: 0,   z: 6.0,  yaw: 90,  scale: 1 },
     { stem: 'tool_stand',       x: -14.5, y: 0,   z: 7.8,  yaw: 115, scale: 1 },
     { stem: 'sign_board',       x: -9.6,  y: 0,   z: 8.6,  yaw: 70,  scale: 1 },
@@ -385,64 +405,62 @@ function buildDefaultHeroLayout() {
     { stem: 'upgrade_pedestal', x: -9.8,  y: 0,   z: 3.6,  yaw: 18,  scale: 1, label: 'Пьедестал улучшений' },
     { stem: 'log_cart_loaded',  x: -13.2, y: 0,   z: 10.6, yaw: 145, scale: 1.0, label: 'Телега с опилками' },
 
-    // 3 милых бобра-помощника стоят прямо на помосте лесоруба (Y = 0.98 м) на уровне зоны рубки!
+    // 3 милых бобра-помощника стоят прямо на помосте лесоруба (Y = 0.98 м) — вне траектории падения!
     { stem: 'beaver_01',        x: -1.85, y: 0.98, z: 2.72, yaw: 0,   scale: 1, faceTree: true },
     { stem: 'beaver_02',        x:  2.20, y: 0.98, z: 2.45, yaw: 0,   scale: 1, faceTree: true },
-    { stem: 'beaver_03',        x:  0.48, y: 0.98, z: -3.26, yaw: 0,  scale: 1, faceTree: true },
+    { stem: 'beaver_03',        x:  3.10, y: 0.98, z: -0.95, yaw: 0,  scale: 1, faceTree: true },
 
-    // Алтарь Золотого Жёлудя (святыня бобров и редкой валюты Жёлудей!)
-    { stem: 'elf_shrine_acorn', x: -5.2, y: 0,    z: -7.2, yaw: 36,  scale: 1.05, label: 'Алтарь Золотого Жёлудя' },
+    // Алтарь Золотого Жёлудя — вынесен безопасно западнее просеки (между Магазином и СЗ-прудом!)
+    { stem: 'elf_shrine_acorn', x: -10.4, y: 0,   z: -5.8, yaw: 54,  scale: 1.05, label: 'Алтарь Золотого Жёлудя' },
 
-    // 2 эльфийские арки-ворота на северной и южной лесных тропах (на земле Y=0)
-    { stem: 'elf_arch_gate',    x: 0.0,  y: 0,    z: -21.5, yaw: 0,  scale: 1.05, label: 'Северная арка в лес' },
-    { stem: 'elf_arch_gate',    x: 0.0,  y: 0,    z:  21.5, yaw: 0,  scale: 1.05, label: 'Южная арка тропы' },
+    // 2 эльфийские арки-ворота: Южный вход (+21.5) и Дальний северный портал просеки (-36.5, за зоной кроны!)
+    { stem: 'elf_arch_gate',    x: 0.0,  y: 0,    z: -36.5, yaw: 0,  scale: 1.25, label: 'Дальняя северная арка просеки' },
+    { stem: 'elf_arch_gate',    x: 0.0,  y: 0,    z:  21.5, yaw: 0,  scale: 1.05, label: 'Южная арка входа' },
 
-    // Уютные детали живой поляны: фонарные столбы вдоль троп, указатель, банки светлячков, скамьи, прудики и кристаллы!
+    // Фонарные столбы вдоль безопасных троп и по краям дальнего портала просеки
     { stem: 'elf_lamp_post',    x:  6.4, y: 0, z:   6.8, yaw: -125, scale: 1.0, label: 'Фонарь тропы (лагерь)' },
     { stem: 'elf_lamp_post',    x: -6.4, y: 0, z:   6.6, yaw:  125, scale: 1.0, label: 'Фонарь тропы (магазин)' },
     { stem: 'elf_lamp_post',    x:  9.2, y: 0, z:  10.2, yaw:  -55, scale: 0.95, label: 'Фонарь у лагеря' },
     { stem: 'elf_lamp_post',    x: -9.2, y: 0, z:   9.6, yaw:   60, scale: 0.95, label: 'Фонарь у магазина' },
-    { stem: 'elf_lamp_post',    x:  3.2, y: 0, z: -18.2, yaw: -105, scale: 1.0, label: 'Фонарь северной арки' },
+    { stem: 'elf_lamp_post',    x:  4.6, y: 0, z: -33.5, yaw: -110, scale: 1.05, label: 'Фонарь северного портала (В)' },
+    { stem: 'elf_lamp_post',    x: -4.6, y: 0, z: -33.5, yaw:  110, scale: 1.05, label: 'Фонарь северного портала (З)' },
     { stem: 'elf_lamp_post',    x: -3.2, y: 0, z:  18.0, yaw:   75, scale: 1.0, label: 'Фонарь южной арки' },
 
     { stem: 'elf_signpost',     x:  3.2, y: 0, z:   9.8, yaw:  -25, scale: 1.0, label: 'Указатель у спавна' },
 
-    { stem: 'firefly_jar_post', x: -3.2, y: 0, z: -12.8, yaw:   80, scale: 1.0 },
-    { stem: 'firefly_jar_post', x:  3.3, y: 0, z: -10.4, yaw:  -80, scale: 1.0 },
+    { stem: 'firefly_jar_post', x: -9.6, y: 0, z: -13.2, yaw:   80, scale: 1.0 },
+    { stem: 'firefly_jar_post', x:  9.6, y: 0, z: -13.2, yaw:  -80, scale: 1.0 },
     { stem: 'firefly_jar_post', x: 15.0, y: 0, z:   2.0, yaw: -115, scale: 1.0 },
     { stem: 'firefly_jar_post', x:-15.0, y: 0, z:  -1.4, yaw:  110, scale: 1.0 },
 
     { stem: 'mossy_stone_bench', x:  7.0, y: 0, z:  11.4, yaw:  -32, scale: 1.0 },
     { stem: 'mossy_stone_bench', x: -7.2, y: 0, z:  11.2, yaw:   34, scale: 1.0 },
 
-    // Северо-западный лесной прудик с кувшинками, кристаллами, камышом и цветами
-    { stem: 'forest_pond_lily',     x: -11.5, y: 0, z: -12.2, yaw:  28, scale: 1.15, label: 'Лесной прудик (СЗ)' },
-    { stem: 'glow_crystal_cluster', x: -14.4, y: 0, z: -13.8, yaw:  42, scale: 1.10 },
-    { stem: 'reeds_01',             x:  -9.0, y: 0, z: -13.4, yaw:  15, scale: 1.15 },
-    { stem: 'reeds_01',             x: -13.6, y: 0, z: -10.0, yaw: 140, scale: 1.05 },
-    { stem: 'glow_flora_01',        x: -10.2, y: 0, z:  -9.8, yaw:  20, scale: 1.10 },
-    { stem: 'flower_patch_02',      x:  -8.4, y: 0, z: -11.4, yaw:  55, scale: 1.25 },
-    { stem: 'fern_02',              x: -14.0, y: 0, z: -11.4, yaw:  90, scale: 1.15 },
-    { stem: 'hollow_log_mushrooms', x:  -6.4, y: 0, z: -15.4, yaw:  26, scale: 1.00, label: 'Мшистое бревно (СЗ)' },
+    // Северо-западный лесной прудик — безопасно обрамляет левый фланг просеки
+    { stem: 'forest_pond_lily',     x: -14.2, y: 0, z: -12.4, yaw:  28, scale: 1.15, label: 'Лесной прудик (СЗ)' },
+    { stem: 'glow_crystal_cluster', x: -17.0, y: 0, z: -14.0, yaw:  42, scale: 1.10 },
+    { stem: 'reeds_01',             x: -11.7, y: 0, z: -13.6, yaw:  15, scale: 1.15 },
+    { stem: 'reeds_01',             x: -16.2, y: 0, z: -10.2, yaw: 140, scale: 1.05 },
+    { stem: 'glow_flora_01',        x: -12.8, y: 0, z: -10.0, yaw:  20, scale: 1.10 },
+    { stem: 'flower_patch_02',      x: -11.2, y: 0, z: -11.6, yaw:  55, scale: 1.25 },
+    { stem: 'fern_02',              x: -16.6, y: 0, z: -11.6, yaw:  90, scale: 1.15 },
+    { stem: 'hollow_log_mushrooms', x: -11.4, y: 0, z: -17.8, yaw:  26, scale: 1.00, label: 'Мшистое бревно (СЗ)' },
 
-    // Северо-восточный лесной прудик с кувшинками, скамейкой и кристаллами
-    { stem: 'forest_pond_lily',     x:  12.6, y: 0, z: -10.6, yaw: -35, scale: 1.08, label: 'Лесной прудик (СВ)' },
-    { stem: 'glow_crystal_cluster', x:  15.2, y: 0, z: -11.8, yaw: -48, scale: 1.05 },
-    { stem: 'mossy_stone_bench',    x:   9.8, y: 0, z:  -8.4, yaw: -142, scale: 0.95 },
-    { stem: 'reeds_01',             x:  14.8, y: 0, z:  -8.8, yaw: -20, scale: 1.10 },
-    { stem: 'glow_flora_02',        x:  10.8, y: 0, z: -12.6, yaw:  70, scale: 1.10 },
-    { stem: 'flower_patch_03',      x:  12.4, y: 0, z:  -7.8, yaw:  15, scale: 1.20 },
-    { stem: 'berry_bush_02',        x:  15.4, y: 0, z:  -6.8, yaw: 110, scale: 1.05 },
-    { stem: 'hollow_log_mushrooms', x:   7.4, y: 0, z: -14.6, yaw: -34, scale: 0.95, label: 'Мшистое бревно (СВ)' },
+    // Северо-восточный лесной прудик — безопасно обрамляет правый фланг просеки
+    { stem: 'forest_pond_lily',     x:  14.4, y: 0, z: -11.2, yaw: -35, scale: 1.08, label: 'Лесной прудик (СВ)' },
+    { stem: 'glow_crystal_cluster', x:  17.0, y: 0, z: -12.4, yaw: -48, scale: 1.05 },
+    { stem: 'mossy_stone_bench',    x:  11.6, y: 0, z:  -8.6, yaw: -142, scale: 0.95 },
+    { stem: 'reeds_01',             x:  16.6, y: 0, z:  -9.4, yaw: -20, scale: 1.10 },
+    { stem: 'glow_flora_02',        x:  12.6, y: 0, z: -13.2, yaw:  70, scale: 1.10 },
+    { stem: 'flower_patch_03',      x:  14.2, y: 0, z:  -8.2, yaw:  15, scale: 1.20 },
+    { stem: 'berry_bush_02',        x:  17.2, y: 0, z:  -7.4, yaw: 110, scale: 1.05 },
+    { stem: 'hollow_log_mushrooms', x:  11.6, y: 0, z: -17.6, yaw: -34, scale: 0.95, label: 'Мшистое бревно (СВ)' },
 
     // Дополнительные светящиеся кристаллы по краю поляны (запад / восток)
     { stem: 'glow_crystal_cluster', x: -16.8, y: 0, z:  12.2, yaw:  65, scale: 0.95 },
     { stem: 'glow_crystal_cluster', x:  16.8, y: 0, z:  13.2, yaw: -65, scale: 0.95 },
 
-    // Ровные каменные дорожки-ступеньки строго по центру каждой тропинки (свободны от сходней помоста!)
-    { stem: 'stepping_stones_01',   x:   0.0, y: 0, z:  -9.8, yaw:   0, scale: 1.00 },
-    { stem: 'stepping_stones_01',   x:   0.0, y: 0, z: -14.2, yaw: 180, scale: 1.00 },
-    { stem: 'stepping_stones_01',   x:   0.0, y: 0, z: -18.4, yaw:   0, scale: 1.00 },
+    // Ровные каменные дорожки-ступеньки строго по центру 3 безопасных троп (Юг, Лагерь, Магазин)
     { stem: 'stepping_stones_01',   x:   8.2, y: 0, z:   4.75, yaw: 60, scale: 0.90 },
     { stem: 'stepping_stones_01',   x:  -8.2, y: 0, z:   4.10, yaw:-63, scale: 0.90 },
     { stem: 'stepping_stones_01',   x:   0.0, y: 0, z:  10.8, yaw:   0, scale: 1.00 },
@@ -536,24 +554,26 @@ var DEFAULT_HERO_LAYOUT = buildDefaultHeroLayout();
 
 var EXCLUSION_ZONES = [
   { name: 'Гигантское дерево', x: 0,     z: 0,     r: 7.4, color: 0xe6a84c },
+  { name: 'Просека валки',     x: 0,     z: -19,   r: 9.2, color: 0xf2a830 },
   { name: 'Лагерь',            x: 12,    z: 7,     r: 6.2, color: 0x56c785 },
   { name: 'Магазин',           x: -12,   z: 6,     r: 6.2, color: 0x67b0e8 },
   { name: 'Спавн игрока',      x: 0,     z: 11,    r: 4.0, color: 0xe07070 },
-  { name: 'Северная арка',     x: 0,     z: -21.5, r: 4.2, color: 0xc292e8 },
+  { name: 'Северный портал',   x: 0,     z: -36.5, r: 5.0, color: 0xc292e8 },
   { name: 'Южная арка',        x: 0,     z:  21.5, r: 4.2, color: 0xc292e8 },
-  { name: 'Пруд СЗ',           x: -11.5, z: -12.2, r: 4.2, color: 0x58c7e0 },
-  { name: 'Пруд СВ',           x:  12.6, z: -10.6, r: 4.0, color: 0x58c7e0 }
+  { name: 'Пруд СЗ',           x: -14.2, z: -12.4, r: 4.2, color: 0x58c7e0 },
+  { name: 'Пруд СВ',           x:  14.4, z: -11.2, r: 4.0, color: 0x58c7e0 }
 ];
 
 var CAM_PRESETS = {
   overview: { tx: 0,    ty: 7.2,  tz: -4,    dist: 26,   yaw: 0.14,  pitch: 0.25 },
   spawn:    { tx: -0.6, ty: 6.8,  tz: -4,    dist: 20.5, yaw: 0.16,  pitch: -0.22, eyeAt: [2.8, 2.2, 16.5] },
   deck:     { tx: 0,    ty: 2.15, tz: 0.2,   dist: 8.5,  yaw: 0.12,  pitch: 0.04,  eyeAt: [0.95, 2.32, 8.55] },
+  corridor: { tx: 0,    ty: 4.2,  tz: -14.5, dist: 28,   yaw: -0.78, pitch: 0.34 },
   tree:     { tx: 0,    ty: 4.5,  tz: 0,     dist: 16,   yaw: 0.38,  pitch: 0.22 },
   camp:     { tx: 12.2, ty: 1.4,  tz: 6.4,   dist: 11,   yaw: -0.55, pitch: 0.24 },
   shop:     { tx: -12,  ty: 1.4,  tz: 5.6,   dist: 11.5, yaw: 0.85,  pitch: 0.24 },
-  elf:      { tx: -3.5, ty: 10.5, tz: -24.5, dist: 21,   yaw: 0.46,  pitch: 0.10 },
-  top:      { tx: 0,    ty: 0,    tz: 0,     dist: 76,   yaw: 0.0,   pitch: 1.48 }
+  elf:      { tx: -3.5, ty: 10.5, tz: -24.5, dist: 24,   yaw: 0.46,  pitch: 0.12 },
+  top:      { tx: 0,    ty: 0,    tz: -7.5,  dist: 84,   yaw: 0.0,   pitch: 1.48 }
 };
 
 // Густой живой подлесок прямо в видимой зоне поляны и Кольца 1 (135 растений без лишних скрытых draw-calls!)
@@ -577,7 +597,12 @@ var skyDome, skyCanvas, skyCtx, skyTex, starField, sunOrb, moonOrb;
 var firefliesPoints, firefliesBase = [];
 var warmGlowMat, magicGlowMat, warmHaloMat, magicHaloMat;
 var gridHelper, zonesGroup, spawnMarker, selectionRing;
-var placedGroup, forestGroup;
+var placedGroup, forestGroup, treeFallPivot;
+var guideRopes = [], fallDust = [];
+var fallState = 'standing'; // 'standing' | 'falling' | 'fallen'
+var fallTime = 0, fallDuration = 4.2, fallShake = 0, fallLandShake = 0;
+var FALL_PIVOT_Y = 1.75;
+var FALL_MAX_RAD = 88.2 * Math.PI / 180;
 var manifest = null;
 var propByStem = {};
 var glbCache = {};
@@ -1138,7 +1163,30 @@ function init() {
   addPath(0, 0, 12, 7, 2.5);
   addPath(0, 0, -12, 6, 2.5);
   addPath(0, 0, 0, 26, 2.4);
-  addPath(0, 0, 0, -26, 2.4);
+
+  // Широкая органическая ПРОСЕКА ВАЛКИ на Север (-Z): мягко скруглённая земляная полоса под ложе валки и крону
+  var corridorOuterMat = new THREE.MeshStandardMaterial({ color: 0x3b5328, roughness: 1 });
+  var corridorInnerMat = new THREE.MeshStandardMaterial({ color: 0x625039, roughness: 1 });
+  var corridorOuter = new THREE.Mesh(new THREE.PlaneGeometry(13.2, 26.0), corridorOuterMat);
+  corridorOuter.rotation.x = -Math.PI / 2;
+  corridorOuter.position.set(0, 0.013, -18.5);
+  scene.add(corridorOuter);
+
+  var corridorInner = new THREE.Mesh(new THREE.PlaneGeometry(8.8, 24.5), corridorInnerMat);
+  corridorInner.rotation.x = -Math.PI / 2;
+  corridorInner.position.set(0, 0.017, -17.5);
+  scene.add(corridorInner);
+
+  // Скруглённая подушка-площадка в конце просеки под крону гиганта (z = -24..-33)
+  var canopyPadOuter = new THREE.Mesh(new THREE.CircleGeometry(7.2, 28), corridorOuterMat);
+  canopyPadOuter.rotation.x = -Math.PI / 2;
+  canopyPadOuter.position.set(0, 0.013, -29.2);
+  scene.add(canopyPadOuter);
+
+  var canopyPad = new THREE.Mesh(new THREE.CircleGeometry(5.2, 28), corridorInnerMat);
+  canopyPad.rotation.x = -Math.PI / 2;
+  canopyPad.position.set(0, 0.017, -28.8);
+  scene.add(canopyPad);
 
   gridHelper = new THREE.GridHelper(120, 120, 0x3b4d3b, 0x2a382a);
   gridHelper.position.y = 0.03;
@@ -1178,8 +1226,29 @@ function init() {
 
   placedGroup = new THREE.Group();
   scene.add(placedGroup);
+  treeFallPivot = new THREE.Group();
+  treeFallPivot.position.set(0, FALL_PIVOT_Y, 0);
+  scene.add(treeFallPivot);
   forestGroup = new THREE.Group();
   scene.add(forestGroup);
+
+  // 2 натянутых пеньковых каната оттяжки от высокого пояса гиганта (Y=12.6м) до двух северных лебёдок (±9.2, -24.0)!
+  var ropeMat = new THREE.MeshStandardMaterial({ color: 0xc9a66b, roughness: 0.9 });
+  var ropeGeo = new THREE.CylinderGeometry(0.052, 0.052, 1.0, 6, 1, false);
+  guideRopes = [
+    {
+      treeLocal: new THREE.Vector3(-1.35, 12.6 - FALL_PIVOT_Y, -1.10),
+      winchWorld: new THREE.Vector3(-9.05, 1.12, -23.95),
+      mesh: new THREE.Mesh(ropeGeo, ropeMat)
+    },
+    {
+      treeLocal: new THREE.Vector3( 1.35, 12.6 - FALL_PIVOT_Y, -1.10),
+      winchWorld: new THREE.Vector3( 9.05, 1.12, -23.95),
+      mesh: new THREE.Mesh(ropeGeo, ropeMat)
+    }
+  ];
+  guideRopes.forEach(function (gr) { scene.add(gr.mesh); });
+  updateGuideRopes(1.0);
 
   bindUI();
   bindPointer();
@@ -1207,13 +1276,36 @@ function init() {
     .then(function () { return generateForest(forestSeed); })
     .then(function () {
       updateStats();
-      showBanner('Попробуй наверху: 🌅 Рассвет · ☀️ День · 🌙 Ночь!', 2800);
+      showBanner('Попробуй наверху: 🪵 Просека и 💥 Падение дерева!', 3000);
       window.__PLACE_READY = true;
     })
     .catch(function (err) {
       elStats.textContent = 'Ошибка: ' + err.message;
       showBanner('Ошибка загрузки: ' + err.message);
     });
+}
+
+var _ropeUp = new THREE.Vector3(0, 1, 0);
+var _ropeA = new THREE.Vector3();
+var _ropeDir = new THREE.Vector3();
+function updateGuideRopes(tension) {
+  if (!guideRopes.length || !treeFallPivot) return;
+  treeFallPivot.updateMatrixWorld(true);
+  for (var i = 0; i < guideRopes.length; i++) {
+    var gr = guideRopes[i];
+    if (tension <= 0.02) {
+      gr.mesh.visible = false;
+      continue;
+    }
+    gr.mesh.visible = true;
+    _ropeA.copy(gr.treeLocal).applyMatrix4(treeFallPivot.matrixWorld);
+    _ropeDir.subVectors(gr.winchWorld, _ropeA);
+    var len = _ropeDir.length();
+    if (len < 0.1) continue;
+    gr.mesh.position.copy(_ropeA).addScaledVector(_ropeDir, 0.5);
+    gr.mesh.scale.set(1, len, 1);
+    gr.mesh.quaternion.setFromUnitVectors(_ropeUp, _ropeDir.normalize());
+  }
 }
 
 function applyItemTransform(rec) {
@@ -1235,7 +1327,11 @@ function applyItemTransform(rec) {
   } else {
     posY = rec.y - minY;
   }
-  rec.mesh.position.set(rec.x, posY, rec.z);
+  if (rec.falls) {
+    rec.mesh.position.set(rec.x, posY - FALL_PIVOT_Y, rec.z);
+  } else {
+    rec.mesh.position.set(rec.x, posY, rec.z);
+  }
 }
 
 function spawnRecord(spec, targetGroup, targetList) {
@@ -1249,6 +1345,7 @@ function spawnRecord(spec, targetGroup, targetList) {
     scale: round2(spec.scale || 1),
     scaleZ: spec.scaleZ ? round2(spec.scaleZ) : undefined,
     locked: !!spec.locked,
+    falls: !!spec.falls,
     pinTop: !!spec.pinTop,
     rawOrigin: !!spec.rawOrigin,
     faceTree: !!spec.faceTree,
@@ -1264,7 +1361,11 @@ function spawnRecord(spec, targetGroup, targetList) {
     clone.traverse(function (o) { if (o.isMesh) o.userData.record = rec; });
     rec.mesh = clone;
     applyItemTransform(rec);
-    targetGroup.add(clone);
+    if (rec.falls && treeFallPivot && targetGroup === placedGroup) {
+      treeFallPivot.add(clone);
+    } else {
+      targetGroup.add(clone);
+    }
     targetList.push(rec);
     return rec;
   });
@@ -1282,6 +1383,16 @@ function loadInitialPlace() {
 
 function loadHeroLayout(layout) {
   clearGroup(placedGroup, placedItems);
+  if (treeFallPivot) {
+    while (treeFallPivot.children.length) treeFallPivot.remove(treeFallPivot.children[0]);
+    treeFallPivot.rotation.set(0, 0, 0);
+  }
+  fallState = 'standing';
+  fallTime = 0;
+  fallShake = 0;
+  fallLandShake = 0;
+  var btnF = document.getElementById('btnFallTest');
+  if (btnF) btnF.textContent = '💥 Падение';
   selectItem(null);
   var validSpecs = layout.filter(function (sp) { return !!(propByStem[sp.stem] || BUNDLED[sp.stem]); });
   var unique = {};
@@ -1301,7 +1412,7 @@ function loadHeroLayout(layout) {
     return Promise.all(validSpecs.map(function (sp) {
       return spawnRecord(sp, placedGroup, placedItems).catch(function () {});
     }));
-  }).then(function () { updateStats(); });
+  }).then(function () { updateGuideRopes(1.0); updateStats(); });
 }
 
 function clearGroup(group, list) {
@@ -1315,6 +1426,7 @@ function saveLayoutLocal() {
       var o = { stem: r.stem, x: round2(r.x), y: round2(r.y), z: round2(r.z), yaw: Math.round(r.yaw), scale: round2(r.scale) };
       if (r.scaleZ) o.scaleZ = round2(r.scaleZ);
       if (r.locked) o.locked = true;
+      if (r.falls) o.falls = true;
       if (r.pinTop) o.pinTop = true;
       if (r.rawOrigin) o.rawOrigin = true;
       if (r.faceTree) o.faceTree = true;
@@ -1325,8 +1437,10 @@ function saveLayoutLocal() {
 }
 
 function isInsideExclusion(x, z) {
-  // Держим чистыми северную и южную лесные тропы через эльфийские арки!
-  if (Math.abs(x) < 2.8 && Math.abs(z) < 28.5) return true;
+  // Держим полностью чистой СЕВЕРНУЮ ПРОСЕКУ ВАЛКИ (-Z, ширина ~20м) для безопасного падения 26м гиганта!
+  if (Math.abs(x) < 10.2 && z < -3.5 && z > -39.5) return true;
+  // Держим чистой южную входную тропу через южную эльфийскую арку
+  if (Math.abs(x) < 2.8 && z >= 0 && z < 28.5) return true;
   // Держим чистыми диагональные тропинки к лагерю и магазину!
   if (z > 0 && z < 8.5) {
     var dCamp = Math.abs(x * 7 - z * 12) / Math.hypot(12, 7);
@@ -1350,13 +1464,14 @@ function generateForest(seed) {
   var rng = mulberry32(seed);
   var specs = [];
 
-  // 1) Кольцо 2 — 20 могучих гигантов второго эшелона (R = 37..47 м), перекрывают все просветы!
+  // 1) Кольцо 2 — могучие гиганты второго эшелона (R = 37..47 м), оставляем чистый просвет просеки на Севере!
   var nRing2 = 20;
   for (var i2 = 0; i2 < nRing2; i2++) {
     var a2 = (i2 / nRing2) * Math.PI * 2 + 0.31 + (rng() - 0.5) * 0.14;
     var r2 = 37.5 + rng() * 9.5;
     var x2 = round2(Math.sin(a2) * r2);
     var z2 = round2(Math.cos(a2) * r2);
+    if (Math.abs(x2) < 12.5 && z2 < -15.0) continue; // Свободная долина за просекой валки!
     var st2 = (i2 % 2 === 0) ? 'giant_bg_tree_02' : 'giant_bg_tree_01';
     var sc2 = round2(1.06 + rng() * 0.24);
     specs.push({ stem: st2, x: x2, y: 0, z: z2, yaw: Math.floor(rng() * 360), scale: sc2 });
@@ -1635,6 +1750,11 @@ function bindUI() {
     var b = e.target.closest('.tod-btn');
     if (b && b.dataset.tod) setTimeOfDay(b.dataset.tod);
   });
+
+  var btnFall = document.getElementById('btnFallTest');
+  if (btnFall) {
+    btnFall.addEventListener('click', function () { togglePlaceFall(); });
+  }
 
   document.querySelectorAll('[data-close]').forEach(function (b) {
     b.addEventListener('click', closeAllSheets);
@@ -1922,11 +2042,133 @@ window.__placeSetOrbit = function (tx, ty, tz, dist, yaw, pitch) {
   updateCamera();
 };
 
+function setChopRingVisible(vis) {
+  for (var i = 0; i < placedItems.length; i++) {
+    if (placedItems[i].stem === 'trunk_chop_ring' && placedItems[i].mesh) {
+      placedItems[i].mesh.visible = vis;
+    }
+  }
+}
+
+function spawnFallDust() {
+  var dustMat = new THREE.MeshBasicMaterial({ color: 0xcab58a, transparent: true, opacity: 0.72, depthWrite: false });
+  var dustGeo = new THREE.DodecahedronGeometry(1.0, 0);
+  for (var i = 0; i < 18; i++) {
+    var m = new THREE.Mesh(dustGeo, dustMat.clone());
+    var zPos = -9.5 - Math.random() * 21.5;
+    var xPos = (Math.random() - 0.5) * 6.8;
+    var sc = 0.7 + Math.random() * 1.3;
+    m.position.set(xPos, 0.4 + Math.random() * 0.6, zPos);
+    m.scale.setScalar(sc);
+    scene.add(m);
+    fallDust.push({
+      mesh: m,
+      vx: (Math.random() - 0.5) * 3.8 + (xPos >= 0 ? 1.4 : -1.4),
+      vy: 1.6 + Math.random() * 2.4,
+      vz: (Math.random() - 0.5) * 2.0,
+      age: 0,
+      life: 1.6 + Math.random() * 0.9,
+      baseSc: sc
+    });
+  }
+}
+
+function applyFallAngle(u) {
+  if (!treeFallPivot) return;
+  var clamped = Math.max(0, Math.min(1, u));
+  // Реалистичное ускорение тяжёлого гиганта + мягкий упругий отскок на бревенчатом ложе
+  var ang;
+  if (clamped < 0.88) {
+    var k = clamped / 0.88;
+    ang = FALL_MAX_RAD * Math.pow(k, 2.75);
+  } else {
+    var b = (clamped - 0.88) / 0.12;
+    ang = FALL_MAX_RAD - Math.sin(b * Math.PI) * 0.032 * (1 - b);
+  }
+  // Поворот вокруг -X валит дерево строго на Север (-Z), прямо на 3 бревенчатых ложа просеки!
+  treeFallPivot.rotation.set(-ang, 0, 0);
+  updateGuideRopes(clamped < 0.88 ? 1.0 : 0.0);
+}
+
+function togglePlaceFall() {
+  var btnF = document.getElementById('btnFallTest');
+  if (fallState === 'standing') {
+    fallState = 'falling';
+    fallTime = 0;
+    fallShake = 0.18;
+    fallLandShake = 0;
+    setChopRingVisible(false);
+    if (btnF) btnF.textContent = '🌲 Поднять';
+    if (povMode) setCameraPreset('corridor');
+    showBanner('Гигант валится точно по Северной просеке на бревенчатые ложа!', 3400);
+  } else {
+    fallState = 'standing';
+    fallTime = 0;
+    fallShake = 0;
+    fallLandShake = 0;
+    if (treeFallPivot) treeFallPivot.rotation.set(0, 0, 0);
+    setChopRingVisible(true);
+    updateGuideRopes(1.0);
+    if (btnF) btnF.textContent = '💥 Падение';
+    showBanner('Гигант восстановлен на пне — тросы оттяжки натянуты!', 2000);
+  }
+}
+
+window.__triggerPlaceFall = togglePlaceFall;
+window.__setFallProgress = function (u) {
+  fallState = u >= 1 ? 'fallen' : (u <= 0 ? 'standing' : 'falling');
+  fallTime = u * fallDuration;
+  fallShake = 0;
+  fallLandShake = 0;
+  setChopRingVisible(u <= 0.01);
+  applyFallAngle(u);
+  var btnF = document.getElementById('btnFallTest');
+  if (btnF) btnF.textContent = u > 0.01 ? '🌲 Поднять' : '💥 Падение';
+};
+
 var tAnim = 0;
 function animate() {
   requestAnimationFrame(animate);
   var dt = Math.min(clock.getDelta(), 0.05);
   tAnim += dt;
+
+  // Анимация контролируемого падения гиганта в Северную просеку валки
+  if (fallState === 'falling') {
+    var prevU = fallTime / fallDuration;
+    fallTime += dt;
+    var u = Math.min(1, fallTime / fallDuration);
+    applyFallAngle(u);
+    if (prevU < 0.88 && u >= 0.88) {
+      fallLandShake = 0.65;
+      fallShake = 0;
+      spawnFallDust();
+    } else if (u < 0.88) {
+      fallShake = 0.06 + 0.16 * Math.pow(u / 0.88, 2);
+    }
+    if (u >= 1) {
+      fallState = 'fallen';
+      fallShake = 0;
+    }
+  }
+  if (fallLandShake > 0.001) {
+    fallLandShake = Math.max(0, fallLandShake - dt * 1.15);
+  }
+
+  for (var di = fallDust.length - 1; di >= 0; di--) {
+    var d = fallDust[di];
+    d.age += dt;
+    if (d.age >= d.life) {
+      scene.remove(d.mesh);
+      fallDust.splice(di, 1);
+      continue;
+    }
+    var du = d.age / d.life;
+    d.mesh.position.x += d.vx * dt;
+    d.mesh.position.y += d.vy * dt * (1 - du * 0.6);
+    d.mesh.position.z += d.vz * dt;
+    d.mesh.scale.setScalar(d.baseSc * (1 + du * 1.8));
+    d.mesh.material.opacity = 0.72 * (1 - du);
+  }
 
   var k = 1 - Math.pow(0.001, dt);
   camDist = lerp(camDist, camGoal.dist, k);
@@ -1936,6 +2178,13 @@ function animate() {
   camTarget.y = lerp(camTarget.y, camGoal.ty, k);
   camTarget.z = lerp(camTarget.z, camGoal.tz, k);
   updateCamera();
+
+  var amp = fallShake + fallLandShake;
+  if (amp > 0.002) {
+    camera.position.x += (Math.random() - 0.5) * amp;
+    camera.position.y += (Math.random() - 0.5) * amp;
+    camera.position.z += (Math.random() - 0.5) * amp;
+  }
 
   // Мерцание костра и фонарей с учётом времени суток (тёплый локальный свет без засветки поляны!)
   var fireBase = (timeOfDay === 'night') ? 1.25 : (timeOfDay === 'dawn' ? 0.80 : 0.28);

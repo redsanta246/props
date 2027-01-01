@@ -566,9 +566,26 @@ function buildScene() {
   fire.position.set(-12.5, 0, 5.5);
   scene.add(fire);
 
-  // Круговой деревянный помост лесоруба с 4 сходнями и 6 фонарями (Y = 0.98 м — грудь игрока ровно на 1.75 м!)
+  // Круговой деревянный помост лесоруба с 3 безопасными сходнями, 6 фонарями и северными воротами валки!
   if (trunkVariants['chop_deck_ring']) {
     scene.add(trunkVariants['chop_deck_ring']);
+  }
+
+  // Северная просека валки (-Z) + 3 бревенчатых ложа-подкладки (гигант всегда падает точно на них!)
+  var corrPad = new THREE.Mesh(
+    new THREE.PlaneGeometry(10.5, 28.0),
+    new THREE.MeshStandardMaterial({ color: 0x5c4a34, roughness: 1 })
+  );
+  corrPad.rotation.x = -Math.PI / 2;
+  corrPad.position.set(0, 0.014, -18.5);
+  scene.add(corrPad);
+  if (trunkVariants['timber_skid_cradle']) {
+    [-11.5, -17.2, -22.8].forEach(function (cz) {
+      var cr = trunkVariants['timber_skid_cradle'].clone(true);
+      cr.position.set(0, 0, cz);
+      cr.scale.setScalar(1.05);
+      scene.add(cr);
+    });
   }
 
   // Два бобра (появляются прямо на деревянном помосте у зоны рубки, когда нанимаются за жёлуди!)
@@ -1152,16 +1169,14 @@ function startFall() {
   if (phase !== 'idle') return;
   if (targetMarker) targetMarker.visible = false;
   if (toolPivot) toolPivot.visible = false;
-  var d = new THREE.Vector3(-lastHitDir.x, 0, -lastHitDir.z);
-  if (d.lengthSq() < 0.001) d.set(1, 0, 0);
-  d.normalize();
-  fallDir.copy(d);
+  // Натянутые канаты лебёдок направляют падение строго на Север (-Z) прямо на бревенчатые ложа!
+  fallDir.set(0, 0, -1);
   fallAxis.set(fallDir.z, 0, -fallDir.x).normalize();
   phase = 'lean';
   phaseStart = performance.now();
   syncRadialVisuals();
-  say('Шпилька трещит — держись!');
-  setStatus('стоит на тонкой шпильке…');
+  say('Шпилька трещит — валится по просеке!');
+  setStatus('стоит на тонкой шпильке — наклон к просеке валки…');
 }
 function beginFalling() {
   phase = 'fall';
@@ -1639,10 +1654,7 @@ function animate() {
     fallShake = 0; landShake = 0;
     var wobble = Math.sin(nowMs * 0.028) * shakeT * 0.68;
     var tiltDeg = G.ringsCleared >= 4 ? Math.min((G.ringsCleared - 3) * 1.1, S.tilt) : 0;
-    var tiltDir = new THREE.Vector3(-lastHitDir.x, 0, -lastHitDir.z);
-    if (tiltDir.lengthSq() < 0.001) tiltDir.set(1, 0, 0);
-    tiltDir.normalize();
-    var idleAxis = new THREE.Vector3(tiltDir.z, 0, -tiltDir.x).normalize();
+    var idleAxis = new THREE.Vector3(-1, 0, 0); // Плавный крен строго в сторону Северной просеки (-Z)!
     treeGroup.quaternion.setFromAxisAngle(idleAxis, (tiltDeg + wobble) * Math.PI / 180);
     upperGroup.quaternion.identity();
     upperGroup.position.set(0, BREAK_Y, 0);
@@ -1689,7 +1701,7 @@ function animate() {
   }
 
   placeBubble();
-  if (elHud) elHud.textContent = 'FPS ' + Math.round(1 / Math.max(raw, 0.0001)) + ' · v2.4';
+  if (elHud) elHud.textContent = 'FPS ' + Math.round(1 / Math.max(raw, 0.0001)) + ' · v2.5';
 
   var nums = document.getElementsByClassName('floatnum');
   for (var ni = 0; ni < nums.length; ni++) {

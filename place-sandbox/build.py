@@ -26,8 +26,9 @@ CORE_STEMS = [
     "elf_wrap_balcony", "elf_house_tree", "elf_watchtower_pod",
     "elf_rope_bridge", "elf_lantern_bracket", "elf_spiral_stair", "elf_arch_gate",
     "elf_lamp_post", "elf_signpost", "firefly_jar_post", "elf_shrine_acorn",
-    # Лагерь и помост рубки (8)
+    # Лагерь, помост рубки и оборудование просеки валки (11)
     "tent", "campfire", "stump_seat", "wizard_sit", "workbench", "woodpile", "chopping_block_axe", "chop_deck_ring",
+    "timber_skid_cradle", "felling_winch_anchor", "felling_barrier_sign",
     # Магазин (7)
     "merchant_stand", "tool_stand", "sign_board", "log_pile_sale", "coin_pile", "upgrade_pedestal", "log_cart_loaded",
     # 3 милых бобра (3)

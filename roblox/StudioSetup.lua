@@ -330,14 +330,7 @@ if hasAnyTrunk then
 		table.insert(missingLog, "canopy_cluster")
 	end
 
-	-- Обхватной эльфийский балкон (Y=13.8) и 2 фонаря на кронштейнах (Y=9.8) падают вместе со стволом!
-	local tplWrap = findImported("elf_wrap_balcony")
-	if tplWrap then
-		placeHero(tplWrap, "HeroElfBalcony", Vector3.new(0, 13.8, 0), 0, 1.30, falling, {
-			rawMinY = RAW_ORIGIN_MIN_Y.elf_wrap_balcony,
-		})
-		table.insert(placedLog, "HeroElfBalcony (Y=13.8 в FallingAssembly)")
-	end
+	-- 2 фонаря на кронштейнах (Y=9.8) падают вместе со стволом (эльфийские балконы — на окружающих великанах Кольца 1!)
 	local tplBrk = findImported("elf_lantern_bracket")
 	if tplBrk then
 		placeHero(tplBrk, "HeroLantern_Camp", Vector3.new(1.40, 9.8, 1.40), 45, 1.15, falling, {
@@ -354,10 +347,22 @@ else
 	table.insert(missingLog, "trunk_chop_ring + trunk_stump_base + trunk_upper_tall")
 end
 
--- 3. Расставляем Лагерь, Магазин и 2 эльфийские арки-ворота на земле (Y = 0)
+-- 3. Расставляем Лагерь, Магазин, Просеку валки и 2 эльфийские арки-ворота на земле (Y = 0)
 local heroLayout = {
-	-- Круговой помост лесоруба с 4 сходнями и 6 фонарями (Y = 0.98 м — грудь игрока ровно на 1.75 м!)
+	-- Круговой помост лесоруба с 3 безопасными сходнями, 6 фонарями и открытыми северными воротами валки!
 	{ stem = "chop_deck_ring",  name = "ChopDeckRing", pos = Vector3.new(0, 0, 0), yaw = 0, scale = 1.0 },
+	-- === СЕВЕРНАЯ ПРОСЕКА ВАЛКИ (-Z): 3 ложа валки, 2 лебёдки-якоря, 6 защитных барьеров ===
+	{ stem = "timber_skid_cradle",   name = "SkidCradle_1",    pos = Vector3.new( 0.0, 0, -11.5), yaw =   0, scale = 1.05 },
+	{ stem = "timber_skid_cradle",   name = "SkidCradle_2",    pos = Vector3.new( 0.0, 0, -17.2), yaw =   0, scale = 1.05 },
+	{ stem = "timber_skid_cradle",   name = "SkidCradle_3",    pos = Vector3.new( 0.0, 0, -22.8), yaw =   0, scale = 1.05 },
+	{ stem = "felling_winch_anchor", name = "FellingWinch_W",  pos = Vector3.new(-9.2, 0, -24.2), yaw =  21, scale = 1.08 },
+	{ stem = "felling_winch_anchor", name = "FellingWinch_E",  pos = Vector3.new( 9.2, 0, -24.2), yaw = -21, scale = 1.08 },
+	{ stem = "felling_barrier_sign", name = "FellingBar_W1",   pos = Vector3.new(-7.4, 0, -10.0), yaw = -90, scale = 1.00 },
+	{ stem = "felling_barrier_sign", name = "FellingBar_W2",   pos = Vector3.new(-7.4, 0, -15.6), yaw = -90, scale = 1.00 },
+	{ stem = "felling_barrier_sign", name = "FellingBar_W3",   pos = Vector3.new(-7.4, 0, -21.2), yaw = -90, scale = 1.00 },
+	{ stem = "felling_barrier_sign", name = "FellingBar_E1",   pos = Vector3.new( 7.4, 0, -10.0), yaw =  90, scale = 1.00 },
+	{ stem = "felling_barrier_sign", name = "FellingBar_E2",   pos = Vector3.new( 7.4, 0, -15.6), yaw =  90, scale = 1.00 },
+	{ stem = "felling_barrier_sign", name = "FellingBar_E3",   pos = Vector3.new( 7.4, 0, -21.2), yaw =  90, scale = 1.00 },
 	-- Лагерь лесоруба (+12, 0, +7)
 	{ stem = "tent",            pos = Vector3.new(12.0, 0, 9.5),    yaw = 20 },
 	{ stem = "campfire",        pos = Vector3.new(12.0, 0, 5.5),    yaw = 0 },
@@ -372,46 +377,44 @@ local heroLayout = {
 	{ stem = "coin_pile",       pos = Vector3.new(-11.4, 0, 4.9),   yaw = 0 },
 	-- Один рунный пьедестал улучшений у магазина (без дублей!)
 	{ stem = "upgrade_pedestal", name = "UpgradePedestal", pos = Vector3.new(-9.8, 0, 3.6), yaw = 18 },
-	-- 2 эльфийские арки-ворота на северной и южной тропах
-	{ stem = "elf_arch_gate", name = "NorthArchGate", pos = Vector3.new(0, 0, -21.5), yaw = 0, scale = 1.05 },
+	-- 2 эльфийские арки-ворота: Южный вход (+21.5) и Дальний северный портал просеки (-36.5, за зоной кроны!)
+	{ stem = "elf_arch_gate", name = "NorthArchGate", pos = Vector3.new(0, 0, -36.5), yaw = 0, scale = 1.25 },
 	{ stem = "elf_arch_gate", name = "SouthArchGate", pos = Vector3.new(0, 0,  21.5), yaw = 0, scale = 1.05 },
-	-- 6 эльфийских фонарных столбов вдоль троп
+	-- Фонарные столбы вдоль безопасных троп и у дальнего портала просеки
 	{ stem = "elf_lamp_post", name = "LampPost_1", pos = Vector3.new( 6.4, 0,   6.8), yaw = -125, scale = 1.0 },
 	{ stem = "elf_lamp_post", name = "LampPost_2", pos = Vector3.new(-6.4, 0,   6.6), yaw =  125, scale = 1.0 },
 	{ stem = "elf_lamp_post", name = "LampPost_3", pos = Vector3.new( 9.2, 0,  10.2), yaw =  -55, scale = 0.95 },
 	{ stem = "elf_lamp_post", name = "LampPost_4", pos = Vector3.new(-9.2, 0,   9.6), yaw =   60, scale = 0.95 },
-	{ stem = "elf_lamp_post", name = "LampPost_5", pos = Vector3.new( 3.2, 0, -18.2), yaw = -105, scale = 1.0 },
-	{ stem = "elf_lamp_post", name = "LampPost_6", pos = Vector3.new(-3.2, 0,  18.0), yaw =   75, scale = 1.0 },
+	{ stem = "elf_lamp_post", name = "LampPost_5", pos = Vector3.new( 4.6, 0, -33.5), yaw = -110, scale = 1.05 },
+	{ stem = "elf_lamp_post", name = "LampPost_6", pos = Vector3.new(-4.6, 0, -33.5), yaw =  110, scale = 1.05 },
+	{ stem = "elf_lamp_post", name = "LampPost_7", pos = Vector3.new(-3.2, 0,  18.0), yaw =   75, scale = 1.0 },
 	-- Указатель у спавна, столбики со светлячками и мшистые скамьи
 	{ stem = "elf_signpost",      name = "SpawnSignpost",  pos = Vector3.new(  3.2, 0,   9.8), yaw =  -25, scale = 1.0 },
-	{ stem = "firefly_jar_post",  name = "FireflyJar_1",   pos = Vector3.new( -3.2, 0, -12.8), yaw =   80, scale = 1.0 },
-	{ stem = "firefly_jar_post",  name = "FireflyJar_2",   pos = Vector3.new(  3.3, 0, -10.4), yaw =  -80, scale = 1.0 },
+	{ stem = "firefly_jar_post",  name = "FireflyJar_1",   pos = Vector3.new( -9.6, 0, -13.2), yaw =   80, scale = 1.0 },
+	{ stem = "firefly_jar_post",  name = "FireflyJar_2",   pos = Vector3.new(  9.6, 0, -13.2), yaw =  -80, scale = 1.0 },
 	{ stem = "firefly_jar_post",  name = "FireflyJar_3",   pos = Vector3.new( 15.0, 0,   2.0), yaw = -115, scale = 1.0 },
 	{ stem = "firefly_jar_post",  name = "FireflyJar_4",   pos = Vector3.new(-15.0, 0,  -1.4), yaw =  110, scale = 1.0 },
 	{ stem = "mossy_stone_bench", name = "ForestBench_1",  pos = Vector3.new(  7.0, 0,  11.4), yaw =  -32, scale = 1.0 },
 	{ stem = "mossy_stone_bench", name = "ForestBench_2",  pos = Vector3.new( -7.2, 0,  11.2), yaw =   34, scale = 1.0 },
-	{ stem = "mossy_stone_bench", name = "PondBench_NE",   pos = Vector3.new(  9.8, 0,  -8.4), yaw = -142, scale = 0.95 },
-	-- 2 лесных прудика с кувшинками и 4 кластера светящихся кристаллов
-	{ stem = "forest_pond_lily",     name = "ForestPond_NW", pos = Vector3.new(-11.5, 0, -12.2), yaw =  28, scale = 1.15 },
-	{ stem = "forest_pond_lily",     name = "ForestPond_NE", pos = Vector3.new( 12.6, 0, -10.6), yaw = -35, scale = 1.08 },
-	{ stem = "glow_crystal_cluster", name = "Crystals_NW",   pos = Vector3.new(-14.4, 0, -13.8), yaw =  42, scale = 1.10 },
-	{ stem = "glow_crystal_cluster", name = "Crystals_NE",   pos = Vector3.new( 15.2, 0, -11.8), yaw = -48, scale = 1.05 },
+	{ stem = "mossy_stone_bench", name = "PondBench_NE",   pos = Vector3.new( 11.6, 0,  -8.6), yaw = -142, scale = 0.95 },
+	-- 2 лесных прудика с кувшинками (безопасно по флангам просеки!) и 4 кластера кристаллов
+	{ stem = "forest_pond_lily",     name = "ForestPond_NW", pos = Vector3.new(-14.2, 0, -12.4), yaw =  28, scale = 1.15 },
+	{ stem = "forest_pond_lily",     name = "ForestPond_NE", pos = Vector3.new( 14.4, 0, -11.2), yaw = -35, scale = 1.08 },
+	{ stem = "glow_crystal_cluster", name = "Crystals_NW",   pos = Vector3.new(-17.0, 0, -14.0), yaw =  42, scale = 1.10 },
+	{ stem = "glow_crystal_cluster", name = "Crystals_NE",   pos = Vector3.new( 17.0, 0, -12.4), yaw = -48, scale = 1.05 },
 	{ stem = "glow_crystal_cluster", name = "Crystals_SW",   pos = Vector3.new(-16.8, 0,  12.2), yaw =  65, scale = 0.95 },
 	{ stem = "glow_crystal_cluster", name = "Crystals_SE",   pos = Vector3.new( 16.8, 0,  13.2), yaw = -65, scale = 0.95 },
-	-- Ровные каменные дорожки-ступеньки строго по центру тропинок (свободны от сходней помоста!)
-	{ stem = "stepping_stones_01", name = "Stones_N1",   pos = Vector3.new( 0.0, 0,  -9.8), yaw =   0, scale = 1.00 },
-	{ stem = "stepping_stones_01", name = "Stones_N2",   pos = Vector3.new( 0.0, 0, -14.2), yaw = 180, scale = 1.00 },
-	{ stem = "stepping_stones_01", name = "Stones_N3",   pos = Vector3.new( 0.0, 0, -18.4), yaw =   0, scale = 1.00 },
+	-- Ровные каменные дорожки-ступеньки строго по центру 3 безопасных троп (Юг, Лагерь, Магазин)
 	{ stem = "stepping_stones_01", name = "Stones_Camp", pos = Vector3.new( 8.2, 0,  4.75), yaw =  60, scale = 0.90 },
 	{ stem = "stepping_stones_01", name = "Stones_Shop", pos = Vector3.new(-8.2, 0,  4.10), yaw = -63, scale = 0.90 },
 	{ stem = "stepping_stones_01", name = "Stones_S1",   pos = Vector3.new( 0.0, 0,  10.8), yaw =   0, scale = 1.00 },
 	{ stem = "stepping_stones_01", name = "Stones_S2",   pos = Vector3.new( 0.0, 0,  15.8), yaw = 180, scale = 1.00 },
-	-- Сюжетные детали мира (алтарь жёлудя, телега с опилками, колода с топором, мшистые брёвна с грибами)
-	{ stem = "elf_shrine_acorn",     name = "AcornShrine",      pos = Vector3.new( -5.2, 0,  -7.2), yaw =  36, scale = 1.05 },
+	-- Сюжетные детали мира (безопасно вне зоны падения!)
+	{ stem = "elf_shrine_acorn",     name = "AcornShrine",      pos = Vector3.new(-10.4, 0,  -5.8), yaw =  54, scale = 1.05 },
 	{ stem = "log_cart_loaded",      name = "ShopLogCart",      pos = Vector3.new(-13.2, 0,  10.6), yaw = 145, scale = 1.00 },
 	{ stem = "chopping_block_axe",   name = "CampChopBlock",    pos = Vector3.new( 11.2, 0,   2.8), yaw = -35, scale = 1.00 },
-	{ stem = "hollow_log_mushrooms", name = "HollowLog_NW",     pos = Vector3.new( -6.4, 0, -15.4), yaw =  26, scale = 1.00 },
-	{ stem = "hollow_log_mushrooms", name = "HollowLog_NE",     pos = Vector3.new(  7.4, 0, -14.6), yaw = -34, scale = 0.95 },
+	{ stem = "hollow_log_mushrooms", name = "HollowLog_NW",     pos = Vector3.new(-11.4, 0, -17.8), yaw =  26, scale = 1.00 },
+	{ stem = "hollow_log_mushrooms", name = "HollowLog_NE",     pos = Vector3.new( 11.6, 0, -17.6), yaw = -34, scale = 0.95 },
 }
 
 local movedOriginals = {}
@@ -439,7 +442,7 @@ for _, spec in ipairs(heroLayout) do
 	end
 end
 
--- 3b. Гладкая физическая коллизия кругового помоста + 4 пологих пандуса + 6 тёплых ночных PointLight у ствола!
+-- 3b. Гладкая физическая коллизия кругового помоста + 3 безопасных пандуса + 6 ночных PointLight + канаты лебёдок!
 do
 	local oldDeckCol = heroFolder:FindFirstChild("ChopDeckPhysicsAndLights")
 	if oldDeckCol then oldDeckCol:Destroy() end
@@ -447,7 +450,7 @@ do
 	deckFolder.Name = "ChopDeckPhysicsAndLights"
 	deckFolder.Parent = heroFolder
 
-	local m2s = SCALE
+	local m2s = M2S
 	local deckY = 0.98 * m2s
 	local rMid = 3.64 * m2s
 	local segW = 1.98 * m2s
@@ -464,8 +467,8 @@ do
 		p.Parent = deckFolder
 	end
 
-	-- 4 пологих пандуса (23°) точно по направлениям троп: Юг (0°), Лагерь (+60°), Север (180°), Магазин (-63°)
-	for idx, rdeg in ipairs({ 0, 60, 180, -63 }) do
+	-- 3 пологих пандуса (23°) точно по безопасным тропам: Юг (0°), Лагерь (+60°), Магазин (-63°). Север (180°) — просека валки!
+	for idx, rdeg in ipairs({ 0, 60, -63 }) do
 		local rad = math.rad(rdeg)
 		local rCenter = 5.70 * m2s
 		local rampRun = 2.30 * m2s
@@ -481,8 +484,8 @@ do
 		w.Parent = deckFolder
 	end
 
-	-- 6 тёплых ночных светильников прямо над помостом (освещают кору, V-выруб и бобров на 360°!)
-	for idx, ldeg in ipairs({ 30, 102, 144, -144, -104, -31 }) do
+	-- 6 тёплых ночных светильников над помостом (северные на ±134° оставляют чистый коридор для падающего ствола!)
+	for idx, ldeg in ipairs({ 30, 96, 134, -134, -96, -31 }) do
 		local rad = math.rad(ldeg)
 		local bulb = Instance.new("Part")
 		bulb.Name = "DeckLanternLight_" .. tostring(idx)
@@ -500,7 +503,36 @@ do
 		light.Shadows = false
 		light.Parent = bulb
 	end
-	table.insert(placedLog, "ChopDeckPhysicsAndLights (помост + 4 пандуса + 6 фонарей)")
+
+	-- 2 натянутых пеньковых каната оттяжки от верхнего пояса гиганта до лебёдок (±9.05, 1.12, -23.95)
+	for rIdx, side in ipairs({ -1, 1 }) do
+		local pA = Vector3.new(side * 1.35, 12.6, -1.10) * m2s
+		local pB = Vector3.new(side * 9.05, 1.12, -23.95) * m2s
+		local dist = (pB - pA).Magnitude
+		local rope = Instance.new("Part")
+		rope.Name = "FellingGuideRope_" .. tostring(rIdx)
+		rope.Shape = Enum.PartType.Cylinder
+		rope.Size = Vector3.new(dist, 0.12 * m2s, 0.12 * m2s)
+		rope.CFrame = CFrame.lookAt((pA + pB) * 0.5, pB) * CFrame.Angles(0, math.pi * 0.5, 0)
+		rope.Color = Color3.fromRGB(201, 166, 107)
+		rope.Material = Enum.Material.Fabric
+		rope.Anchored = true
+		rope.CanCollide = false
+		rope.Parent = deckFolder
+	end
+
+	-- Вытоптанный настил Северной просеки валки (-Z)
+	local bed = Instance.new("Part")
+	bed.Name = "FellingCorridorBed"
+	bed.Size = Vector3.new(11.0 * m2s, 0.08 * m2s, 30.0 * m2s)
+	bed.CFrame = CFrame.new(0, 0.02 * m2s, -19.5 * m2s)
+	bed.Color = Color3.fromRGB(108, 87, 60)
+	bed.Material = Enum.Material.Ground
+	bed.Anchored = true
+	bed.CanCollide = false
+	bed.Parent = deckFolder
+
+	table.insert(placedLog, "ChopDeckPhysicsAndLights (помост + 3 пандуса + 6 фонарей + канаты просеки)")
 end
 
 -- Убираем исходники Hero-моделей из корня Workspace в Assets/Props, чтобы не дублировались
@@ -546,20 +578,22 @@ local tplBridge = findImported("elf_rope_bridge")
 local tplStair = findImported("elf_spiral_stair")
 local tplBracket = findImported("elf_lantern_bracket")
 
+-- Северная пара T0 и T9 раздвинута до ±16.2 м, открывая чистую ПРОСЕКУ ВАЛКИ на Север (-Z)!
 local ring1Trees = {
-	{ id = "T0", x = -11.4, z = -24.5, g = 2, rTrunk = 1.60, yaw = 18,  balcony = true,  building = "house", stairYaw = 0,    lantern = false },
-	{ id = "T1", x = -23.0, z = -12.2, g = 1, rTrunk = 1.48, yaw = 72,  balcony = true,  building = "tower", stairYaw = nil,  lantern = true },
+	{ id = "T0", x = -16.2, z = -24.2, g = 2, rTrunk = 1.60, yaw = 18,  balcony = true,  building = "tower", stairYaw = 0,    lantern = true },
+	{ id = "T1", x = -24.4, z = -11.4, g = 1, rTrunk = 1.48, yaw = 72,  balcony = true,  building = "house", stairYaw = nil,  lantern = true },
 	{ id = "T2", x = -26.6, z =   4.7, g = 2, rTrunk = 1.60, yaw = 135, balcony = true,  building = "house", stairYaw = nil,  lantern = true },
 	{ id = "T3", x = -18.7, z =  20.8, g = 1, rTrunk = 1.48, yaw = 205, balcony = false, building = nil,     stairYaw = nil,  lantern = true },
 	{ id = "T4", x =  -7.8, z =  26.8, g = 2, rTrunk = 1.60, yaw = 260, balcony = false, building = nil,     stairYaw = nil,  lantern = false },
 	{ id = "T5", x =   8.0, z =  26.8, g = 1, rTrunk = 1.48, yaw = 310, balcony = false, building = nil,     stairYaw = nil,  lantern = false },
 	{ id = "T6", x =  22.1, z =  17.2, g = 2, rTrunk = 1.60, yaw = 42,  balcony = true,  building = "tower", stairYaw = nil,  lantern = true },
 	{ id = "T7", x =  27.0, z =   0.9, g = 1, rTrunk = 1.48, yaw = 108, balcony = true,  building = "house", stairYaw = -90,  lantern = false },
-	{ id = "T8", x =  21.8, z = -15.9, g = 2, rTrunk = 1.60, yaw = 164, balcony = true,  building = "house", stairYaw = nil,  lantern = true },
-	{ id = "T9", x =   8.6, z = -26.5, g = 1, rTrunk = 1.48, yaw = 230, balcony = true,  building = "tower", stairYaw = nil,  lantern = true },
+	{ id = "T8", x =  23.6, z = -13.8, g = 2, rTrunk = 1.60, yaw = 164, balcony = true,  building = "house", stairYaw = nil,  lantern = true },
+	{ id = "T9", x =  16.2, z = -24.2, g = 1, rTrunk = 1.48, yaw = 230, balcony = true,  building = "tower", stairYaw = nil,  lantern = true },
 }
 
-local ring1Bridges = { { 3, 2 }, { 2, 1 }, { 1, 10 }, { 10, 9 }, { 9, 8 }, { 8, 7 } } -- T2↔T1↔T0↔T9↔T8↔T7↔T6
+-- Два крыла мостов (западное T2↔T1↔T0 и восточное T9↔T8↔T7↔T6) — НЕ пересекают северную просеку падения!
+local ring1Bridges = { { 3, 2 }, { 2, 1 }, { 10, 9 }, { 9, 8 }, { 8, 7 } }
 
 local forestCount = 0
 local BALCONY_Y = 11.8
@@ -622,25 +656,27 @@ if tplGiant1 then
 		end
 	end
 
-	-- Кольцо 2: 20 дальних великанов второго эшелона (R = 37.5..47 м, CanCollide = false для 60 FPS!)
+	-- Кольцо 2: дальние великаны второго эшелона (R = 37.5..47 м, чистая долина за северной просекой!)
 	local rng = Random.new(42)
 	local nRing2 = 20
 	for i = 0, nRing2 - 1 do
 		local a2 = (i / nRing2) * math.pi * 2 + 0.31 + (rng:NextNumber() - 0.5) * 0.14
 		local r2 = 37.5 + rng:NextNumber() * 9.5
 		local x2, z2 = math.sin(a2) * r2, math.cos(a2) * r2
-		local gTpl = (i % 2 == 0) and tplGiant2 or tplGiant1
-		local sc2 = 1.06 + rng:NextNumber() * 0.24
-		placeHero(gTpl, "Ring2Giant_" .. (i + 1), Vector3.new(x2, 0, z2), rng:NextInteger(0, 359), sc2, forestFolder, {
-			canCollide = false,
-		})
-		forestCount += 1
-		if (i % 5 == 1) and tplBalc then
-			placeHero(tplBalc, "Ring2Balcony_" .. (i + 1), Vector3.new(x2, 13.8 * sc2, z2), rng:NextInteger(0, 359), 1.12 * sc2, forestFolder, {
-				rawMinY = RAW_ORIGIN_MIN_Y.elf_wrap_balcony,
+		if not (math.abs(x2) < 12.5 and z2 < -15.0) then
+			local gTpl = (i % 2 == 0) and tplGiant2 or tplGiant1
+			local sc2 = 1.06 + rng:NextNumber() * 0.24
+			placeHero(gTpl, "Ring2Giant_" .. (i + 1), Vector3.new(x2, 0, z2), rng:NextInteger(0, 359), sc2, forestFolder, {
 				canCollide = false,
 			})
 			forestCount += 1
+			if (i % 5 == 1) and tplBalc then
+				placeHero(tplBalc, "Ring2Balcony_" .. (i + 1), Vector3.new(x2, 13.8 * sc2, z2), rng:NextInteger(0, 359), 1.12 * sc2, forestFolder, {
+					rawMinY = RAW_ORIGIN_MIN_Y.elf_wrap_balcony,
+					canCollide = false,
+				})
+				forestCount += 1
+			end
 		end
 	end
 else

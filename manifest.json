@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-30T18:00:23+00:00",
+  "generated": "2026-12-30T20:27:46+00:00",
   "models": [
     {
       "name": "Основание ствола",
@@ -1958,12 +1958,57 @@
       "category_title": "Лагерь",
       "author": "redsanta246",
       "author_title": "redsanta246",
-      "tris": 2920,
-      "size_kb": 326.2,
+      "tris": 2700,
+      "size_kb": 301.7,
       "dims_m": [
         12.98,
         3.15,
-        13.76
+        11.5
+      ]
+    },
+    {
+      "name": "Бревенчатое ложе валки",
+      "file": "props/camp/timber_skid_cradle.glb",
+      "category": "camp",
+      "category_title": "Лагерь",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 532,
+      "size_kb": 60.4,
+      "dims_m": [
+        6.87,
+        1.42,
+        2.15
+      ]
+    },
+    {
+      "name": "Лебёдка-якорь оттяжки",
+      "file": "props/camp/felling_winch_anchor.glb",
+      "category": "camp",
+      "category_title": "Лагерь",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 990,
+      "size_kb": 111.4,
+      "dims_m": [
+        2.49,
+        2.12,
+        2.65
+      ]
+    },
+    {
+      "name": "Барьер зоны валки",
+      "file": "props/camp/felling_barrier_sign.glb",
+      "category": "camp",
+      "category_title": "Лагерь",
+      "author": "redsanta246",
+      "author_title": "redsanta246",
+      "tris": 380,
+      "size_kb": 43.5,
+      "dims_m": [
+        3.47,
+        2.02,
+        0.84
       ]
     },
     {
